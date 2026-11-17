@@ -32,6 +32,8 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hoveredPoint, setHoveredPoint] = useState<[number, number] | null>(null);
+  const [showPointLabels, setShowPointLabels] = useState(true);
+  const [showCircleLabels, setShowCircleLabels] = useState(true);
 
   const dragging = useRef(false);
   const lastMouse = useRef({ x: 0, y: 0 });
@@ -137,29 +139,74 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
   }, [circlePoints]);
 
   return (
-    <div className="w-full">
-      <div className="flex items-center justify-between mb-3 px-1">
+    <div className="w-full space-y-2">
+      {/* Header & Controls Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div>
-          <h3 className="text-zinc-200 font-semibold text-sm">
-            Circunferências dos Pares de Divisores
+          <h3 className="text-zinc-200 font-semibold text-sm flex items-center gap-2">
+            <span>Circunferências dos Pares de Divisores</span>
+            <span className="text-xs px-2 py-0.5 rounded bg-zinc-800 text-cyan-300 font-mono">
+              n = {n}
+            </span>
           </h3>
           <p className="text-zinc-400 text-xs">
-            x² + y² = a² + b² com a·b = {n} ({circles.length} {circles.length === 1 ? 'par' : 'pares'}, {totalPoints} pontos inteiros)
+            x² + y² = a² + b² com a·b = {n} ({circles.length} {circles.length === 1 ? 'circunferência' : 'circunferências'}, {totalPoints} pontos inteiros)
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={resetView}
-            className="px-3 py-1 rounded-md text-xs text-zinc-300 bg-zinc-800 hover:bg-zinc-700 transition cursor-pointer"
-          >
-            Resetar Visão
-          </button>
+        {/* View & Labels Controls */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <label className="flex items-center gap-1.5 text-xs text-zinc-300 font-mono cursor-pointer select-none bg-zinc-800/80 px-2 py-1 rounded border border-zinc-700/50 hover:bg-zinc-800 transition">
+            <input
+              type="checkbox"
+              checked={showPointLabels}
+              onChange={(e) => setShowPointLabels(e.target.checked)}
+              className="rounded accent-cyan-500 cursor-pointer"
+            />
+            <span>Legenda das Bolinhas (x, y)</span>
+          </label>
+
+          <label className="flex items-center gap-1.5 text-xs text-zinc-300 font-mono cursor-pointer select-none bg-zinc-800/80 px-2 py-1 rounded border border-zinc-700/50 hover:bg-zinc-800 transition">
+            <input
+              type="checkbox"
+              checked={showCircleLabels}
+              onChange={(e) => setShowCircleLabels(e.target.checked)}
+              className="rounded accent-cyan-500 cursor-pointer"
+            />
+            <span>Rótulo r²</span>
+          </label>
+
+          <div className="flex items-center gap-1 bg-zinc-800/80 rounded border border-zinc-700/50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.min(50, z * 1.25))}
+              className="w-6 h-6 rounded flex items-center justify-center text-xs font-mono text-zinc-300 hover:text-white hover:bg-zinc-700 transition cursor-pointer"
+              title="Aumentar zoom"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              onClick={() => setZoom((z) => Math.max(0.15, z / 1.25))}
+              className="w-6 h-6 rounded flex items-center justify-center text-xs font-mono text-zinc-300 hover:text-white hover:bg-zinc-700 transition cursor-pointer"
+              title="Diminuir zoom"
+            >
+              -
+            </button>
+            <button
+              type="button"
+              onClick={resetView}
+              className="px-2 py-0.5 rounded text-xs font-mono text-zinc-300 hover:text-white hover:bg-zinc-700 transition cursor-pointer"
+              title="Resetar escala e posição"
+            >
+              Resetar
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="relative rounded-lg overflow-hidden border border-zinc-800 bg-[#000422]/90">
+      {/* SVG Canvas Viewport */}
+      <div className="relative rounded-lg overflow-hidden border border-zinc-800 bg-[#000422]/90 shadow-inner">
         <svg
           width="100%"
           viewBox={`0 0 ${width} ${height}`}
@@ -286,6 +333,10 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
           {/* ============================= */}
           {circles.map((circle, index) => {
             const color = COLORS[index % COLORS.length];
+            const angle45 = Math.SQRT1_2;
+            const labelX = screenX(circle.radius * angle45);
+            const labelY = screenY(circle.radius * angle45);
+
             return (
               <g key={`${circle.r2}-${index}`}>
                 <circle
@@ -297,24 +348,39 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
                   strokeWidth={2}
                   opacity={0.85}
                 />
-                {/* Visual pair label along circle */}
-                <text
-                  x={screenX(circle.radius * Math.SQRT1_2)}
-                  y={screenY(circle.radius * Math.SQRT1_2) - 8}
-                  fill={color}
-                  fontSize="11"
-                  fontWeight="bold"
-                  fontFamily="monospace"
-                  opacity={0.8}
-                >
-                  [{circle.a}, {circle.b}] r²={circle.r2}
-                </text>
+
+                {/* Distintivo de identificação da circunferência */}
+                {showCircleLabels && (
+                  <g transform={`translate(${labelX}, ${labelY - 14})`}>
+                    <rect
+                      x={-2}
+                      y={-14}
+                      width={140}
+                      height={20}
+                      rx={4}
+                      fill="#060618"
+                      fillOpacity={0.88}
+                      stroke={color}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={6}
+                      y={0}
+                      fill={color}
+                      fontSize="11"
+                      fontWeight="bold"
+                      fontFamily="monospace"
+                    >
+                      r²={circle.r2} [{circle.a}, {circle.b}]
+                    </text>
+                  </g>
+                )}
               </g>
             );
           })}
 
           {/* ============================= */}
-          {/* PONTOS INTEIROS               */}
+          {/* PONTOS INTEIROS (BOLINHAS)    */}
           {/* ============================= */}
           {circlePoints.flatMap(({ circle, points }, circleIndex) => {
             const color = COLORS[circleIndex % COLORS.length];
@@ -323,11 +389,20 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
               const sx = screenX(x);
               const sy = screenY(y);
 
-              if (sx < -30 || sx > width + 30 || sy < -30 || sy > height + 30) {
+              if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) {
                 return null;
               }
 
               const isHovered = hoveredPoint && hoveredPoint[0] === x && hoveredPoint[1] === y;
+              
+              // Verifica se este ponto é o par divisor gerador direto (a, b) ou (b, a)
+              const isDirectDivisor = 
+                (Math.abs(x) === circle.a && Math.abs(y) === circle.b) ||
+                (Math.abs(x) === circle.b && Math.abs(y) === circle.a);
+
+              const offsetX = x >= 0 ? 9 : -9;
+              const offsetY = y >= 0 ? -9 : 14;
+              const anchor = x >= 0 ? "start" : "end";
 
               return (
                 <g
@@ -336,34 +411,52 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
                   onMouseLeave={() => setHoveredPoint(null)}
                   className="cursor-pointer"
                 >
-                  {/* Subtle point glow */}
+                  {/* Halo do ponto ao passar o mouse */}
+                  {isHovered && (
+                    <circle
+                      cx={sx}
+                      cy={sy}
+                      r={12}
+                      fill={color}
+                      opacity={0.3}
+                    />
+                  )}
+
+                  {/* Anel externo da bolinha */}
                   <circle
                     cx={sx}
                     cy={sy}
                     r={isHovered ? 8 : 5}
                     fill={color}
-                    opacity={isHovered ? 1 : 0.85}
+                    opacity={isHovered ? 1 : 0.9}
                   />
 
-                  {/* Inner dot */}
+                  {/* Núcleo interno branco da bolinha */}
                   <circle
                     cx={sx}
                     cy={sy}
-                    r={isHovered ? 3 : 2}
+                    r={isHovered ? 3.5 : 2}
                     fill="#ffffff"
                   />
 
-                  {/* Point Coordinate Text */}
-                  {(scale > 15 || isHovered) && (
+                  {/* LEGENDA DA BOLINHA COM COORDENADAS (x, y) */}
+                  {(showPointLabels || isHovered) && (
                     <text
-                      x={sx + 7}
-                      y={sy - 7}
-                      fill={isHovered ? "#ffffff" : "#e4e4e7"}
-                      fontSize={isHovered ? "12" : "10"}
-                      fontWeight={isHovered ? "bold" : "normal"}
+                      x={sx + offsetX}
+                      y={sy + offsetY}
+                      textAnchor={anchor}
+                      fill={isHovered ? "#ffffff" : isDirectDivisor ? "#fbbf24" : "#e4e4e7"}
+                      fontSize={isHovered ? "12" : "11"}
+                      fontWeight={isDirectDivisor || isHovered ? "bold" : "normal"}
                       fontFamily="monospace"
+                      style={{
+                        paintOrder: "stroke fill",
+                        stroke: "#050512",
+                        strokeWidth: "3.5px",
+                        strokeLinejoin: "round",
+                      }}
                     >
-                      ({x},{y})
+                      ({x}, {y})
                     </text>
                   )}
                 </g>
@@ -372,7 +465,7 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
           })}
 
           {/* ============================= */}
-          {/* ORIGEM                        */}
+          {/* ORIGEM (0, 0)                 */}
           {/* ============================= */}
           <circle
             cx={screenX(0)}
@@ -387,33 +480,39 @@ export function CircleDivisorPlot({ n }: CircleDivisorPlotProps) {
             fill="#ffffff"
           />
           <text
-            x={screenX(0) + 6}
-            y={screenY(0) + 14}
+            x={screenX(0) + 7}
+            y={screenY(0) + 15}
             fill="#ffffff"
             fontSize="10"
             fontFamily="monospace"
-            opacity={0.6}
+            opacity={0.7}
+            style={{
+              paintOrder: "stroke fill",
+              stroke: "#050512",
+              strokeWidth: "3px",
+            }}
           >
             (0,0)
           </text>
         </svg>
 
-        {/* Indicador de zoom e auxílio de navegação */}
-        <div className="absolute bottom-3 right-3 flex items-center gap-2">
-          {hoveredPoint && (
-            <div className="px-2.5 py-1 rounded bg-black/70 backdrop-blur border border-zinc-700 text-cyan-400 text-xs font-mono">
-              x: {hoveredPoint[0]}, y: {hoveredPoint[1]} | |z|² = {hoveredPoint[0]**2 + hoveredPoint[1]**2}
-            </div>
-          )}
-          <div className="px-2.5 py-1 rounded bg-black/60 backdrop-blur border border-zinc-800 text-zinc-400 text-xs font-mono pointer-events-none">
-            Zoom: {zoom.toFixed(2)}×
+        {/* Rodapé interativo do gráfico com coordenadas em tempo real */}
+        <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none px-2 py-1 bg-black/75 backdrop-blur-md rounded-md border border-zinc-800 text-[11px] font-mono text-zinc-300">
+          <div>
+            {hoveredPoint ? (
+              <span className="text-amber-300 font-bold">
+                Bolinha Selecionada: ({hoveredPoint[0]}, {hoveredPoint[1]}) • r² = {hoveredPoint[0]**2 + hoveredPoint[1]**2} (r ≈ {Math.sqrt(hoveredPoint[0]**2 + hoveredPoint[1]**2).toFixed(2)})
+              </span>
+            ) : (
+              <span className="text-zinc-400">
+                Passe o mouse sobre as bolinhas para inspecionar • Arraste para mover • Roda do mouse para zoom
+              </span>
+            )}
+          </div>
+          <div className="text-zinc-400 hidden sm:block">
+            Zoom: <span className="text-cyan-300 font-bold">{zoom.toFixed(2)}x</span>
           </div>
         </div>
-      </div>
-
-      <div className="flex items-center justify-between text-xs text-zinc-500 mt-2 px-1">
-        <span>Arraste com o mouse para mover • Scroll para zoom</span>
-        <span>n = {n}</span>
       </div>
     </div>
   );
