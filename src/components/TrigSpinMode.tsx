@@ -18,6 +18,7 @@ export function TrigSpinMode() {
   const [highlightPrimes, setHighlightPrimes] = useState(true);
 
   const [hoveredProfile, setHoveredProfile] = useState<NumberProfile | null>(null);
+  const hoveredProfileRef = useRef<NumberProfile | null>(null);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
 
   // Initialize renderer
@@ -30,16 +31,14 @@ export function TrigSpinMode() {
     renderer.setN(n);
 
     renderer.onHover = (profile) => {
+      hoveredProfileRef.current = profile;
       setHoveredProfile(profile);
     };
 
-    // Click on canvas to open overlay
+    // Click on canvas to open overlay (uses ref to avoid stale closure bug)
     function handleClick() {
-      if (rendererRef.current) {
-        // If hovered, select it
-        if (hoveredProfile) {
-          setSelectedNumber(hoveredProfile.n);
-        }
+      if (hoveredProfileRef.current) {
+        setSelectedNumber(hoveredProfileRef.current.n);
       }
     }
     canvas.addEventListener("click", handleClick);
@@ -48,7 +47,7 @@ export function TrigSpinMode() {
 
     return () => {
       canvas.removeEventListener("click", handleClick);
-      renderer.stop();
+      renderer.destroy();
     };
   }, []);
 

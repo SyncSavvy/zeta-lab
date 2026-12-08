@@ -56,6 +56,18 @@ export class Renderer {
   private animFrame = 0;
   private phase = 0;
   private hovered: HoverTarget | null = null;
+  private linksCache: Map<number, ReturnType<typeof getDivisorLinks>> = new Map();
+  private onResizeBound = () => this.resize();
+  private onMouseMoveBound = (e: MouseEvent) => {
+    const rect = this.canvas.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    this.findHover(mx, my);
+  };
+  private onMouseLeaveBound = () => {
+    this.hovered = null;
+    this.onHover?.(null, 0, 0);
+  };
 
   public options: RenderOptions = {
     viewMode: 'circle',
@@ -104,23 +116,24 @@ export class Renderer {
     const cy = this.height / 2;
     const baseRadius = Math.min(this.width, this.height) * 0.38;
     this.points = generateTrigPoints(this.N, cx, cy, baseRadius);
+    this.linksCache.clear();
+    for (const p of this.points) {
+      if (p.n > 1) this.linksCache.set(p.n, getDivisorLinks(p.n));
+    }
   }
 
   /* ─── Events ─── */
   private bindEvents() {
-    this.canvas.addEventListener('mousemove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      this.findHover(mx, my);
-    });
+    this.canvas.addEventListener('mousemove', this.onMouseMoveBound);
+    this.canvas.addEventListener('mouseleave', this.onMouseLeaveBound);
+    window.addEventListener('resize', this.onResizeBound);
+  }
 
-    this.canvas.addEventListener('mouseleave', () => {
-      this.hovered = null;
-      this.onHover?.(null, 0, 0);
-    });
-
-    window.addEventListener('resize', () => this.resize());
+  destroy() {
+    this.stop();
+    this.canvas.removeEventListener('mousemove', this.onMouseMoveBound);
+    this.canvas.removeEventListener('mouseleave', this.onMouseLeaveBound);
+    window.removeEventListener('resize', this.onResizeBound);
   }
 
   private findHover(mx: number, my: number) {
@@ -262,7 +275,7 @@ export class Renderer {
 
     for (const p of this.points) {
       if (p.n <= 1) continue;
-      const links = getDivisorLinks(p.n);
+      const links = this.linksCache.get(p.n) ?? [];
       const fromPos = this.getPointPosition(p);
 
       for (const link of links) {

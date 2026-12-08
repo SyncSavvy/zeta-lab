@@ -1,6 +1,10 @@
 /**
- * Riemann Zeta Function & Complex Evaluation for Domain Coloring
+ * Riemann Zeta Function exact values at positive integers + consolidated complex evaluation.
+ * Delegates complex evaluation to the high-accuracy Euler–Maclaurin / reflection engine
+ * in `specialFunctions.ts` so there is only ONE mathematical zeta engine in the codebase.
  */
+
+import { zetaRaw } from "./specialFunctions";
 
 export interface ComplexNumber {
   re: number;
@@ -24,7 +28,6 @@ export interface ZetaInfo {
   description: string;
 }
 
-// Precomputed known exact values for even and small integers
 const EXACT_ZETA_EVEN: Record<number, { exact: string; latex: string; val: number }> = {
   2: { exact: "π² / 6", latex: "\\frac{\\pi^2}{6}", val: Math.PI ** 2 / 6 },
   4: { exact: "π⁴ / 90", latex: "\\frac{\\pi^4}{90}", val: Math.PI ** 4 / 90 },
@@ -41,9 +44,8 @@ const EXACT_ZETA_EVEN: Record<number, { exact: string; latex: string; val: numbe
   26: { exact: "8553103π²⁶ / 721995804575", latex: "\\frac{8553103\\pi^{26}}{721995804575}", val: (8553103 * Math.PI ** 26) / 721995804575 },
 };
 
-// Known high precision values for small odd integers
 const ODD_ZETA_VALUES: Record<number, number> = {
-  3: 1.2020569031595942, // Constante de Apéry
+  3: 1.2020569031595942,
   5: 1.0369277551433699,
   7: 1.0083492773819228,
   9: 1.0020083928260822,
@@ -54,9 +56,6 @@ const ODD_ZETA_VALUES: Record<number, number> = {
   19: 1.0000019082127165,
 };
 
-/**
- * Computes exact metadata and numerical value of Riemann Zeta function ζ(n) for positive integer n.
- */
 export function getZetaInfo(n: number): ZetaInfo {
   if (n <= 0) {
     return {
@@ -77,7 +76,6 @@ export function getZetaInfo(n: number): ZetaInfo {
     };
   }
 
-  // Pole at n = 1
   if (n === 1) {
     return {
       n: 1,
@@ -98,7 +96,6 @@ export function getZetaInfo(n: number): ZetaInfo {
     };
   }
 
-  // Even integers (Euler's closed-form solution)
   if (n % 2 === 0) {
     const eulerFormula = "\\zeta(2k) = \\frac{(-1)^{k+1} B_{2k} (2\\pi)^{2k}}{2 \\cdot (2k)!}";
     const seriesLatex = `\\sum_{k=1}^{\\infty} \\frac{1}{k^{${n}}} = 1 + \\frac{1}{2^{${n}}} + \\frac{1}{3^{${n}}} + \\frac{1}{4^{${n}}} + \\cdots`;
@@ -128,21 +125,15 @@ export function getZetaInfo(n: number): ZetaInfo {
       };
     }
 
-    // For larger even n (> 26)
-    let sum = 0;
-    for (let k = 1; k <= 60; k++) {
-      const term = 1 / Math.pow(k, n);
-      sum += term;
-      if (term < 1e-16) break;
-    }
+    const [val] = zetaRaw(n, 0);
     const generalLatex = `\\frac{(-1)^{${n / 2 + 1}} B_{${n}} (2\\pi)^{${n}}}{2 \\cdot ${n}!}`;
     return {
       n,
       exactFormula: `(-1)^(${n / 2 + 1}) · B_${n} · (2π)^${n} / (2 · ${n}!)`,
       latexFormula: `\\zeta(${n}) = ${generalLatex}`,
       latexExactOnly: generalLatex,
-      decimalValue: sum,
-      decimalString: sum.toFixed(14),
+      decimalValue: val,
+      decimalString: val.toFixed(14),
       isPole: false,
       eulerProductPreview: `1/(1 - 2⁻${n}) · 1/(1 - 3⁻${n}) ...`,
       eulerProductLatex,
@@ -150,37 +141,25 @@ export function getZetaInfo(n: number): ZetaInfo {
       seriesFormula: `∑_{k=1}^∞ 1/k^${n}`,
       seriesLatex,
       eulerFormulaLatex: eulerFormula,
-      description: `Fórmula analítica de Euler via números de Bernoulli B_{${n}}. Para n grande, a série converge instantaneamente para 1: ζ(${n}) - 1 ≈ 2⁻${n}.`,
+      description: `Fórmula analítica de Euler via números de Bernoulli B_{${n}}. Para n grande, a série converge rapidamente para 1: ζ(${n}) − 1 ≈ 2⁻${n}.`,
     };
   }
 
-  // Odd integers (n = 3, 5, 7...)
-  let decVal = ODD_ZETA_VALUES[n];
-  if (!decVal) {
-    let sum = 0;
-    for (let k = 1; k <= 80; k++) {
-      const term = 1 / Math.pow(k, n);
-      sum += term;
-      if (term < 1e-16) break;
-    }
-    decVal = sum;
-  }
-
-  let desc = `Para potências ímpares ζ(2k+1), não há fórmula fechada simples conhecida em potências de π.`;
-  if (n === 3) {
-    desc = `Constante de Apéry! Em 1978, Roger Apéry provou que ζ(3) é um número irracional, um dos grandes marcos da teoria analítica dos números.`;
-  }
+  const decVal = ODD_ZETA_VALUES[n] ?? zetaRaw(n, 0)[0];
+  const desc =
+    n === 3
+      ? "Constante de Apéry! Em 1978, Roger Apéry provou que ζ(3) é um número irracional, um dos grandes marcos da teoria analítica dos números."
+      : "Para potências ímpares ζ(2k+1), não há fórmula fechada simples conhecida em potências de π.";
 
   const seriesLatex = `\\sum_{k=1}^{\\infty} \\frac{1}{k^{${n}}} = 1 + \\frac{1}{2^{${n}}} + \\frac{1}{3^{${n}}} + \\frac{1}{4^{${n}}} + \\cdots`;
   const eulerProductLatex = `\\zeta(${n}) = \\prod_{p \\in \\mathbb{P}} \\frac{1}{1 - p^{-${n}}}`;
   const eulerExpansionLatex = `= \\left(\\frac{1}{1 - 2^{-${n}}}\\right) \\cdot \\left(\\frac{1}{1 - 3^{-${n}}}\\right) \\cdot \\left(\\frac{1}{1 - 5^{-${n}}}\\right) \\cdots`;
-
   const approxLatex = `\\approx ${decVal.toFixed(14)}`;
 
   return {
     n,
     exactFormula: n === 3 ? "Constante de Apéry (Irracional)" : `∑_{k=1}^∞ 1/k^${n}`,
-    latexFormula: n === 3 ? `\\zeta(3) \\approx ${decVal.toFixed(14)}` : `\\zeta(${n}) \\approx ${decVal.toFixed(14)}`,
+    latexFormula: `\\zeta(${n}) \\approx ${decVal.toFixed(14)}`,
     latexExactOnly: approxLatex,
     decimalValue: decVal,
     decimalString: decVal.toFixed(14),
@@ -196,82 +175,15 @@ export function getZetaInfo(n: number): ZetaInfo {
 }
 
 /**
- * Accelerated Dirichlet Eta function to evaluate Riemann Zeta in C:
- *   η(s) = ∑_{k=1}^M (-1)^(k-1) c_k / k^s
- *   ζ(s) = η(s) / (1 - 2^(1 - s))
- * Highly accurate and fast for domain coloring in the critical strip and surrounding complex plane.
+ * Consolidated complex ζ(s) evaluator delegating to the Euler–Maclaurin + reflection engine.
  */
 export function evaluateZetaComplex(sigma: number, t: number): ComplexNumber {
-  // Pole at s = 1
-  const distToPoleSq = (sigma - 1) * (sigma - 1) + t * t;
-  if (distToPoleSq < 1e-10) {
-    return { re: 1e6, im: 0 };
-  }
-
-  // Precomputed weights for accelerated alternating series (Euler/Borwein transform, N = 16)
-  const N = 16;
-  const halfN = 8;
-  const twoPowHalfN = 256; // 2^8
-
-  let etaRe = 0;
-  let etaIm = 0;
-
-  for (let k = 1; k <= N; k++) {
-    // Weight c_k
-    let weight = 1;
-    if (k > halfN) {
-      // Partial binomial sum tail
-      let binomSum = 0;
-      let binom = 1;
-      const m = halfN;
-      const idx = k - halfN;
-      for (let j = 0; j <= m; j++) {
-        if (j >= idx) {
-          binomSum += binom;
-        }
-        binom = (binom * (m - j)) / (j + 1);
-      }
-      weight = binomSum / twoPowHalfN;
-    }
-
-    const sign = k % 2 === 1 ? 1 : -1;
-    // k^(-s) = k^(-sigma) * [cos(t * ln(k)) - i * sin(t * ln(k))]
-    const lnK = Math.log(k);
-    const mag = Math.pow(k, -sigma);
-    const angle = -t * lnK;
-
-    const termRe = sign * weight * mag * Math.cos(angle);
-    const termIm = sign * weight * mag * Math.sin(angle);
-
-    etaRe += termRe;
-    etaIm += termIm;
-  }
-
-  // Denominator: 1 - 2^(1 - s)
-  // 2^(1 - s) = 2^(1 - sigma) * [cos(-t * ln 2) + i * sin(-t * ln 2)]
-  const ln2 = 0.6931471805599453;
-  const mag2 = Math.pow(2, 1 - sigma);
-  const angle2 = -t * ln2;
-
-  const denRe = 1 - mag2 * Math.cos(angle2);
-  const denIm = -mag2 * Math.sin(angle2);
-
-  const denModSq = denRe * denRe + denIm * denIm;
-  if (denModSq < 1e-12) {
-    return { re: 1e5, im: 1e5 };
-  }
-
-  // ζ(s) = (etaRe + i*etaIm) / (denRe + i*denIm)
-  const zetaRe = (etaRe * denRe + etaIm * denIm) / denModSq;
-  const zetaIm = (etaIm * denRe - etaRe * denIm) / denModSq;
-
-  return { re: zetaRe, im: zetaIm };
+  const [re, im] = zetaRaw(sigma, t);
+  return { re, im };
 }
 
 /**
- * Domain coloring: maps complex number w = u + iv to RGB color.
- * Hue: phase arg(w) in [0, 2π).
- * Value / Brightness: periodic logarithmic lightness with grid contours.
+ * Simple domain coloring helper kept for lightweight widgets.
  */
 export function complexToRGB(
   u: number,
@@ -279,32 +191,24 @@ export function complexToRGB(
   showContours = true
 ): [number, number, number] {
   const modSq = u * u + v * v;
-  if (!Number.isFinite(modSq) || modSq === 0) {
-    return [0, 0, 0];
-  }
+  if (!Number.isFinite(modSq)) return [250, 250, 255];
+  if (modSq === 0) return [0, 0, 0];
 
   const mod = Math.sqrt(modSq);
-  // Phase angle in [0, 2π)
   const angle = Math.atan2(v, u);
   let hue = (angle * 180) / Math.PI;
   if (hue < 0) hue += 360;
 
-  // Logarithmic modulus for contour rings
   let lightness = 0.5;
   if (showContours) {
     const logMod = Math.log2(mod);
     const frac = logMod - Math.floor(logMod);
-    // Smooth grid brightness oscillation
     const contour = 0.82 + 0.18 * Math.sin(2 * Math.PI * frac);
-    // Phase grid rays
     const phaseGrid = 0.88 + 0.12 * Math.sin(16 * angle);
     lightness = 0.48 * contour * phaseGrid;
   }
 
-  // Saturation
   const sat = 0.92;
-
-  // Convert HSL to RGB
   const c = (1 - Math.abs(2 * lightness - 1)) * sat;
   const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
   const m = lightness - c / 2;
@@ -315,26 +219,20 @@ export function complexToRGB(
   if (hue < 60) {
     r = c;
     g = x;
-    b = 0;
   } else if (hue < 120) {
     r = x;
     g = c;
-    b = 0;
   } else if (hue < 180) {
-    r = 0;
     g = c;
     b = x;
   } else if (hue < 240) {
-    r = 0;
     g = x;
     b = c;
   } else if (hue < 300) {
     r = x;
-    g = 0;
     b = c;
   } else {
     r = c;
-    g = 0;
     b = x;
   }
 

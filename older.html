@@ -1,0 +1,3125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Riemann Zeta Function — Complex Domain &amp; Critical Line Observatory</title>
+    <script src="https://cdn.plot.ly/plotly-2.35.0.min.js"></script>
+    <style>
+        :root {
+            --bg: #08090f;
+            --bg-radial: radial-gradient(ellipse 80% 50% at 50% -10%, rgba(92, 130, 255, 0.14), transparent 70%);
+            --surface: rgba(18, 20, 31, 0.92);
+            --surface-solid: #12141f;
+            --surface-2: #191c2b;
+            --border: rgba(130, 145, 200, 0.16);
+            --border-strong: rgba(130, 145, 200, 0.32);
+            --text: #eaedf7;
+            --muted: #8b92ab;
+            --accent: #6c92ff;
+            --accent2: #ff6b93;
+            --accent3: #57f2c4;
+            --amber: #ffbe5c;
+            --mono: 'JetBrains Mono', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+            --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-image: var(--bg-radial);
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
+            padding: 0.9rem 1.5rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(10, 11, 18, 0.85);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        .brand {
+            display: flex;
+            align-items: baseline;
+            gap: 0.9rem;
+            flex-wrap: wrap;
+        }
+
+        .brand h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(120deg, #8aa8ff 0%, #c69eff 45%, #57f2c4 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .brand .formula-pill {
+            font-family: var(--mono);
+            font-size: 0.76rem;
+            color: var(--muted);
+            background: rgba(108, 146, 255, 0.08);
+            border: 1px solid var(--border);
+            padding: 0.22rem 0.6rem;
+            border-radius: 999px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+
+        .btn,
+        .seg-btn {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 0.78rem;
+            font-weight: 500;
+            padding: 0.4rem 0.72rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            user-select: none;
+        }
+
+        .btn:hover,
+        .seg-btn:hover {
+            border-color: var(--accent);
+            background: rgba(108, 146, 255, 0.14);
+        }
+
+        .btn.active,
+        .seg-btn.active {
+            background: rgba(108, 146, 255, 0.22);
+            border-color: var(--accent);
+            color: #fff;
+            box-shadow: 0 0 0 1px rgba(108, 146, 255, 0.25);
+        }
+
+        .seg-group {
+            display: inline-flex;
+            background: rgba(8, 9, 15, 0.7);
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            padding: 2px;
+            gap: 2px;
+        }
+
+        .seg-group .seg-btn {
+            border: none;
+            background: transparent;
+            padding: 0.32rem 0.65rem;
+            border-radius: 6px;
+        }
+
+        .seg-group .seg-btn.active {
+            background: rgba(108, 146, 255, 0.26);
+            box-shadow: none;
+        }
+
+        /* Main Layout */
+        .container {
+            max-width: 1620px;
+            margin: 0 auto;
+            padding: 1.1rem 1.3rem 1.8rem;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 356px;
+            gap: 1.15rem;
+            align-items: start;
+        }
+
+        .main-area {
+            display: flex;
+            flex-direction: column;
+            gap: 1.1rem;
+            min-width: 0;
+        }
+
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 1rem 1.1rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h2 {
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #a8bcff;
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .pill-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.32rem;
+        }
+
+        .chip {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.73rem;
+            font-weight: 500;
+            padding: 0.26rem 0.56rem;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .chip:hover {
+            color: var(--text);
+            border-color: var(--border-strong);
+        }
+
+        .chip.active {
+            color: #fff;
+            background: rgba(108, 146, 255, 0.22);
+            border-color: var(--accent);
+        }
+
+        .chip.green.active {
+            background: rgba(87, 242, 196, 0.16);
+            border-color: var(--accent3);
+            color: var(--accent3);
+        }
+
+        .chip.amber.active {
+            background: rgba(255, 190, 92, 0.16);
+            border-color: var(--amber);
+            color: var(--amber);
+        }
+
+        .chip.pink.active {
+            background: rgba(255, 107, 147, 0.18);
+            border-color: var(--accent2);
+            color: #ff9ab5;
+        }
+
+        /* Canvas Stage */
+        .stage-wrap {
+            position: relative;
+            width: 100%;
+            height: clamp(420px, 64vh, 660px);
+            background: #05060a;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        #domainCanvas,
+        #overlayCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        #overlayCanvas {
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        #surface3dWrap {
+            position: absolute;
+            inset: 0;
+            display: none;
+            background: #07080e;
+        }
+
+        #surface3dPlot {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Floating Inspector HUD */
+        .canvas-hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 5;
+            background: rgba(10, 12, 20, 0.82);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-strong);
+            border-radius: 10px;
+            padding: 0.6rem 0.8rem;
+            font-size: 0.77rem;
+            line-height: 1.55;
+            min-width: 268px;
+            max-width: 340px;
+            pointer-events: none;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        }
+
+        .canvas-hud .hud-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.25rem;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--muted);
+        }
+
+        .pin-badge {
+            display: none;
+            background: rgba(87, 242, 196, 0.16);
+            color: var(--accent3);
+            border: 1px solid rgba(87, 242, 196, 0.4);
+            border-radius: 999px;
+            padding: 0.05rem 0.42rem;
+            font-size: 0.66rem;
+            font-weight: 600;
+        }
+
+        .pin-badge.visible {
+            display: inline-block;
+        }
+
+        .hud-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.65rem;
+        }
+
+        .hud-row .label {
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .hud-row .value {
+            font-family: var(--mono);
+            color: var(--text);
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .hud-row .accent {
+            color: var(--accent);
+        }
+
+        .hud-row .accent2 {
+            color: var(--accent2);
+        }
+
+        .hud-row .accent3 {
+            color: var(--accent3);
+        }
+
+        .hud-row .amber {
+            color: var(--amber);
+        }
+
+        .hud-divider {
+            border-top: 1px solid rgba(255, 255, 255, 0.09);
+            margin: 0.3rem 0;
+        }
+
+        /* Floating Canvas Quick Zoom */
+        .canvas-tools {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+        }
+
+        .tool-icon-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: rgba(12, 14, 23, 0.84);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            transition: all 0.15s;
+        }
+
+        .tool-icon-btn:hover {
+            border-color: var(--accent);
+            background: rgba(108, 146, 255, 0.24);
+        }
+
+        .stage-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            margin-top: 0.55rem;
+            font-size: 0.74rem;
+            color: var(--muted);
+        }
+
+        .progress-track {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.04);
+            z-index: 6;
+            pointer-events: none;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--accent3));
+            transition: width 0.08s linear, opacity 0.25s ease;
+        }
+
+        /* Analytical Twin Charts */
+        .charts-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+            gap: 1.1rem;
+        }
+
+        #zetaPlot,
+        #spiralPlot {
+            width: 100%;
+            height: 270px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .preset-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.45rem;
+        }
+
+        .preset-btn {
+            background: rgba(108, 146, 255, 0.08);
+            border: 1px solid rgba(108, 146, 255, 0.2);
+            color: var(--text);
+            padding: 0.48rem 0.55rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.76rem;
+            font-weight: 500;
+            transition: all 0.16s;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 0.12rem;
+        }
+
+        .preset-btn small {
+            font-family: var(--mono);
+            font-size: 0.66rem;
+            color: var(--muted);
+        }
+
+        .preset-btn:hover {
+            background: rgba(108, 146, 255, 0.18);
+            border-color: var(--accent);
+        }
+
+        .preset-btn.active {
+            background: rgba(108, 146, 255, 0.24);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
+        .control-group {
+            margin-bottom: 0.72rem;
+        }
+
+        .control-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .control-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.77rem;
+            color: var(--muted);
+            margin-bottom: 0.28rem;
+        }
+
+        .control-head .val-input {
+            width: 72px;
+            background: rgba(8, 9, 15, 0.8);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            color: var(--text);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            padding: 0.14rem 0.35rem;
+            text-align: right;
+        }
+
+        .control-head .val-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .range-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.68rem;
+            color: var(--muted);
+        }
+
+        .bounds-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.6rem;
+            margin-top: 0.5rem;
+        }
+
+        /* Legend */
+        .legend-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.9rem;
+        }
+
+        #legendCanvas {
+            flex-shrink: 0;
+            border-radius: 50%;
+        }
+
+        .legend-notes {
+            font-size: 0.73rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .legend-notes strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        /* Zero Catalogue */
+        .zero-search {
+            width: 100%;
+            background: rgba(8, 9, 15, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--text);
+            font-size: 0.76rem;
+            padding: 0.38rem 0.6rem;
+            margin-bottom: 0.55rem;
+            font-family: var(--mono);
+        }
+
+        .zero-search:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .zero-list {
+            font-size: 0.74rem;
+            font-family: var(--mono);
+            max-height: 210px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.22rem;
+            padding-right: 0.2rem;
+        }
+
+        .zero-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.28rem 0.48rem;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.14s;
+            color: var(--muted);
+        }
+
+        .zero-item:hover {
+            background: rgba(87, 242, 196, 0.1);
+            border-color: rgba(87, 242, 196, 0.35);
+            color: var(--text);
+        }
+
+        .zero-item .z-idx {
+            color: var(--accent3);
+            font-weight: 600;
+        }
+
+        .zero-item .z-val {
+            color: var(--text);
+        }
+
+        .zero-item .z-badge {
+            font-size: 0.64rem;
+            color: var(--accent);
+            opacity: 0.85;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(130, 145, 200, 0.25);
+            border-radius: 99px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(130, 145, 200, 0.45);
+        }
+
+        @media (max-width: 1180px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Wave controls */
+        #wavesControls {
+            flex-wrap: wrap;
+            padding: 0.4rem 0.5rem;
+            background: rgba(87, 242, 196, 0.04);
+            border: 1px solid rgba(87, 242, 196, 0.15);
+            border-radius: 8px;
+            gap: 0.5rem;
+        }
+
+        #wavePlot {
+            border-radius: 8px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="brand">
+            <h1 data-i18n="title">Riemann Zeta Observatory</h1>
+            <span class="formula-pill">&zeta;(s) = &Sigma; n<sup>&minus;s</sup> &nbsp;&harr;&nbsp;
+                &chi;(s)&thinsp;&zeta;(1&minus;s)</span>
+        </div>
+        <div class="header-actions">
+            <div class="seg-group" role="group" aria-label="View mode">
+                <button class="seg-btn active" id="btnView2D" data-i18n="view2d">2D Domain</button>
+                <button class="seg-btn" id="btnView3D" data-i18n="view3d">3D Landscape</button>
+            </div>
+            <button class="btn" id="btnAspectLock" title="Keep 1:1 conformal aspect ratio">1:1 Conformal</button>
+            <button class="btn" id="btnMirror" data-i18n="mirrorBtn"
+                title="Show functional equation partner 1 - s">Mirror 1&minus;s</button>
+            <button class="btn" id="btnExport" data-i18n="exportBtn">Export PNG</button>
+            <button class="btn" id="btnReset" data-i18n="resetBtn">Reset</button>
+            <div class="seg-group" role="group" aria-label="Language">
+                <button class="seg-btn active" id="langEN">EN</button>
+                <button class="seg-btn" id="langPT">PT</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="main-area">
+            <!-- Main Domain Colouring / 3D Surface Card -->
+            <div class="card">
+                <div class="card-header">
+                    <h2 id="mainCardTitle" data-i18n="domainTitle">Complex Domain Colouring &zeta;(s)</h2>
+                    <div class="pill-bar" id="styleBar">
+                        <button class="chip active" data-style="wegert" data-i18n="styleWegert">Wegert Grid</button>
+                        <button class="chip" data-style="relief" data-i18n="styleRelief">3D Relief</button>
+                        <button class="chip" data-style="spectrum" data-i18n="styleSpectrum">Luminous</button>
+                        <button class="chip" data-style="phase" data-i18n="stylePhase">Phase Portrait</button>
+                        <button class="chip" data-style="magma" data-i18n="styleMagma">Modulus Magma</button>
+                    </div>
+                </div>
+
+                <div class="stage-wrap" id="stageWrap">
+                    <canvas id="domainCanvas"></canvas>
+                    <canvas id="overlayCanvas"></canvas>
+                    <div id="surface3dWrap">
+                        <div id="surface3dPlot"></div>
+                    </div>
+
+                    <div class="canvas-hud" id="infoHud">
+                        <div class="hud-title">
+                            <span data-i18n="inspector">Complex Inspector</span>
+                            <span class="pin-badge" id="pinBadge" data-i18n="pinned">PINNED</span>
+                        </div>
+                        <div class="hud-row"><span class="label">s =</span><span class="value" id="infoPos">0.5000 +
+                                14.1347i</span></div>
+                        <div class="hud-row"><span class="label">&zeta;(s) =</span><span class="value"
+                                id="infoZeta">&mdash;</span></div>
+                        <div class="hud-row"><span class="label">|&zeta;(s)| =</span><span class="value accent"
+                                id="infoAbs">&mdash;</span></div>
+                        <div class="hud-row"><span class="label">arg(&zeta;(s)) =</span><span class="value accent2"
+                                id="infoArg">&mdash;</span></div>
+                        <div class="hud-row"><span class="label" data-i18n="nearestZero">Nearest zero:</span><span
+                                class="value accent3" id="infoZero">&mdash;</span></div>
+                        <div id="mirrorHudBlock" style="display:none;">
+                            <div class="hud-divider"></div>
+                            <div class="hud-row"><span class="label">1 &minus; s =</span><span class="value amber"
+                                    id="infoMirrorS">&mdash;</span></div>
+                            <div class="hud-row"><span class="label">&zeta;(1 &minus; s) =</span><span
+                                    class="value amber" id="infoMirrorZ">&mdash;</span></div>
+                        </div>
+                    </div>
+
+                    <div class="canvas-tools" id="canvasTools">
+                        <button class="tool-icon-btn" id="btnZoomIn" title="Zoom in (+)">+</button>
+                        <button class="tool-icon-btn" id="btnZoomOut" title="Zoom out (-)">&minus;</button>
+                        <button class="tool-icon-btn" id="btnFitStrip" title="Center critical strip">&frac12;</button>
+                    </div>
+
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+
+                <div class="stage-footer">
+                    <span id="interactionHint" data-i18n="hint">Drag to pan &middot; Scroll to zoom &middot; Shift+Drag
+                        box zoom &middot; Click to pin s</span>
+                    <span id="renderStatus">Initializing workers...</span>
+                </div>
+            </div>
+
+            <!-- Analytical Twin Charts -->
+            <div class="charts-row">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-header" style="flex-wrap:wrap; gap:0.5rem;">
+                            <h2 data-i18n="critLineTitle">Critical Line &zeta;(&frac12; + it)</h2>
+                            <div class="pill-bar" id="critTraceBar">
+                                <button class="chip active" data-trace="abs">|&zeta;(&frac12;+it)|</button>
+                                <button class="chip green active" data-trace="hardyz">Hardy Z(t)</button>
+                                <button class="chip pink" data-trace="reim">Re &amp; Im</button>
+                                <button class="chip amber active" data-trace="gram" data-i18n="gramPts">Gram
+                                    pts</button>
+                                <button class="chip" data-trace="waves" id="btnWaves"
+                                    style="border-color:rgba(87,242,196,0.4);color:#57f2c4;">&#x223C; Waves</button>
+                            </div>
+                            <div id="wavesControls"
+                                style="display:none; align-items:center; gap:0.55rem; flex-wrap:wrap; margin-top:0.1rem; padding:0.4rem 0.5rem; background:rgba(87,242,196,0.04); border:1px solid rgba(87,242,196,0.15); border-radius:8px; width:100%;">
+                                <span style="font-size:0.73rem;color:var(--muted);">N zeros:</span>
+                                <input type="range" id="waveCountSlider" min="1" max="50" step="1" value="10"
+                                    style="width:110px; accent-color:#57f2c4; vertical-align:middle;">
+                                <span id="waveCountLabel"
+                                    style="font-family:var(--mono);font-size:0.73rem;color:#57f2c4;min-width:1.6rem;">10</span>
+                                <label
+                                    style="display:flex;align-items:center;gap:0.3rem;font-size:0.73rem;color:var(--muted);cursor:pointer;">
+                                    <input type="checkbox" id="waveIndivCheck" style="accent-color:#57f2c4;">
+                                    Individual waves
+                                </label>
+                                <span
+                                    style="font-family:var(--mono);font-size:0.68rem;color:rgba(87,242,196,0.65);flex-basis:100%;">
+                                    W(u,&#947;) = &minus;(cos(&#947;u) + 2&#947; sin(&#947;u)) / (&frac14; +
+                                    &#947;&sup2;) &nbsp;&middot;&nbsp; u = ln(x)
+                                </span>
+                            </div>
+                        </div>
+                        <div id="zetaPlot"></div>
+                        <div id="wavePlot"
+                            style="display:none; width:100%; height:220px; margin-top:0.6rem; border-top:1px solid rgba(87,242,196,0.15); padding-top:0.4rem;">
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 id="spiralTitle" data-i18n="spiralTitle">Output Trajectory &zeta;(&sigma; + it)</h2>
+                            <span class="chip active" id="spiralSigmaChip">&sigma; = 0.500</span>
+                        </div>
+                        <div id="spiralPlot"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 data-i18n="presetsTitle">Preset Views</h2>
+                    </div>
+                    <div class="preset-grid" id="presetGrid">
+                        <button class="preset-btn active" data-preset="overview">
+                            <span data-i18n="pOverview">Critical Panorama</span>
+                            <small>Re[-3,4] Im[-24,28]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="strip">
+                            <span data-i18n="pStrip">Critical Strip</span>
+                            <small>Re[-0.5,1.5] Im[-32,32]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="zeros">
+                            <span data-i18n="pZeros">First Zeros</span>
+                            <small>Re[-1,2] Im[11,27]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="rho1">
+                            <span data-i18n="pRho1">Vortex &rho;&#8321;</span>
+                            <small>t &approx; 14.1347</small>
+                        </button>
+                        <button class="preset-btn" data-preset="pole">
+                            <span data-i18n="pPole">Pole at s = 1</span>
+                            <small>Re[-1.5,3.5] Im[-2.5,2.5]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="trivial">
+                            <span data-i18n="pTrivial">Trivial Zeros</span>
+                            <small>Re[-14,2] Im[-4,4]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="gram">
+                            <span data-preset="gram" data-i18n="pGram">Gram &amp; Zeros</span>
+                            <small>Re[-0.4,1.4] Im[28,52]</small>
+                        </button>
+                        <button class="preset-btn" data-preset="high">
+                            <span data-i18n="pHigh">High Strip t&approx;100</span>
+                            <small>Re[-0.4,1.4] Im[90,112]</small>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 data-i18n="studioTitle">Shading &amp; Overlays</h2>
+                    </div>
+                    <div class="pill-bar" style="margin-bottom:0.75rem;" id="shadingBar">
+                        <button class="chip active" id="togModContours" data-i18n="modContours">Modulus
+                            2<sup>k</sup></button>
+                        <button class="chip active" id="togPhaseRays" data-i18n="phaseRays">Phase &pi;/6</button>
+                        <button class="chip" id="togRelief" data-i18n="hillShade">Relief Lighting</button>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-head">
+                            <span data-i18n="reliefGain">Relief / Contrast</span>
+                            <span id="contrastLabel" style="font-family:var(--mono);color:var(--text);">1.00</span>
+                        </div>
+                        <input type="range" id="contrastSlider" min="0.4" max="2.2" step="0.05" value="1.0">
+                    </div>
+                    <div class="pill-bar" style="margin-top:0.55rem;" id="overlayBar">
+                        <button class="chip active" id="ovStrip" data-i18n="ovStrip">Strip</button>
+                        <button class="chip green active" id="ovZeros" data-i18n="ovZeros">Zeros</button>
+                        <button class="chip amber active" id="ovTrivial" data-i18n="ovTrivial">Trivial</button>
+                        <button class="chip amber" id="ovGram" data-i18n="ovGram">Gram pts</button>
+                        <button class="chip active" id="ovGrid" data-i18n="ovGrid">Grid &amp; Ticks</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 data-i18n="viewportTitle">Viewport &amp; Resolution</h2>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-head">
+                            <span data-i18n="resLabel">Grid Resolution</span>
+                            <span id="resLabel" style="font-family:var(--mono);color:var(--text);">360px</span>
+                        </div>
+                        <input type="range" id="resSlider" min="120" max="900" step="20" value="360">
+                        <div class="range-labels"><span data-i18n="fast">Fast</span><span data-i18n="ultra">Ultra
+                                Crisp</span></div>
+                    </div>
+
+                    <div class="bounds-grid">
+                        <div class="control-group">
+                            <div class="control-head"><span>Re min</span><input class="val-input" type="number"
+                                    id="reMinInput" step="0.1"></div>
+                            <input type="range" id="reMinSlider" min="-25" max="10" step="0.25">
+                        </div>
+                        <div class="control-group">
+                            <div class="control-head"><span>Re max</span><input class="val-input" type="number"
+                                    id="reMaxInput" step="0.1"></div>
+                            <input type="range" id="reMaxSlider" min="-10" max="25" step="0.25">
+                        </div>
+                        <div class="control-group">
+                            <div class="control-head"><span>Im min</span><input class="val-input" type="number"
+                                    id="imMinInput" step="0.5"></div>
+                            <input type="range" id="imMinSlider" min="-200" max="180" step="0.5">
+                        </div>
+                        <div class="control-group">
+                            <div class="control-head"><span>Im max</span><input class="val-input" type="number"
+                                    id="imMaxInput" step="0.5"></div>
+                            <input type="range" id="imMaxSlider" min="-180" max="200" step="0.5">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 data-i18n="legendTitle">Phase &amp; Modulus Key</h2>
+                    </div>
+                    <div class="legend-wrap">
+                        <canvas id="legendCanvas" width="136" height="136"></canvas>
+                        <div class="legend-notes" id="legendNotes">
+                            <div><strong data-i18n="legHue">Hue:</strong> arg(&zeta;) &isin; (&minus;&pi;, &pi;]</div>
+                            <div><strong data-i18n="legZero">Dark wells:</strong> &zeta;(s) = 0 (all hues swirl)</div>
+                            <div><strong data-i18n="legPole">White glow:</strong> pole at s = 1</div>
+                            <div><strong data-i18n="legLines">Isolines:</strong> |&zeta;| = 2<sup>k</sup> &amp; arg =
+                                k&pi;/6</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h2 data-i18n="zerosTitle">Non-Trivial Zeros (&rho;<sub>n</sub>)</h2>
+                        <span style="font-size:0.72rem;color:var(--muted);" id="zeroCountBadge">50+</span>
+                    </div>
+                    <input type="text" class="zero-search" id="zeroSearch"
+                        placeholder="Filter #n or t (e.g. 14.13, #10)...">
+                    <div class="zero-list" id="zeroList"></div>
+                </div>
+            </aside>
+        </div>
+
+        <script>
+            // ============================================================================
+            // Shared Pure Mathematics Engine (executed on Main Thread & Web Workers)
+            // ============================================================================
+            function initZetaMath(exports) {
+                const B_COEFFS = [
+                    1 / 12,
+                    -1 / 720,
+                    1 / 30240,
+                    -1 / 1209600,
+                    1 / 47900160,
+                    -691 / 1307674368000,
+                    1 / 74724249600,
+                    -3617 / 10670622842880000,
+                    43867 / 5109094217170944000,
+                    -174611 / 802857662698291200000
+                ];
+
+                const LANCZOS_C = [
+                    0.99999999999980993,
+                    676.5203681218851,
+                    -1259.1392167224028,
+                    771.32342877765313,
+                    -176.61502916214059,
+                    12.507343278686905,
+                    -0.13857109526572012,
+                    9.9843695780195716e-6,
+                    1.5056327351493116e-7
+                ];
+
+                const LOG_SQRT_2PI = 0.5 * Math.log(2 * Math.PI);
+                const LN_PI = Math.log(Math.PI);
+                const EULER_GAMMA = 0.5772156649015329;
+
+                // First 50 verified non-trivial zeros on Re(s) = 1/2
+                const KNOWN_ZEROS = [
+                    14.13472514173, 21.02203963877, 25.01085758015, 30.42487612586, 32.93506158774,
+                    37.58617815883, 40.91871901215, 43.32707328092, 48.00515088117, 49.77383247767,
+                    52.97032147771, 56.44624769706, 59.34704400260, 60.83177852461, 65.11254404808,
+                    67.07981052949, 69.54640171117, 72.06715767448, 75.70469069908, 77.14484006887,
+                    79.33737502025, 82.91038085409, 84.73549298052, 87.42527461313, 88.80911120763,
+                    92.49189927056, 94.65134404052, 95.87063422825, 98.83119421819, 101.31785100573,
+                    103.72553804048, 105.44662305233, 107.16861118428, 111.02953554317, 111.87465917699,
+                    114.32022091545, 116.22668032086, 118.79078286598, 121.37012500242, 122.94682929355,
+                    124.25681855435, 127.51668387960, 129.57870419996, 131.08768853093, 133.49773720300,
+                    134.75650975337, 138.11604205453, 139.73620895212, 141.12370740402, 143.11184580762
+                ];
+
+                // Lanczos log-Gamma valid for Re(z) >= 0.5
+                function clogGammaRight(z0, z1) {
+                    const zm1r = z0 - 1;
+                    const zm1i = z1;
+                    let xr = LANCZOS_C[0];
+                    let xi = 0;
+                    for (let i = 1; i < 9; i++) {
+                        const dr = zm1r + i;
+                        const d2 = dr * dr + zm1i * zm1i;
+                        xr += (LANCZOS_C[i] * dr) / d2;
+                        xi -= (LANCZOS_C[i] * zm1i) / d2;
+                    }
+                    const tr = zm1r + 7.5;
+                    const ti = zm1i;
+                    const logtr = Math.log(Math.hypot(tr, ti));
+                    const logti = Math.atan2(ti, tr);
+                    const p = z0 - 0.5;
+                    const q = z1;
+                    const logxr = Math.log(Math.hypot(xr, xi));
+                    const logxi = Math.atan2(xi, xr);
+                    return [
+                        LOG_SQRT_2PI + (p * logtr - q * logti) - tr + logxr,
+                        (p * logti + q * logtr) - ti + logxi
+                    ];
+                }
+
+                // Euler-Maclaurin summation for Re(s) >= 0, s != 1
+                function zetaEM(sr, si) {
+                    const absT = Math.abs(si);
+                    const N = Math.max(12, Math.min(600, Math.ceil(0.68 * absT) + 12));
+                    let sumR = 1;
+                    let sumI = 0;
+                    for (let n = 2; n < N; n++) {
+                        const lnn = Math.log(n);
+                        const mag = Math.exp(-sr * lnn);
+                        const ang = -si * lnn;
+                        sumR += mag * Math.cos(ang);
+                        sumI += mag * Math.sin(ang);
+                    }
+
+                    const lnN = Math.log(N);
+                    const magNs = Math.exp(-sr * lnN);
+                    const angNs = -si * lnN;
+                    const NmsR = magNs * Math.cos(angNs);
+                    const NmsI = magNs * Math.sin(angNs);
+
+                    const sm1r = sr - 1;
+                    const sm1i = si;
+                    const d = sm1r * sm1r + sm1i * sm1i;
+                    if (d < 1e-22) return [1e11, 0];
+
+                    sumR += (N * NmsR * sm1r + N * NmsI * sm1i) / d + 0.5 * NmsR;
+                    sumI += (N * NmsI * sm1r - N * NmsR * sm1i) / d + 0.5 * NmsI;
+
+                    const invN2 = 1 / (N * N);
+                    let pR = (sr * NmsR - si * NmsI) / N;
+                    let pI = (sr * NmsI + si * NmsR) / N;
+
+                    for (let k = 1; k <= 10; k++) {
+                        const c = B_COEFFS[k - 1];
+                        sumR += c * pR;
+                        sumI += c * pI;
+                        const aR = sr + 2 * k - 1;
+                        const bR = sr + 2 * k;
+                        const tR = pR * aR - pI * si;
+                        const tI = pR * si + pI * aR;
+                        pR = (tR * bR - tI * si) * invN2;
+                        pI = (tR * si + tI * bR) * invN2;
+                    }
+                    return [sumR, sumI];
+                }
+
+                // Overflow-safe chi(s) factor from functional equation: zeta(s) = chi(s) * zeta(1 - s)
+                function chiFactor(sr, si) {
+                    const absY = Math.abs(0.5 * Math.PI * si);
+                    const x = 0.5 * Math.PI * sr;
+                    const e2 = Math.exp(-2 * absY);
+                    const sinR = Math.sin(x) * 0.5 * (1 + e2);
+                    const sinI = Math.cos(x) * (si >= 0 ? 0.5 : -0.5) * (1 - e2);
+
+                    const lg = clogGammaRight(1 - sr, -si);
+                    const expArgR = sr * Math.LN2 + (sr - 1) * LN_PI + lg[0] + absY;
+                    const expArgI = si * Math.LN2 + si * LN_PI + lg[1];
+
+                    // Guard extreme left half-plane growth for Float64
+                    if (expArgR > 690) {
+                        const cap = Math.exp(690);
+                        return [cap * Math.cos(expArgI) * (sinR >= 0 ? 1 : -1), cap * Math.sin(expArgI)];
+                    }
+
+                    const pre = Math.exp(expArgR);
+                    const pR = pre * Math.cos(expArgI);
+                    const pI = pre * Math.sin(expArgI);
+                    return [pR * sinR - pI * sinI, pR * sinI + pI * sinR];
+                }
+
+                function zeta(sr, si) {
+                    const dr = sr - 1;
+                    const d2 = dr * dr + si * si;
+                    if (d2 < 1e-14) {
+                        if (d2 < 1e-24) return [1e12, 0];
+                        return [dr / d2 + EULER_GAMMA, -si / d2];
+                    }
+                    if (sr >= 0) return zetaEM(sr, si);
+
+                    const z1ms = zetaEM(1 - sr, -si);
+                    const chi = chiFactor(sr, si);
+                    return [
+                        chi[0] * z1ms[0] - chi[1] * z1ms[1],
+                        chi[0] * z1ms[1] + chi[1] * z1ms[0]
+                    ];
+                }
+
+                // Riemann-Siegel theta(t) = Im(ln Gamma(1/4 + it/2)) - (t/2)*ln(pi)
+                function thetaRS(t) {
+                    const lg = clogGammaRight(1.25, 0.5 * t);
+                    return lg[1] - Math.atan2(0.5 * t, 0.25) - 0.5 * t * LN_PI;
+                }
+
+                // Hardy's real-valued Z(t) = Re(exp(i*theta(t)) * zeta(1/2 + it))
+                function hardyZ(t) {
+                    const th = thetaRS(t);
+                    const z = zetaEM(0.5, t);
+                    return Math.cos(th) * z[0] - Math.sin(th) * z[1];
+                }
+
+                // Find non-trivial zeros in [tMin, tMax] (positive or negative)
+                function findZerosInRange(tMin, tMax) {
+                    const results = [];
+                    const maxKnown = KNOWN_ZEROS[KNOWN_ZEROS.length - 1];
+                    for (const g of KNOWN_ZEROS) {
+                        if (g >= tMin && g <= tMax) results.push(g);
+                        if (-g >= tMin && -g <= tMax) results.push(-g);
+                    }
+
+                    // Scan dynamically beyond known table
+                    function scanPos(lo, hi) {
+                        if (hi <= maxKnown || lo >= hi) return;
+                        const start = Math.max(lo, maxKnown + 0.05);
+                        const step = 0.08;
+                        let pt = start;
+                        let pz = hardyZ(pt);
+                        for (let t = start + step; t <= hi + step * 0.5; t += step) {
+                            const tt = Math.min(t, hi);
+                            const cz = hardyZ(tt);
+                            if (pz * cz <= 0) {
+                                let a = pt, b = tt, fa = pz;
+                                for (let it = 0; it < 42; it++) {
+                                    const m = 0.5 * (a + b);
+                                    const fm = hardyZ(m);
+                                    if (fa * fm <= 0) b = m;
+                                    else { a = m; fa = fm; }
+                                }
+                                results.push(0.5 * (a + b));
+                            }
+                            pt = tt;
+                            pz = cz;
+                        }
+                    }
+
+                    if (tMax > maxKnown) scanPos(Math.max(0, tMin), tMax);
+                    if (tMin < -maxKnown) {
+                        const prevLen = results.length;
+                        scanPos(Math.max(0, -tMax), -tMin);
+                        for (let i = prevLen; i < results.length; i++) results[i] = -results[i];
+                    }
+
+                    return results.sort((a, b) => a - b);
+                }
+
+                // Find Gram points g_n where theta(g_n) = n * pi (for t >= 7)
+                function findGramPointsInRange(tMin, tMax) {
+                    const out = [];
+                    const lo = Math.max(7.0, tMin);
+                    const hi = tMax;
+                    if (hi <= lo) return out;
+                    const nStart = Math.ceil(thetaRS(lo) / Math.PI);
+                    const nEnd = Math.floor(thetaRS(hi) / Math.PI);
+                    for (let n = nStart; n <= nEnd; n++) {
+                        const target = n * Math.PI;
+                        let a = lo, b = hi;
+                        for (let it = 0; it < 36; it++) {
+                            const m = 0.5 * (a + b);
+                            if (thetaRS(m) < target) a = m;
+                            else b = m;
+                        }
+                        out.push({ n, t: 0.5 * (a + b) });
+                    }
+                    return out;
+                }
+
+                exports.KNOWN_ZEROS = KNOWN_ZEROS;
+                exports.zeta = zeta;
+                exports.chiFactor = chiFactor;
+                exports.thetaRS = thetaRS;
+                exports.hardyZ = hardyZ;
+                exports.findZerosInRange = findZerosInRange;
+                exports.findGramPointsInRange = findGramPointsInRange;
+            }
+
+            window.ZetaMath = {};
+            initZetaMath(window.ZetaMath);
+            const ZM = window.ZetaMath;
+
+            // ============================================================================
+            // Web Worker Pool (inline Blob URL, zero external files)
+            // ============================================================================
+            function workerEntry() {
+                self.onmessage = function (e) {
+                    const { jobId, startRow, endRow, resX, resY, reMin, reMax, imMin, imMax } = e.data;
+                    const rows = endRow - startRow;
+                    const reBuf = new Float64Array(rows * resX);
+                    const imBuf = new Float64Array(rows * resX);
+                    const dRe = (reMax - reMin) / resX;
+                    const dIm = (imMax - imMin) / resY;
+
+                    for (let r = 0; r < rows; r++) {
+                        const j = startRow + r;
+                        const im = imMax - (j + 0.5) * dIm;
+                        const rowOffset = r * resX;
+                        for (let i = 0; i < resX; i++) {
+                            const re = reMin + (i + 0.5) * dRe;
+                            const z = self.ZetaMath.zeta(re, im);
+                            reBuf[rowOffset + i] = z[0];
+                            imBuf[rowOffset + i] = z[1];
+                        }
+                    }
+                    self.postMessage(
+                        { jobId, startRow, endRow, reBuf, imBuf },
+                        [reBuf.buffer, imBuf.buffer]
+                    );
+                };
+            }
+
+            const workerCode = `(${initZetaMath.toString()})(self.ZetaMath = {});\n(${workerEntry.toString()})();`;
+            const workerBlobURL = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
+            const WORKER_COUNT = Math.min(Math.max(navigator.hardwareConcurrency || 4, 2), 8);
+            const workerPool = [];
+            for (let i = 0; i < WORKER_COUNT; i++) {
+                workerPool.push(new Worker(workerBlobURL));
+            }
+
+            // ============================================================================
+            // Localization (EN / PT)
+            // ============================================================================
+            const I18N = {
+                en: {
+                    title: 'Riemann Zeta Observatory',
+                    view2d: '2D Domain',
+                    view3d: '3D Landscape',
+                    mirrorBtn: 'Mirror 1\u2212s',
+                    exportBtn: 'Export PNG',
+                    resetBtn: 'Reset',
+                    domainTitle: 'Complex Domain Colouring \u03b6(s)',
+                    styleWegert: 'Wegert Grid',
+                    styleRelief: '3D Relief',
+                    styleSpectrum: 'Luminous',
+                    stylePhase: 'Phase Portrait',
+                    styleMagma: 'Modulus Magma',
+                    inspector: 'Complex Inspector',
+                    pinned: 'PINNED',
+                    nearestZero: 'Nearest zero:',
+                    hint: 'Drag to pan \u00b7 Scroll to zoom \u00b7 Shift+Drag box zoom \u00b7 Click to pin s',
+                    critLineTitle: 'Critical Line \u03b6(\u00bd + it)',
+                    gramPts: 'Gram pts',
+                    spiralTitle: 'Output Trajectory \u03b6(\u03c3 + it)',
+                    presetsTitle: 'Preset Views',
+                    pOverview: 'Critical Panorama',
+                    pStrip: 'Critical Strip',
+                    pZeros: 'First Zeros',
+                    pRho1: 'Vortex \u03c1\u2081',
+                    pPole: 'Pole at s = 1',
+                    pTrivial: 'Trivial Zeros',
+                    pGram: 'Gram & Zeros',
+                    pHigh: 'High Strip t\u2248100',
+                    studioTitle: 'Shading & Overlays',
+                    modContours: 'Modulus 2\u1d4f',
+                    phaseRays: 'Phase \u03c0/6',
+                    hillShade: 'Relief Lighting',
+                    reliefGain: 'Relief / Contrast',
+                    ovStrip: 'Strip',
+                    ovZeros: 'Zeros',
+                    ovTrivial: 'Trivial',
+                    ovGram: 'Gram pts',
+                    ovGrid: 'Grid & Ticks',
+                    viewportTitle: 'Viewport & Resolution',
+                    resLabel: 'Grid Resolution',
+                    fast: 'Fast',
+                    ultra: 'Ultra Crisp',
+                    legendTitle: 'Phase & Modulus Key',
+                    legHue: 'Hue:',
+                    legZero: 'Dark wells:',
+                    legPole: 'White glow:',
+                    legLines: 'Isolines:',
+                    zerosTitle: 'Non-Trivial Zeros (\u03c1\u2099)'
+                },
+                pt: {
+                    title: 'Observat\u00f3rio Zeta de Riemann',
+                    view2d: 'Dom\u00ednio 2D',
+                    view3d: 'Relevo 3D',
+                    mirrorBtn: 'Espelho 1\u2212s',
+                    exportBtn: 'Exportar PNG',
+                    resetBtn: 'Resetar',
+                    domainTitle: 'Colora\u00e7\u00e3o de Dom\u00ednio \u03b6(s)',
+                    styleWegert: 'Grade Wegert',
+                    styleRelief: 'Relevo 3D',
+                    styleSpectrum: 'Luminoso',
+                    stylePhase: 'Retrato de Fase',
+                    styleMagma: 'M\u00f3dulo Magma',
+                    inspector: 'Inspetor Complexo',
+                    pinned: 'FIXADO',
+                    nearestZero: 'Zero pr\u00f3ximo:',
+                    hint: 'Arraste p/ mover \u00b7 Scroll p/ zoom \u00b7 Shift+Arraste p/ caixa \u00b7 Clique p/ fixar s',
+                    critLineTitle: 'Linha Cr\u00edtica \u03b6(\u00bd + it)',
+                    gramPts: 'Pts de Gram',
+                    spiralTitle: 'Trajet\u00f3ria \u03b6(\u03c3 + it)',
+                    presetsTitle: 'Vistas Predefinidas',
+                    pOverview: 'Panorama Cr\u00edtico',
+                    pStrip: 'Faixa Cr\u00edtica',
+                    pZeros: 'Primeiros Zeros',
+                    pRho1: 'V\u00f3rtice \u03c1\u2081',
+                    pPole: 'Polo em s = 1',
+                    pTrivial: 'Zeros Triviais',
+                    pGram: 'Gram e Zeros',
+                    pHigh: 'Faixa Alta t\u2248100',
+                    studioTitle: 'Sombreamento e Camadas',
+                    modContours: 'M\u00f3dulo 2\u1d4f',
+                    phaseRays: 'Fase \u03c0/6',
+                    hillShade: 'Ilumina\u00e7\u00e3o 3D',
+                    reliefGain: 'Relevo / Contraste',
+                    ovStrip: 'Faixa',
+                    ovZeros: 'Zeros',
+                    ovTrivial: 'Triviais',
+                    ovGram: 'Pts Gram',
+                    ovGrid: 'Grade e Eixos',
+                    viewportTitle: 'Janela e Resolu\u00e7\u00e3o',
+                    resLabel: 'Resolu\u00e7\u00e3o da Grade',
+                    fast: 'R\u00e1pido',
+                    ultra: 'Ultra N\u00edtido',
+                    legendTitle: 'Legenda Fase & M\u00f3dulo',
+                    legHue: 'Matiz:',
+                    legZero: 'Po\u00e7os escuros:',
+                    legPole: 'Brilho branco:',
+                    legLines: 'Isolinhas:',
+                    zerosTitle: 'Zeros N\u00e3o-Triviais (\u03c1\u2099)'
+                }
+            };
+
+            // ============================================================================
+            // Application State
+            // ============================================================================
+            const PRESETS = {
+                overview: { reMin: -3.0, reMax: 4.0, imMin: -24, imMax: 28, aspect: false },
+                strip: { reMin: -0.5, reMax: 1.5, imMin: -32, imMax: 32, aspect: false },
+                zeros: { reMin: -1.0, reMax: 2.0, imMin: 11, imMax: 27, aspect: false },
+                rho1: { reMin: 0.05, reMax: 0.95, imMin: 13.7, imMax: 14.57, aspect: true },
+                pole: { reMin: -1.5, reMax: 3.5, imMin: -2.5, imMax: 2.5, aspect: true },
+                trivial: { reMin: -14.0, reMax: 2.0, imMin: -4.0, imMax: 4.0, aspect: false },
+                gram: { reMin: -0.4, reMax: 1.4, imMin: 28, imMax: 52, aspect: false },
+                high: { reMin: -0.4, reMax: 1.4, imMin: 90, imMax: 112, aspect: false }
+            };
+
+            const state = {
+                lang: 'en',
+                viewMode: '2d', // '2d' | '3d'
+                viewReMin: -3.0,
+                viewReMax: 4.0,
+                viewImMin: -24,
+                viewImMax: 28,
+                resolution: 360,
+                aspectLock: false,
+                showMirror: false,
+
+                colorStyle: 'wegert', // 'wegert' | 'relief' | 'spectrum' | 'phase' | 'magma'
+                modContours: true,
+                phaseRays: true,
+                reliefLighting: false,
+                contrast: 1.0,
+
+                overlays: {
+                    strip: true,
+                    zeros: true,
+                    trivial: true,
+                    gram: false,
+                    grid: true
+                },
+
+                critTraces: {
+                    abs: false,
+                    hardyz: false,
+                    reim: true,
+                    gram: false
+                },
+                critTraces: {
+                    abs: true,
+                    hardyz: true,
+                    reim: false,
+                    gram: true,
+                    waves: false
+                },
+
+                // Wave superposition mode
+                waveCount: 10,
+                waveIndividual: false,
+
+                // Cached evaluated complex field
+                field: null, // { resX, resY, reMin, reMax, imMin, imMax, re: Float64Array, im: Float64Array }
+                offscreenBitmap: null, // Offscreen canvas holding the painted field
+                activeJobId: 0,
+
+                // Interactive cursor & pin
+                hoverS: [0.5, 14.13472514173],
+                pinnedS: null,
+                chartHoverT: null,
+                spiralSigma: 0.5,
+
+                // Dynamic zeros & Gram points in current view
+                visibleZeros: [],
+                visibleGramPts: [],
+
+                // Pan / Box Zoom interaction
+                isPanning: false,
+                isBoxZooming: false,
+                dragStartPx: null,
+                panOffsetPx: [0, 0],
+                boxEndPx: null,
+                didDrag: false
+            };
+
+            // ============================================================================
+            // DOM References
+            // ============================================================================
+            const stageWrap = document.getElementById('stageWrap');
+            const domainCanvas = document.getElementById('domainCanvas');
+            const overlayCanvas = document.getElementById('overlayCanvas');
+            const dCtx = domainCanvas.getContext('2d');
+            const oCtx = overlayCanvas.getContext('2d');
+            const surface3dWrap = document.getElementById('surface3dWrap');
+            const progressFill = document.getElementById('progressFill');
+            const renderStatus = document.getElementById('renderStatus');
+
+            // ============================================================================
+            // Colour Palettes & Perceptual Domain Colouring
+            // ============================================================================
+            function hsl2rgb(h, s, l) {
+                h = ((h % 360) + 360) % 360;
+                const c = (1 - Math.abs(2 * l - 1)) * s;
+                const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+                const m = l - c / 2;
+                let r, g, b;
+                if (h < 60) { r = c; g = x; b = 0; }
+                else if (h < 120) { r = x; g = c; b = 0; }
+                else if (h < 180) { r = 0; g = c; b = x; }
+                else if (h < 240) { r = 0; g = x; b = c; }
+                else if (h < 300) { r = x; g = 0; b = c; }
+                else { r = c; g = 0; b = x; }
+                return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+            }
+
+            // Perceptually smoothed phase-to-RGB (balances yellow/cyan vs deep blue)
+            function phaseColorRGB(theta, lightness, saturation) {
+                let hue = (theta * 180 / Math.PI + 360) % 360;
+                // Gentle perceptual luminance compensation around yellow (60) and blue (240)
+                const rad = hue * Math.PI / 180;
+                const lumShift = -0.055 * Math.sin(rad - 0.5) + 0.045 * Math.cos(2 * rad);
+                const lAdj = Math.max(0.02, Math.min(0.98, lightness + lumShift * (1 - Math.abs(2 * lightness - 1))));
+                return hsl2rgb(hue, saturation, lAdj);
+            }
+
+            // Magma-inspired scientific colormap for t in [0, 1]
+            const MAGMA_STOPS = [
+                [5, 4, 18],
+                [36, 15, 76],
+                [92, 22, 110],
+                [154, 42, 99],
+                [214, 74, 70],
+                [248, 136, 58],
+                [254, 202, 108],
+                [252, 253, 191]
+            ];
+
+            function magmaRGB(t) {
+                const u = Math.max(0, Math.min(1, t)) * (MAGMA_STOPS.length - 1);
+                const idx = Math.min(MAGMA_STOPS.length - 2, Math.floor(u));
+                const f = u - idx;
+                const a = MAGMA_STOPS[idx];
+                const b = MAGMA_STOPS[idx + 1];
+                return [
+                    a[0] + (b[0] - a[0]) * f,
+                    a[1] + (b[1] - a[1]) * f,
+                    a[2] + (b[2] - a[2]) * f
+                ];
+            }
+
+            function wrapAngleDiff(a, b) {
+                let d = a - b;
+                if (d > Math.PI) d -= 2 * Math.PI;
+                else if (d < -Math.PI) d += 2 * Math.PI;
+                return d;
+            }
+
+            function smoothstep(edge0, edge1, x) {
+                const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+                return t * t * (3 - 2 * t);
+            }
+
+            function sampleFieldPixelRGB(field, i, j) {
+                const { resX, resY, re, im } = field;
+                const idx = j * resX + i;
+                const zr = re[idx];
+                const zi = im[idx];
+                const r = Math.hypot(zr, zi);
+                const theta = Math.atan2(zi, zr);
+                const log2r = Math.log2(r + 1e-16);
+
+                const iR = Math.min(resX - 1, i + 1);
+                const iL = Math.max(0, i - 1);
+                const jD = Math.min(resY - 1, j + 1);
+                const jU = Math.max(0, j - 1);
+
+                const idxR = j * resX + iR;
+                const idxL = j * resX + iL;
+                const idxD = jD * resX + i;
+                const idxU = jU * resX + i;
+
+                const rR = Math.hypot(re[idxR], im[idxR]);
+                const rL = Math.hypot(re[idxL], im[idxL]);
+                const rD = Math.hypot(re[idxD], im[idxD]);
+                const rU = Math.hypot(re[idxU], im[idxU]);
+
+                const thR = Math.atan2(im[idxR], re[idxR]);
+                const thD = Math.atan2(im[idxD], re[idxD]);
+
+                const style = state.colorStyle;
+                const gain = state.contrast;
+                let rgb;
+
+                if (style === 'magma') {
+                    const t = Math.max(0, Math.min(1, (Math.log10(r + 1e-6) + 2.2) / 4.2 * gain));
+                    rgb = magmaRGB(t);
+                } else if (style === 'phase') {
+                    const l = 0.50;
+                    rgb = phaseColorRGB(theta, l, 0.90);
+                } else {
+                    // True zero -> dark well, |z| ~ 1 -> vivid, pole -> luminous white
+                    const u = (2 / Math.PI) * Math.atan(0.62 * Math.pow(r, 0.42 * gain));
+                    let l = 0.06 + 0.88 * u;
+                    if (style === 'wegert') {
+                        // Subtle sawtooth shading inside 2^k modulus bands
+                        const frac = log2r - Math.floor(log2r);
+                        l *= (0.90 + 0.14 * frac);
+                    }
+                    const sat = r > 12 ? Math.max(0.25, 0.92 - 0.15 * Math.log10(r)) : 0.90;
+                    rgb = phaseColorRGB(theta, Math.min(0.97, l), sat);
+                }
+
+                // Anti-aliased modulus isolines (|zeta| = 2^k)
+                if (state.modContours) {
+                    const l2R = Math.log2(rR + 1e-16);
+                    const l2D = Math.log2(rD + 1e-16);
+                    const grad = Math.hypot(l2R - log2r, l2D - log2r);
+                    const frac = log2r - Math.floor(log2r);
+                    const distPx = Math.min(frac, 1 - frac) / (grad + 1e-5);
+                    const lineAlpha = (1 - smoothstep(0.35, 1.35, distPx)) * (style === 'phase' ? 0.55 : 0.36);
+                    const target = style === 'magma' ? 255 : 10;
+                    rgb[0] = rgb[0] * (1 - lineAlpha) + target * lineAlpha;
+                    rgb[1] = rgb[1] * (1 - lineAlpha) + target * lineAlpha;
+                    rgb[2] = rgb[2] * (1 - lineAlpha) + target * lineAlpha;
+                }
+
+                // Anti-aliased phase rays (arg(zeta) = k * pi / 6)
+                if (state.phaseRays) {
+                    const step = Math.PI / 6;
+                    const p = theta / step;
+                    const dpX = wrapAngleDiff(thR, theta) / step;
+                    const dpY = wrapAngleDiff(thD, theta) / step;
+                    const gradP = Math.hypot(dpX, dpY);
+                    const fracP = p - Math.floor(p);
+                    const distPx = Math.min(fracP, 1 - fracP) / (gradP + 1e-5);
+                    const rayAlpha = (1 - smoothstep(0.30, 1.25, distPx)) * (style === 'magma' ? 0.22 : 0.24);
+                    rgb[0] = rgb[0] * (1 - rayAlpha) + 245 * rayAlpha;
+                    rgb[1] = rgb[1] * (1 - rayAlpha) + 248 * rayAlpha;
+                    rgb[2] = rgb[2] * (1 - rayAlpha) + 255 * rayAlpha;
+                }
+
+                // 3D Directional Relief Lighting (Lambertian + specular from asinh(|zeta|) heightfield)
+                if (state.reliefLighting || style === 'relief') {
+                    const hR = Math.asinh(rR * 0.9);
+                    const hL = Math.asinh(rL * 0.9);
+                    const hD = Math.asinh(rD * 0.9);
+                    const hU = Math.asinh(rU * 0.9);
+                    const dhdx = (hR - hL) * 0.5 * 2.4 * gain;
+                    const dhdy = (hD - hU) * 0.5 * 2.4 * gain;
+                    const invLen = 1 / Math.sqrt(dhdx * dhdx + dhdy * dhdy + 1);
+                    const nx = -dhdx * invLen;
+                    const ny = dhdy * invLen;
+                    const nz = invLen;
+                    // Light from top-left
+                    const lx = -0.52, ly = 0.60, lz = 0.608;
+                    const diff = Math.max(0, nx * lx + ny * ly + nz * lz);
+                    // Half-vector with view (0, 0, 1)
+                    const hx = -0.295, hy = 0.340, hz = 0.893;
+                    const spec = Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 24);
+                    const shade = 0.62 + 0.56 * diff;
+                    const specAdd = 48 * spec;
+                    rgb[0] = Math.min(255, rgb[0] * shade + specAdd);
+                    rgb[1] = Math.min(255, rgb[1] * shade + specAdd);
+                    rgb[2] = Math.min(255, rgb[2] * shade + specAdd);
+                }
+
+                return rgb;
+            }
+
+            function paintFieldToCanvas() {
+                const field = state.field;
+                if (!field) return;
+
+                const { resX, resY } = field;
+                if (!state.offscreenBitmap) {
+                    state.offscreenBitmap = document.createElement('canvas');
+                }
+                const bmp = state.offscreenBitmap;
+                bmp.width = resX;
+                bmp.height = resY;
+                const bCtx = bmp.getContext('2d');
+                const imgData = bCtx.createImageData(resX, resY);
+                const data = imgData.data;
+
+                for (let j = 0; j < resY; j++) {
+                    for (let i = 0; i < resX; i++) {
+                        const rgb = sampleFieldPixelRGB(field, i, j);
+                        const p = (j * resX + i) * 4;
+                        data[p] = rgb[0];
+                        data[p + 1] = rgb[1];
+                        data[p + 2] = rgb[2];
+                        data[p + 3] = 255;
+                    }
+                }
+                bCtx.putImageData(imgData, 0, 0);
+                blitDomainCanvas();
+                drawLegend();
+                if (state.viewMode === '3d') render3DLandscape();
+            }
+
+            function blitDomainCanvas(panDx = 0, panDy = 0) {
+                const W = domainCanvas.width;
+                const H = domainCanvas.height;
+                dCtx.fillStyle = '#05060a';
+                dCtx.fillRect(0, 0, W, H);
+                if (!state.offscreenBitmap) return;
+                dCtx.imageSmoothingEnabled = true;
+                dCtx.imageSmoothingQuality = 'high';
+                dCtx.drawImage(state.offscreenBitmap, panDx, panDy, W, H);
+            }
+
+            // ============================================================================
+            // Multi-Core Worker Rendering (Progressive: fast preview -> full crisp pass)
+            // ============================================================================
+            function getCanvasAspect() {
+                const rect = stageWrap.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.4;
+            }
+
+            function applyAspectLock(anchor = 'center') {
+                if (!state.aspectLock) return;
+                const aspect = getCanvasAspect();
+                const reSpan = state.viewReMax - state.viewReMin;
+                const imCenter = 0.5 * (state.viewImMin + state.viewImMax);
+                const targetImSpan = reSpan / aspect;
+                state.viewImMin = imCenter - 0.5 * targetImSpan;
+                state.viewImMax = imCenter + 0.5 * targetImSpan;
+            }
+
+            function dispatchFieldJob(resLong, isPreview = false) {
+                const jobId = ++state.activeJobId;
+                const aspect = getCanvasAspect();
+                let resX, resY;
+                if (aspect >= 1) {
+                    resX = resLong;
+                    resY = Math.max(40, Math.round(resLong / aspect));
+                } else {
+                    resY = resLong;
+                    resX = Math.max(40, Math.round(resLong * aspect));
+                }
+
+                const reMin = state.viewReMin;
+                const reMax = state.viewReMax;
+                const imMin = state.viewImMin;
+                const imMax = state.viewImMax;
+
+                const tStart = performance.now();
+                const reArr = new Float64Array(resX * resY);
+                const imArr = new Float64Array(resX * resY);
+
+                const numWorkers = isPreview ? Math.min(2, workerPool.length) : workerPool.length;
+                const rowsPerWorker = Math.ceil(resY / numWorkers);
+                let completedRows = 0;
+                let activeWorkers = 0;
+
+                if (!isPreview) {
+                    progressFill.style.opacity = '1';
+                    progressFill.style.width = '4%';
+                    renderStatus.textContent = `Computing ${resX}\u00d7${resY} across ${numWorkers} workers...`;
+                }
+
+                return new Promise((resolve) => {
+                    for (let w = 0; w < numWorkers; w++) {
+                        const startRow = w * rowsPerWorker;
+                        const endRow = Math.min(resY, startRow + rowsPerWorker);
+                        if (startRow >= endRow) continue;
+                        activeWorkers++;
+                        const worker = workerPool[w];
+
+                        worker.onmessage = (e) => {
+                            if (e.data.jobId !== state.activeJobId) return;
+                            const { startRow: sr, endRow: er, reBuf, imBuf } = e.data;
+                            reArr.set(reBuf, sr * resX);
+                            imArr.set(imBuf, sr * resX);
+                            completedRows += (er - sr);
+
+                            if (!isPreview) {
+                                const pct = Math.round((completedRows / resY) * 100);
+                                progressFill.style.width = `${pct}%`;
+                            }
+
+                            if (completedRows >= resY) {
+                                state.field = { resX, resY, reMin, reMax, imMin, imMax, re: reArr, im: imArr };
+                                paintFieldToCanvas();
+                                drawOverlays();
+                                const elapsed = (performance.now() - tStart).toFixed(0);
+                                if (!isPreview) {
+                                    progressFill.style.width = '100%';
+                                    setTimeout(() => {
+                                        if (state.activeJobId === jobId) progressFill.style.opacity = '0';
+                                    }, 220);
+                                    renderStatus.textContent = `${resX}\u00d7${resY} \u00b7 ${numWorkers} workers \u00b7 ${elapsed} ms`;
+                                }
+                                resolve(true);
+                            }
+                        };
+
+                        worker.postMessage({ jobId, startRow, endRow, resX, resY, reMin, reMax, imMin, imMax });
+                    }
+                    if (activeWorkers === 0) resolve(false);
+                });
+            }
+
+            let renderTimer = null;
+            function triggerRender(immediate = false) {
+                clearTimeout(renderTimer);
+                updateVisibleFeatures();
+                drawOverlays();
+
+                const run = async () => {
+                    if (state.resolution > 180) {
+                        await dispatchFieldJob(Math.min(110, Math.round(state.resolution * 0.32)), true);
+                    }
+                    await dispatchFieldJob(state.resolution, false);
+                };
+
+                if (immediate) {
+                    run();
+                } else {
+                    renderTimer = setTimeout(() => {
+                        run();
+                        renderCriticalLinePlot();
+                        renderSpiralPlot();
+                    }, 65);
+                }
+            }
+
+            function updateVisibleFeatures() {
+                state.visibleZeros = ZM.findZerosInRange(
+                    Math.max(-350, state.viewImMin - 2),
+                    Math.min(350, state.viewImMax + 2)
+                );
+                state.visibleGramPts = ZM.findGramPointsInRange(
+                    Math.max(7, state.viewImMin),
+                    Math.min(350, state.viewImMax)
+                );
+            }
+
+            // ============================================================================
+            // Crisp Vector Overlay Canvas (DPR-scaled, 60fps updates)
+            // ============================================================================
+            function niceStep(range, maxTicks) {
+                if (range <= 0 || !isFinite(range)) return 1;
+                const rough = range / maxTicks;
+                const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+                const norm = rough / mag;
+                let step = 10;
+                if (norm < 1.5) step = 1;
+                else if (norm < 3.5) step = 2;
+                else if (norm < 7.5) step = 5;
+                return step * mag;
+            }
+
+            function formatTick(val, step) {
+                const decimals = Math.max(0, -Math.floor(Math.log10(step)) + (step < 1 ? 1 : 0));
+                return Number(val.toFixed(Math.min(5, decimals))).toString();
+            }
+
+            function drawOverlays() {
+                const dpr = window.devicePixelRatio || 1;
+                const W = overlayCanvas.width / dpr;
+                const H = overlayCanvas.height / dpr;
+                if (W <= 0 || H <= 0) return;
+
+                oCtx.save();
+                oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                oCtx.clearRect(0, 0, W, H);
+
+                // Account for live drag-pan preview offset
+                const dx = state.panOffsetPx[0];
+                const dy = state.panOffsetPx[1];
+                const toX = (re) => ((re - state.viewReMin) / (state.viewReMax - state.viewReMin)) * W + dx;
+                const toY = (im) => (1 - (im - state.viewImMin) / (state.viewImMax - state.viewImMin)) * H + dy;
+
+                // 1. Critical Strip shading 0 < Re(s) < 1 & Critical Line Re(s) = 1/2
+                if (state.overlays.strip) {
+                    const x0 = toX(0);
+                    const x1 = toX(1);
+                    if (x1 > 0 && x0 < W) {
+                        oCtx.fillStyle = 'rgba(108, 146, 255, 0.08)';
+                        oCtx.fillRect(Math.max(0, x0), 0, Math.min(W, x1) - Math.max(0, x0), H);
+
+                        oCtx.strokeStyle = 'rgba(108, 146, 255, 0.25)';
+                        oCtx.lineWidth = 1;
+                        oCtx.setLineDash([4, 5]);
+                        for (const bx of [x0, x1]) {
+                            if (bx > 0 && bx < W) {
+                                oCtx.beginPath(); oCtx.moveTo(bx, 0); oCtx.lineTo(bx, H); oCtx.stroke();
+                            }
+                        }
+                        oCtx.setLineDash([]);
+                    }
+
+                    const xHalf = toX(0.5);
+                    if (xHalf > 0 && xHalf < W) {
+                        oCtx.setLineDash([8, 5]);
+                        oCtx.strokeStyle = 'rgba(130, 175, 255, 0.72)';
+                        oCtx.lineWidth = 1.5;
+                        oCtx.beginPath();
+                        oCtx.moveTo(xHalf, 0);
+                        oCtx.lineTo(xHalf, H);
+                        oCtx.stroke();
+                        oCtx.setLineDash([]);
+                    }
+                }
+
+                // 2. Coordinate Grid & Auto-edge Axis Ticks
+                if (state.overlays.grid) {
+                    const reStep = niceStep(state.viewReMax - state.viewReMin, 8);
+                    const imStep = niceStep(state.viewImMax - state.viewImMin, 8);
+
+                    oCtx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+                    oCtx.lineWidth = 1;
+                    const reStart = Math.ceil(state.viewReMin / reStep) * reStep;
+                    for (let r = reStart; r <= state.viewReMax; r += reStep) {
+                        const x = toX(r);
+                        if (x < 0 || x > W) continue;
+                        oCtx.beginPath(); oCtx.moveTo(x, 0); oCtx.lineTo(x, H); oCtx.stroke();
+                    }
+                    const imStart = Math.ceil(state.viewImMin / imStep) * imStep;
+                    for (let im = imStart; im <= state.viewImMax; im += imStep) {
+                        const y = toY(im);
+                        if (y < 0 || y > H) continue;
+                        oCtx.beginPath(); oCtx.moveTo(0, y); oCtx.lineTo(W, y); oCtx.stroke();
+                    }
+
+                    // Principal axes if visible
+                    const xZero = toX(0);
+                    const yZero = toY(0);
+                    oCtx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+                    oCtx.lineWidth = 1.1;
+                    if (yZero > 0 && yZero < H) {
+                        oCtx.beginPath(); oCtx.moveTo(0, yZero); oCtx.lineTo(W, yZero); oCtx.stroke();
+                    }
+                    if (xZero > 0 && xZero < W) {
+                        oCtx.beginPath(); oCtx.moveTo(xZero, 0); oCtx.lineTo(xZero, H); oCtx.stroke();
+                    }
+
+                    // Smart tick labels (stay visible on canvas edges even if origin is off-screen!)
+                    oCtx.font = '11px Consolas, monospace';
+                    const labelY = (yZero > 18 && yZero < H - 20) ? yZero + 14 : H - 8;
+                    const labelX = (xZero > 24 && xZero < W - 56) ? xZero + 6 : W - 46;
+
+                    for (let r = reStart; r <= state.viewReMax; r += reStep) {
+                        const x = toX(r);
+                        if (x < 24 || x > W - 28) continue;
+                        const txt = formatTick(r, reStep);
+                        oCtx.fillStyle = 'rgba(6, 8, 14, 0.72)';
+                        const tw = oCtx.measureText(txt).width;
+                        oCtx.fillRect(x - tw / 2 - 3, labelY - 10, tw + 6, 13);
+                        oCtx.fillStyle = 'rgba(234, 237, 247, 0.8)';
+                        oCtx.textAlign = 'center';
+                        oCtx.fillText(txt, x, labelY);
+                    }
+
+                    for (let im = imStart; im <= state.viewImMax; im += imStep) {
+                        if (Math.abs(im) < imStep * 0.1 && yZero > 18 && yZero < H - 20) continue;
+                        const y = toY(im);
+                        if (y < 18 || y > H - 20) continue;
+                        const txt = formatTick(im, imStep) + 'i';
+                        oCtx.fillStyle = 'rgba(6, 8, 14, 0.72)';
+                        const tw = oCtx.measureText(txt).width;
+                        oCtx.fillRect(labelX - 3, y - 8, tw + 6, 13);
+                        oCtx.fillStyle = 'rgba(234, 237, 247, 0.8)';
+                        oCtx.textAlign = 'left';
+                        oCtx.fillText(txt, labelX, y + 3);
+                    }
+                }
+
+                // 3. Gram points (amber diamonds on Re = 1/2)
+                if (state.overlays.gram) {
+                    const gx = toX(0.5);
+                    if (gx > -10 && gx < W + 10) {
+                        for (const gp of state.visibleGramPts) {
+                            const gy = toY(gp.t);
+                            if (gy < -10 || gy > H + 10) continue;
+                            oCtx.save();
+                            oCtx.translate(gx, gy);
+                            oCtx.rotate(Math.PI / 4);
+                            oCtx.fillStyle = 'rgba(255, 190, 92, 0.88)';
+                            oCtx.strokeStyle = 'rgba(0,0,0,0.75)';
+                            oCtx.lineWidth = 1;
+                            oCtx.fillRect(-3.5, -3.5, 7, 7);
+                            oCtx.strokeRect(-3.5, -3.5, 7, 7);
+                            oCtx.restore();
+                        }
+                    }
+                }
+
+                // 4. Non-trivial zeros
+                if (state.overlays.zeros) {
+                    const zx = toX(0.5);
+                    if (zx > -14 && zx < W + 14) {
+                        for (const t of state.visibleZeros) {
+                            const zy = toY(t);
+                            if (zy < -12 || zy > H + 12) continue;
+                            oCtx.beginPath();
+                            oCtx.arc(zx, zy, 5, 0, Math.PI * 2);
+                            oCtx.fillStyle = 'rgba(87, 242, 196, 0.92)';
+                            oCtx.fill();
+                            oCtx.strokeStyle = 'rgba(5, 8, 12, 0.85)';
+                            oCtx.lineWidth = 1.5;
+                            oCtx.stroke();
+                        }
+                    }
+                }
+
+                // 5. Trivial zeros (every negative even integer in view)
+                if (state.overlays.trivial) {
+                    const ty = toY(0);
+                    if (ty > -12 && ty < H + 12) {
+                        const nMin = Math.ceil(state.viewReMin / 2) * 2;
+                        for (let n = Math.min(-2, Math.floor(state.viewReMax / 2) * 2); n >= Math.max(-60, nMin); n -= 2) {
+                            if (n >= 0) continue;
+                            const tx = toX(n);
+                            if (tx < -10 || tx > W + 10) continue;
+                            oCtx.beginPath();
+                            oCtx.arc(tx, ty, 4.2, 0, Math.PI * 2);
+                            oCtx.fillStyle = 'rgba(255, 190, 92, 0.9)';
+                            oCtx.fill();
+                            oCtx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+                            oCtx.lineWidth = 1.2;
+                            oCtx.stroke();
+                        }
+                    }
+                }
+
+                // 6. Pole at s = 1
+                const px = toX(1);
+                const py = toY(0);
+                if (px > -20 && px < W + 20 && py > -20 && py < H + 20) {
+                    oCtx.beginPath();
+                    oCtx.arc(px, py, 7, 0, Math.PI * 2);
+                    oCtx.strokeStyle = 'rgba(255, 107, 147, 0.95)';
+                    oCtx.lineWidth = 2;
+                    oCtx.stroke();
+                    oCtx.beginPath();
+                    oCtx.arc(px, py, 3, 0, Math.PI * 2);
+                    oCtx.fillStyle = '#fff';
+                    oCtx.fill();
+                    oCtx.font = '600 11px Segoe UI, sans-serif';
+                    oCtx.fillStyle = '#ff9ab5';
+                    oCtx.textAlign = 'left';
+                    oCtx.fillText('pole s=1', px + 10, py + 4);
+                }
+
+                // 7. Synced hover dot from Critical Line Plotly chart
+                if (state.chartHoverT !== null) {
+                    const cx = toX(0.5);
+                    const cy = toY(state.chartHoverT);
+                    if (cx > -15 && cx < W + 15 && cy > -15 && cy < H + 15) {
+                        oCtx.beginPath();
+                        oCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+                        oCtx.strokeStyle = '#57f2c4';
+                        oCtx.lineWidth = 2;
+                        oCtx.stroke();
+                        oCtx.beginPath();
+                        oCtx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+                        oCtx.fillStyle = '#fff';
+                        oCtx.fill();
+                    }
+                }
+
+                // 8. Active/Pinned point + Functional Equation Mirror (1 - s)
+                const focusS = state.pinnedS || state.hoverS;
+                if (focusS) {
+                    const fx = toX(focusS[0]);
+                    const fy = toY(focusS[1]);
+
+                    if (state.showMirror) {
+                        const mx = toX(1 - focusS[0]);
+                        const my = toY(-focusS[1]);
+                        const midX = toX(0.5);
+                        const midY = toY(0);
+
+                        // Connecting line s <-> 1 - s through (1/2, 0)
+                        oCtx.setLineDash([5, 4]);
+                        oCtx.strokeStyle = 'rgba(255, 190, 92, 0.72)';
+                        oCtx.lineWidth = 1.4;
+                        oCtx.beginPath();
+                        oCtx.moveTo(fx, fy);
+                        oCtx.lineTo(mx, my);
+                        oCtx.stroke();
+                        oCtx.setLineDash([]);
+
+                        // Pivot at (1/2, 0)
+                        oCtx.beginPath();
+                        oCtx.arc(midX, midY, 3.5, 0, Math.PI * 2);
+                        oCtx.fillStyle = 'rgba(255, 190, 92, 0.9)';
+                        oCtx.fill();
+
+                        // Mirror marker 1 - s
+                        oCtx.beginPath();
+                        oCtx.arc(mx, my, 6, 0, Math.PI * 2);
+                        oCtx.strokeStyle = '#ffbe5c';
+                        oCtx.lineWidth = 2;
+                        oCtx.stroke();
+                        oCtx.font = '600 11px Consolas, monospace';
+                        oCtx.fillStyle = '#ffbe5c';
+                        oCtx.textAlign = 'left';
+                        oCtx.fillText('1\u2212s', mx + 9, my + 4);
+                    }
+
+                    if (state.pinnedS) {
+                        oCtx.beginPath();
+                        oCtx.arc(fx, fy, 7.5, 0, Math.PI * 2);
+                        oCtx.strokeStyle = '#57f2c4';
+                        oCtx.lineWidth = 2.2;
+                        oCtx.stroke();
+                        oCtx.beginPath();
+                        oCtx.arc(fx, fy, 2.5, 0, Math.PI * 2);
+                        oCtx.fillStyle = '#fff';
+                        oCtx.fill();
+                    } else if (!state.isPanning && !state.isBoxZooming) {
+                        // Subtle crosshair at hover position
+                        oCtx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+                        oCtx.lineWidth = 1;
+                        oCtx.beginPath();
+                        oCtx.moveTo(fx - 12, fy); oCtx.lineTo(fx + 12, fy);
+                        oCtx.moveTo(fx, fy - 12); oCtx.lineTo(fx, fy + 12);
+                        oCtx.stroke();
+                    }
+                }
+
+                // 9. Box-zoom selection rectangle
+                if (state.isBoxZooming && state.dragStartPx && state.boxEndPx) {
+                    const x = Math.min(state.dragStartPx[0], state.boxEndPx[0]);
+                    const y = Math.min(state.dragStartPx[1], state.boxEndPx[1]);
+                    const w = Math.abs(state.boxEndPx[0] - state.dragStartPx[0]);
+                    const h = Math.abs(state.boxEndPx[1] - state.dragStartPx[1]);
+                    oCtx.fillStyle = 'rgba(108, 146, 255, 0.16)';
+                    oCtx.fillRect(x, y, w, h);
+                    oCtx.strokeStyle = '#8aa8ff';
+                    oCtx.lineWidth = 1.5;
+                    oCtx.setLineDash([4, 3]);
+                    oCtx.strokeRect(x, y, w, h);
+                    oCtx.setLineDash([]);
+                }
+
+                oCtx.restore();
+            }
+
+            // ============================================================================
+            // Inspector HUD
+            // ============================================================================
+            function formatComplex(re, im, digits = 4) {
+                if (!isFinite(re) || !isFinite(im)) return '\u221e';
+                const sign = im >= 0 ? '+' : '\u2212';
+                return `${re.toFixed(digits)} ${sign} ${Math.abs(im).toFixed(digits)}i`;
+            }
+
+            function nearestZeroDist(re, im) {
+                const pool = state.visibleZeros.length ? state.visibleZeros : ZM.KNOWN_ZEROS;
+                let bestDist = Infinity;
+                let bestT = 0;
+                for (const t of pool) {
+                    const d = Math.hypot(re - 0.5, im - t);
+                    if (d < bestDist) { bestDist = d; bestT = t; }
+                }
+                for (const t of ZM.KNOWN_ZEROS) {
+                    const d1 = Math.hypot(re - 0.5, im - t);
+                    const d2 = Math.hypot(re - 0.5, im + t);
+                    if (d1 < bestDist) { bestDist = d1; bestT = t; }
+                    if (d2 < bestDist) { bestDist = d2; bestT = -t; }
+                }
+                return { dist: bestDist, t: bestT };
+            }
+
+            function updateInspector(s) {
+                const [sr, si] = s;
+                const z = ZM.zeta(sr, si);
+                const absZ = Math.hypot(z[0], z[1]);
+                const argZ = Math.atan2(z[1], z[0]);
+
+                document.getElementById('infoPos').textContent = formatComplex(sr, si, 4);
+                document.getElementById('infoZeta').textContent = absZ > 1e6 ? '\u221e (pole)' : formatComplex(z[0], z[1], 4);
+                document.getElementById('infoAbs').textContent = absZ > 1e6 ? '\u221e' : absZ < 1e-4 ? absZ.toExponential(3) : absZ.toFixed(6);
+                document.getElementById('infoArg').textContent = `${(argZ * 180 / Math.PI).toFixed(1)}\u00b0 (${(argZ / Math.PI).toFixed(2)}\u03c0)`;
+
+                const nz = nearestZeroDist(sr, si);
+                document.getElementById('infoZero').textContent = `d=${nz.dist.toFixed(4)} (t=${nz.t.toFixed(3)})`;
+
+                const mirrorBlock = document.getElementById('mirrorHudBlock');
+                if (state.showMirror) {
+                    mirrorBlock.style.display = 'block';
+                    const msr = 1 - sr, msi = -si;
+                    const mz = ZM.zeta(msr, msi);
+                    document.getElementById('infoMirrorS').textContent = formatComplex(msr, msi, 4);
+                    document.getElementById('infoMirrorZ').textContent = formatComplex(mz[0], mz[1], 4);
+                } else {
+                    mirrorBlock.style.display = 'none';
+                }
+            }
+
+            // ============================================================================
+            // Colour Legend Wheel (fixed math labels: 0, +pi/2, +/-pi, -pi/2)
+            // ============================================================================
+            function drawLegend() {
+                const lc = document.getElementById('legendCanvas');
+                const dpr = window.devicePixelRatio || 1;
+                const size = 136;
+                lc.width = size * dpr;
+                lc.height = size * dpr;
+                lc.style.width = size + 'px';
+                lc.style.height = size + 'px';
+
+                const lctx = lc.getContext('2d');
+                lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                lctx.clearRect(0, 0, size, size);
+
+                const cx = size / 2;
+                const cy = size / 2;
+                const R = 48;
+
+                for (let y = 0; y < size; y++) {
+                    for (let x = 0; x < size; x++) {
+                        const dx = x - cx;
+                        const dy = y - cy;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist > R) continue;
+                        const angle = Math.atan2(-dy, dx);
+                        const frac = dist / R;
+
+                        let rgb;
+                        if (state.colorStyle === 'magma') {
+                            rgb = magmaRGB(frac);
+                        } else {
+                            const l = state.colorStyle === 'phase' ? 0.50 : 0.08 + 0.82 * Math.pow(frac, 0.85);
+                            rgb = phaseColorRGB(angle, l, 0.90);
+                        }
+                        const edgeAlpha = dist > R - 1.2 ? Math.max(0, (R - dist) / 1.2) : 1;
+                        lctx.fillStyle = `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${edgeAlpha})`;
+                        lctx.fillRect(x, y, 1, 1);
+                    }
+                }
+
+                lctx.strokeStyle = 'rgba(255,255,255,0.22)';
+                lctx.lineWidth = 1;
+                lctx.beginPath();
+                lctx.arc(cx, cy, R, 0, Math.PI * 2);
+                lctx.stroke();
+
+                lctx.font = '10px Consolas, monospace';
+                lctx.fillStyle = '#d4d8eb';
+                lctx.textAlign = 'center';
+                lctx.fillText('0', cx + R + 9, cy + 3);
+                lctx.fillText('+\u03c0/2', cx, cy - R - 5);
+                lctx.fillText('\u2212\u03c0/2', cx, cy + R + 12);
+                lctx.fillText('\u00b1\u03c0', cx - R - 11, cy + 3);
+            }
+
+            // ============================================================================
+            // 3D Riemann Landscape (Plotly WebGL Mesh3D with exact per-vertex RGB!)
+            // ============================================================================
+            function render3DLandscape() {
+                const field = state.field;
+                if (!field) return;
+                const { resX, resY, reMin, reMax, imMin, imMax, re, im } = field;
+
+                // Subsample cleanly to ~115x85 for 60fps WebGL orbit
+                const stepX = Math.max(1, Math.floor(resX / 115));
+                const stepY = Math.max(1, Math.floor(resY / 85));
+                const cols = Math.floor((resX - 1) / stepX) + 1;
+                const rows = Math.floor((resY - 1) / stepY) + 1;
+
+                const x = [], y = [], z = [], vertexcolor = [];
+                const dRe = (reMax - reMin) / resX;
+                const dIm = (imMax - imMin) / resY;
+
+                for (let r = 0; r < rows; r++) {
+                    const j = Math.min(resY - 1, r * stepY);
+                    const imVal = imMax - (j + 0.5) * dIm;
+                    for (let c = 0; c < cols; c++) {
+                        const i = Math.min(resX - 1, c * stepX);
+                        const reVal = reMin + (i + 0.5) * dRe;
+                        const idx = j * resX + i;
+                        const mag = Math.hypot(re[idx], im[idx]);
+                        const height = Math.min(4.2, Math.asinh(mag));
+                        const rgb = sampleFieldPixelRGB(field, i, j);
+
+                        x.push(reVal);
+                        y.push(imVal);
+                        z.push(height);
+                        vertexcolor.push(`rgb(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0})`);
+                    }
+                }
+
+                const triI = [], triJ = [], triK = [];
+                for (let r = 0; r < rows - 1; r++) {
+                    for (let c = 0; c < cols - 1; c++) {
+                        const a = r * cols + c;
+                        const b = a + 1;
+                        const d = a + cols;
+                        const e = d + 1;
+                        triI.push(a, b);
+                        triJ.push(d, d);
+                        triK.push(b, e);
+                    }
+                }
+
+                const traces = [
+                    {
+                        type: 'mesh3d',
+                        x, y, z,
+                        i: triI, j: triJ, k: triK,
+                        vertexcolor,
+                        flatshading: false,
+                        lighting: { ambient: 0.72, diffuse: 0.65, specular: 0.25, roughness: 0.45 },
+                        hovertemplate: 'Re(s): %{x:.3f}<br>Im(s): %{y:.3f}<br>asinh|\u03b6|: %{z:.3f}<extra></extra>'
+      hovertemplate: 'Re(s): %{x:.3f}<br>Im(s): %{y:.3f}<br>asinh|\u03b6|: %{z:.3f}<extra></extra>',
+                        name: '\u03b6(s) surface'
+                    }
+                ];
+
+                // Zero markers sitting at z = 0 on the 3D surface
+                if (state.overlays.zeros && state.visibleZeros.length) {
+                    traces.push({
+                        type: 'scatter3d',
+                        mode: 'markers',
+                        x: state.visibleZeros.map(() => 0.5),
+                        y: state.visibleZeros,
+                        z: state.visibleZeros.map(() => 0.03),
+                        marker: { size: 4.5, color: '#57f2c4', line: { color: '#05060a', width: 1 } },
+                        name: 'Non-trivial zeros'
+                    });
+                }
+
+                // --- WAVE SURFACE OVERLAY ---
+                // Build a 2nd surface representing the wave superposition projected into 3D.
+                // The wave is a function of u = Im(s) (using t axis directly for alignment).
+                // We render it as a vertical ribbon at Re = 0.5, height = W_sum(t).
+                if (state.critTraces.waves) {
+                    const N = state.waveCount;
+                    const nActual = Math.min(N, ZM.KNOWN_ZEROS.length);
+
+                    // Sample wave over the visible t-range (same t-axis as the zeta surface)
+                    const tMin2 = imMin, tMax2 = imMax;
+                    const wSteps = 180;
+                    const wTs = [], wVals = [];
+                    for (let i = 0; i <= wSteps; i++) {
+                        const t = tMin2 + (tMax2 - tMin2) * (i / wSteps);
+                        // u = ln(t) only valid for t > 0; use full formula with u = ln|t| for negative
+                        const u = t !== 0 ? Math.log(Math.abs(t)) : 0;
+                        let w = 0;
+                        for (let zi = 0; zi < nActual; zi++) {
+                            w += waveContrib(u, ZM.KNOWN_ZEROS[zi]);
+                        }
+                        wTs.push(t);
+                        wVals.push(w);
+                    }
+
+                    // Scale the wave to the same z-range as the zeta surface for visibility
+                    const wMax = Math.max(...wVals.map(Math.abs)) || 1;
+                    const zRange = 4.2; // same cap as asinh(mag)
+                    const wScale = (zRange * 0.5) / wMax;
+
+                    // Ribbon: two Re values (0.49 and 0.51) → thin sheet at Re = 0.5
+                    const rxA = 0.47, rxB = 0.53;
+                    const wx3 = [], wy3 = [], wz3 = [];
+                    for (let i = 0; i <= wSteps; i++) {
+                        wx3.push(rxA, rxB);
+                        wy3.push(wTs[i], wTs[i]);
+                        const h = wVals[i] * wScale;
+                        wz3.push(h, h);
+                    }
+
+                    // Build triangle mesh for the ribbon
+                    const rwI = [], rwJ = [], rwK = [];
+                    const cols2 = 2;
+                    for (let r = 0; r < wSteps; r++) {
+                        const a = r * cols2, b = a + 1, d = a + cols2, e = d + 1;
+                        rwI.push(a, b); rwJ.push(d, d); rwK.push(b, e);
+                    }
+
+                    traces.push({
+                        type: 'mesh3d',
+                        x: wx3, y: wy3, z: wz3,
+                        i: rwI, j: rwJ, k: rwK,
+                        color: '#57f2c4',
+                        opacity: 0.55,
+                        flatshading: false,
+                        name: `Wave \u03a3W N=${N}`,
+                        hovertemplate: 'Im(s)=%{y:.3f}<br>Wave=%{z:.4f}<extra>Wave surface N=' + N + '</extra>'
+                    });
+
+                    // Intersection curve: scatter3d at Re=0.5, tracing where ζ surface ≈ wave surface
+                    // We mark these points visually as bright dots on the zero plane
+                    const intX = [], intY = [], intZ = [];
+                    for (let zi = 0; zi < state.visibleZeros.length; zi++) {
+                        const t = state.visibleZeros[zi];
+                        if (t < tMin2 || t > tMax2) continue;
+                        intX.push(0.5); intY.push(t); intZ.push(0);
+                    }
+                    if (intX.length) {
+                        traces.push({
+                            type: 'scatter3d', mode: 'markers+text',
+                            x: intX, y: intY, z: intZ,
+                            text: intY.map((t, i) => `\u03c1${i + 1}`),
+                            textposition: 'top center',
+                            textfont: { color: '#57f2c4', size: 9 },
+                            marker: { size: 5, color: '#fff', line: { color: '#57f2c4', width: 2 } },
+                            name: 'Zeros (intersection)'
+                        });
+                    }
+                }
+
+                Plotly.react('surface3dPlot', traces, {
+                    paper_bgcolor: '#07080e',
+                    plot_bgcolor: '#07080e',
+                    margin: { l: 0, r: 0, t: 0, b: 0 },
+                    font: { color: '#cbd2e6', size: 11 },
+                    showlegend: false,
+                    scene: {
+                        bgcolor: '#07080e',
+                        xaxis: { title: 'Re(s)', gridcolor: '#20263a', zerolinecolor: '#3c4566', backgroundcolor: '#090b12', showbackground: true },
+                        yaxis: { title: 'Im(s)', gridcolor: '#20263a', zerolinecolor: '#3c4566', backgroundcolor: '#090b12', showbackground: true },
+                        zaxis: { title: 'asinh |\u03b6(s)|', gridcolor: '#20263a', zerolinecolor: '#3c4566', backgroundcolor: '#090b12', showbackground: true },
+                        camera: { eye: { x: 1.45, y: -1.45, z: 1.05 } }
+                    }
+                }, { responsive: true, displaylogo: false });
+            }
+
+            // ============================================================================
+            // Wave Superposition Engine (u = ln|x|, explicit formula for primes)
+            // ============================================================================
+            function waveContrib(u, gamma) {
+                // W(u, gamma) = -(cos(gamma*u) + 2*gamma*sin(gamma*u)) / (1/4 + gamma^2)
+                return -(Math.cos(gamma * u) + 2 * gamma * Math.sin(gamma * u)) / (0.25 + gamma * gamma);
+            }
+
+            function buildWaveData(N, includeIndividual) {
+                const nSamples = 3000;
+                const uMin = -15, uMax = 15;
+                const du = (uMax - uMin) / (nSamples - 1);
+                const us = new Array(nSamples);
+                const sum = new Float64Array(nSamples);
+                for (let i = 0; i < nSamples; i++) us[i] = uMin + i * du;
+
+                const indivCurves = includeIndividual ? [] : null;
+                const nActual = Math.min(N, ZM.KNOWN_ZEROS.length);
+                for (let zi = 0; zi < nActual; zi++) {
+                    const gamma = ZM.KNOWN_ZEROS[zi];
+                    const wy = includeIndividual ? new Array(nSamples) : null;
+                    for (let i = 0; i < nSamples; i++) {
+                        const w = waveContrib(us[i], gamma);
+                        sum[i] += w;
+                        if (wy) wy[i] = w;
+                    }
+                    if (includeIndividual) indivCurves.push({ gamma, wy });
+                }
+                return { us, sum: Array.from(sum), indivCurves };
+            }
+
+            // ============================================================================
+            // Critical Line Explorer & Complex Output Trajectory (Plotly)
+            // ============================================================================
+            function renderCriticalLinePlot() {
+                const tMin = Math.max(-350, state.viewImMin);
+                const tMax = Math.min(350, state.viewImMax);
+                if (tMax <= tMin) return;
+
+                const steps = Math.min(900, Math.max(360, Math.round((tMax - tMin) * 14)));
+                const ts = [], absVals = [], zVals = [], reVals = [], imVals = [];
+
+                for (let i = 0; i <= steps; i++) {
+                    const t = tMin + (tMax - tMin) * (i / steps);
+                    const z = ZM.zeta(0.5, t);
+                    const th = ZM.thetaRS(t);
+                    const hz = Math.cos(th) * z[0] - Math.sin(th) * z[1];
+                    ts.push(t);
+                    absVals.push(Math.hypot(z[0], z[1]));
+                    zVals.push(hz);
+                    reVals.push(z[0]);
+                    imVals.push(z[1]);
+                }
+
+                const traces = [];
+                if (state.critTraces.abs) {
+                    traces.push(
+                        {
+                            x: ts,
+                            y: absVals,
+                            type: 'scatter',
+                            mode: 'lines',
+                            line: { color: '#6c92ff', width: 2 },
+                            name: '+|ζ(½+it)|',
+                            legendgroup: 'zeta-abs'
+                        },
+                        {
+                            x: ts,
+                            y: absVals.map(v => -v),
+                            type: 'scatter',
+                            mode: 'lines',
+                            line: { color: '#6c92ff', width: 2 },
+                            name: '−|ζ(½+it)|',
+                            legendgroup: 'zeta-abs'
+                        }
+                    );
+                }
+                if (state.critTraces.hardyz) {
+                    traces.push({
+                        x: ts, y: zVals, type: 'scatter', mode: 'lines',
+                        line: { color: '#57f2c4', width: 1.75 },
+                        name: 'Hardy Z(t)'
+                    });
+                }
+                if (state.critTraces.reim) {
+                    traces.push(
+                        {
+                            x: ts,
+                            y: reVals,
+                            type: 'scatter',
+                            mode: 'lines',
+                            line: { color: '#ff5050', width: 2 },
+                            name: 'Re[ζ(½+it)]'
+                        },
+                        {
+                            x: ts,
+                            y: imVals,
+                            type: 'scatter',
+                            mode: 'lines',
+                            line: { color: '#537bff', width: 2 },
+                            name: 'Im[ζ(½+it)]'
+                        }
+                    );
+                }
+                if (state.critTraces.gram && state.visibleGramPts.length) {
+                    traces.push({
+                        x: state.visibleGramPts.map(g => g.t),
+                        y: state.visibleGramPts.map(g => state.critTraces.hardyz ? ZM.hardyZ(g.t) : 0),
+                        text: state.visibleGramPts.map(g => `g_${g.n} = ${g.t.toFixed(4)}`),
+                        hovertemplate: '%{text}<extra>Gram point</extra>',
+                        type: 'scatter', mode: 'markers',
+                        marker: { color: '#ffbe5c', size: 6.5, symbol: 'diamond' },
+                        name: 'Gram pts'
+                    });
+                }
+
+                const zeroTs = state.visibleZeros.filter(t => t >= tMin && t <= tMax);
+                if (zeroTs.length) {
+                    traces.push({
+                        x: zeroTs,
+                        y: zeroTs.map(() => 0),
+                        type: 'scatter', mode: 'markers',
+                        marker: { color: '#57f2c4', size: 7.5, line: { color: '#08090f', width: 1 } },
+                        name: 'Zeros'
+                    });
+                }
+
+                // --- WAVE MODE: render in separate div, not mixed with t-axis ---
+                const waveDiv = document.getElementById('wavePlot');
+                if (state.critTraces.waves) {
+                    const N = state.waveCount;
+                    const { us, sum, indivCurves } = buildWaveData(N, state.waveIndividual);
+
+                    const wTraces = [];
+                    // Individual wave contributions (thin, semi-transparent)
+                    if (state.waveIndividual && indivCurves) {
+                        indivCurves.forEach((c, idx) => {
+                            wTraces.push({
+                                x: us, y: c.wy, type: 'scatter', mode: 'lines',
+                                line: { color: 'rgba(87,242,196,0.22)', width: 1 },
+                                name: `γ${idx + 1}=${c.gamma.toFixed(3)}`,
+                                showlegend: false, hoverinfo: 'skip'
+                            });
+                        });
+                    }
+                    // Superposed sum (turquoise, bold)
+                    wTraces.push({
+                        x: us, y: sum, type: 'scatter', mode: 'lines',
+                        line: { color: '#57f2c4', width: 2.5 },
+                        name: `Σ W(u,γ) N=${N}`,
+                        hovertemplate: 'u=%{x:.3f}<br>W=%{y:.4f}<extra>Wave sum N=' + N + '</extra>'
+                    });
+                    // Zero-line
+                    wTraces.push({
+                        x: [us[0], us[us.length - 1]], y: [0, 0], type: 'scatter', mode: 'lines',
+                        line: { color: 'rgba(255,255,255,0.12)', width: 1, dash: 'dot' },
+                        showlegend: false, hoverinfo: 'skip'
+                    });
+
+                    waveDiv.style.display = 'block';
+                    Plotly.react('wavePlot', wTraces, {
+                        paper_bgcolor: 'transparent',
+                        plot_bgcolor: '#070a12',
+                        font: { color: '#cbd2e6', family: 'Segoe UI, sans-serif', size: 11 },
+                        margin: { l: 46, r: 14, t: 8, b: 38 },
+                        hovermode: 'x unified',
+                        xaxis: { title: 'u = ln(x)', gridcolor: '#1a1f30', zerolinecolor: '#343b5c', zeroline: true },
+                        yaxis: { title: 'W(u)', gridcolor: '#1a1f30', zerolinecolor: '#46507a', zeroline: true },
+                        showlegend: true,
+                        legend: { orientation: 'h', x: 0, y: 1.14, bgcolor: 'transparent', font: { size: 10 } }
+                    }, { responsive: true, displayModeBar: false });
+                } else {
+                    waveDiv.style.display = 'none';
+                }
+
+                Plotly.react('zetaPlot', traces, {
+                    paper_bgcolor: 'transparent',
+                    plot_bgcolor: '#0b0d16',
+                    font: { color: '#cbd2e6', family: 'Segoe UI, sans-serif', size: 11 },
+                    margin: { l: 46, r: 14, t: 10, b: 36 },
+                    hovermode: 'x unified',
+                    xaxis: { title: 't', gridcolor: '#1e2236', zerolinecolor: '#343b5c' },
+                    yaxis: { title: 'Value', gridcolor: '#1e2236', zerolinecolor: '#46507a' },
+                    showlegend: true,
+                    legend: { orientation: 'h', x: 0, y: 1.12, bgcolor: 'transparent', font: { size: 10 } }
+                }, { responsive: true, displayModeBar: false });
+
+                const plotEl = document.getElementById('zetaPlot');
+                if (!plotEl._hasHoverBind) {
+                    plotEl._hasHoverBind = true;
+                    plotEl.on('plotly_hover', (ev) => {
+                        if (ev && ev.points && ev.points.length) {
+                            state.chartHoverT = ev.points[0].x;
+                            drawOverlays();
+                        }
+                    });
+                    plotEl.on('plotly_unhover', () => {
+                        state.chartHoverT = null;
+                        drawOverlays();
+                    });
+                }
+            }
+
+            function renderSpiralPlot() {
+                const sigma = state.spiralSigma;
+                const tMin = Math.max(-200, state.viewImMin);
+                const tMax = Math.min(200, state.viewImMax);
+                if (tMax <= tMin) return;
+
+                // Limit span so curve remains readable and responsive
+                const span = Math.min(tMax - tMin, 50);
+                const tCenter = 0.5 * (tMin + tMax);
+                const lo = (tMax - tMin) > 50 ? tCenter - 25 : tMin;
+                const hi = (tMax - tMin) > 50 ? tCenter + 25 : tMax;
+
+                const steps = 420;
+                const xs = [], ys = [], ts = [];
+                for (let i = 0; i <= steps; i++) {
+                    const t = lo + (hi - lo) * (i / steps);
+                    const z = ZM.zeta(sigma, t);
+                    const r = Math.hypot(z[0], z[1]);
+                    if (r < 25) {
+                        xs.push(z[0]);
+                        ys.push(z[1]);
+                        ts.push(t);
+                    } else {
+                        xs.push(null);
+                        ys.push(null);
+                        ts.push(t);
+                    }
+                }
+
+                document.getElementById('spiralSigmaChip').textContent = `\u03c3 = ${sigma.toFixed(3)}`;
+
+                Plotly.react('spiralPlot', [
+                    {
+                        x: xs, y: ys,
+                        text: ts.map(t => `t = ${t.toFixed(3)}`),
+                        hovertemplate: 'Re: %{x:.4f}<br>Im: %{y:.4f}<br>%{text}<extra></extra>',
+                        type: 'scatter', mode: 'lines',
+                        line: { color: '#8aa8ff', width: 1.7 },
+                        name: '\u03b6(\u03c3+it)'
+                    },
+                    {
+                        x: [0], y: [0],
+                        type: 'scatter', mode: 'markers',
+                        marker: { color: '#57f2c4', size: 9, symbol: 'cross-thin', line: { color: '#57f2c4', width: 2 } },
+                        name: 'Origin (0,0)'
+                    }
+                ], {
+                    paper_bgcolor: 'transparent',
+                    plot_bgcolor: '#0b0d16',
+                    font: { color: '#cbd2e6', family: 'Segoe UI, sans-serif', size: 11 },
+                    margin: { l: 42, r: 14, t: 10, b: 36 },
+                    xaxis: { title: 'Re \u03b6', gridcolor: '#1e2236', zerolinecolor: '#3e486e', scaleanchor: 'y', scaleratio: 1 },
+                    yaxis: { title: 'Im \u03b6', gridcolor: '#1e2236', zerolinecolor: '#3e486e' },
+                    showlegend: false
+                }, { responsive: true, displayModeBar: false });
+            }
+
+            // ============================================================================
+            // Controls, Sync & Zero Catalogue
+            // ============================================================================
+            function syncViewportUI() {
+                const fmt = (v) => Number(v.toFixed(3));
+                document.getElementById('reMinSlider').value = Math.max(-25, Math.min(10, state.viewReMin));
+                document.getElementById('reMaxSlider').value = Math.max(-10, Math.min(25, state.viewReMax));
+                document.getElementById('imMinSlider').value = Math.max(-200, Math.min(180, state.viewImMin));
+                document.getElementById('imMaxSlider').value = Math.max(-180, Math.min(200, state.viewImMax));
+
+                document.getElementById('reMinInput').value = fmt(state.viewReMin);
+                document.getElementById('reMaxInput').value = fmt(state.viewReMax);
+                document.getElementById('imMinInput').value = fmt(state.viewImMin);
+                document.getElementById('imMaxInput').value = fmt(state.viewImMax);
+                document.getElementById('resSlider').value = state.resolution;
+                document.getElementById('resLabel').textContent = state.resolution + 'px';
+            }
+
+            function populateZeroList(filterText = '') {
+                const q = filterText.trim().toLowerCase();
+                const listEl = document.getElementById('zeroList');
+                const items = [];
+                ZM.KNOWN_ZEROS.forEach((t, idx) => {
+                    const num = idx + 1;
+                    const label = `#${num} ${t.toFixed(9)}`;
+                    if (!q || label.toLowerCase().includes(q)) {
+                        items.push(
+                            `<div class="zero-item" data-t="${t}">
+          <span><span class="z-idx">#${num}</span> &frac12; + <span class="z-val">${t.toFixed(9)}</span>i</span>
+          <span class="z-badge">Fly &rarr;</span>
+        </div>`
+                        );
+                    }
+                });
+                listEl.innerHTML = items.join('');
+            }
+
+            function flyToPoint(re, im, halfRe = 0.85, halfIm = 1.1) {
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                state.viewReMin = re - halfRe;
+                state.viewReMax = re + halfRe;
+                state.viewImMin = im - halfIm;
+                state.viewImMax = im + halfIm;
+                applyAspectLock();
+                state.pinnedS = [re, im];
+                document.getElementById('pinBadge').classList.add('visible');
+                syncViewportUI();
+                updateInspector(state.pinnedS);
+                triggerRender(true);
+                renderCriticalLinePlot();
+                renderSpiralPlot();
+            }
+
+            function zoomByFactor(factor, normX = 0.5, normY = 0.5) {
+                const reFocus = state.viewReMin + normX * (state.viewReMax - state.viewReMin);
+                const imFocus = state.viewImMax - normY * (state.viewImMax - state.viewImMin);
+                const newReSpan = Math.max(1e-5, Math.min(80, (state.viewReMax - state.viewReMin) * factor));
+                const newImSpan = Math.max(1e-5, Math.min(400, (state.viewImMax - state.viewImMin) * factor));
+
+                state.viewReMin = reFocus - normX * newReSpan;
+                state.viewReMax = state.viewReMin + newReSpan;
+                state.viewImMax = imFocus + normY * newImSpan;
+                state.viewImMin = state.viewImMax - newImSpan;
+                applyAspectLock();
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                syncViewportUI();
+                triggerRender();
+            }
+
+            // Canvas mouse/pointer events (Hover, Click Pin, Drag Pan, Shift+Drag Box Zoom, Wheel Zoom)
+            function canvasRelPos(clientX, clientY) {
+                const rect = overlayCanvas.getBoundingClientRect();
+                return [
+                    Math.max(0, Math.min(rect.width, clientX - rect.left)),
+                    Math.max(0, Math.min(rect.height, clientY - rect.top)),
+                    rect.width,
+                    rect.height
+                ];
+            }
+
+            function pxToComplex(px, py, W, H) {
+                return [
+                    state.viewReMin + (px / W) * (state.viewReMax - state.viewReMin),
+                    state.viewImMax - (py / H) * (state.viewImMax - state.viewImMin)
+                ];
+            }
+
+            overlayCanvas.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                overlayCanvas.setPointerCapture(e.pointerId);
+                const [px, py] = canvasRelPos(e.clientX, e.clientY);
+                state.dragStartPx = [px, py];
+                state.didDrag = false;
+                if (e.shiftKey) {
+                    state.isBoxZooming = true;
+                    state.boxEndPx = [px, py];
+                } else {
+                    state.isPanning = true;
+                    state.panOffsetPx = [0, 0];
+                    overlayCanvas.style.cursor = 'grabbing';
+                }
+            });
+
+            overlayCanvas.addEventListener('pointermove', (e) => {
+                const [px, py, W, H] = canvasRelPos(e.clientX, e.clientY);
+
+                if (state.isBoxZooming) {
+                    state.boxEndPx = [px, py];
+                    state.didDrag = true;
+                    drawOverlays();
+                    return;
+                }
+
+                if (state.isPanning && state.dragStartPx) {
+                    const dx = px - state.dragStartPx[0];
+                    const dy = py - state.dragStartPx[1];
+                    if (Math.hypot(dx, dy) > 3) state.didDrag = true;
+                    state.panOffsetPx = [dx, dy];
+                    blitDomainCanvas(dx, dy);
+                    drawOverlays();
+                    return;
+                }
+
+                const s = pxToComplex(px, py, W, H);
+                state.hoverS = s;
+                if (!state.pinnedS) {
+                    updateInspector(s);
+                }
+                drawOverlays();
+            });
+
+            overlayCanvas.addEventListener('pointerup', (e) => {
+                const [px, py, W, H] = canvasRelPos(e.clientX, e.clientY);
+                overlayCanvas.style.cursor = 'crosshair';
+
+                if (state.isBoxZooming && state.dragStartPx && state.boxEndPx) {
+                    state.isBoxZooming = false;
+                    const x1 = Math.min(state.dragStartPx[0], state.boxEndPx[0]);
+                    const x2 = Math.max(state.dragStartPx[0], state.boxEndPx[0]);
+                    const y1 = Math.min(state.dragStartPx[1], state.boxEndPx[1]);
+                    const y2 = Math.max(state.dragStartPx[1], state.boxEndPx[1]);
+                    state.dragStartPx = null;
+                    state.boxEndPx = null;
+
+                    if (x2 - x1 > 10 && y2 - y1 > 10) {
+                        const c1 = pxToComplex(x1, y2, W, H);
+                        const c2 = pxToComplex(x2, y1, W, H);
+                        state.viewReMin = c1[0];
+                        state.viewReMax = c2[0];
+                        state.viewImMin = c1[1];
+                        state.viewImMax = c2[1];
+                        applyAspectLock();
+                        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                        syncViewportUI();
+                        triggerRender(true);
+                        renderCriticalLinePlot();
+                        renderSpiralPlot();
+                        return;
+                    }
+                    drawOverlays();
+                    return;
+                }
+
+                if (state.isPanning) {
+                    state.isPanning = false;
+                    const [dx, dy] = state.panOffsetPx;
+                    state.panOffsetPx = [0, 0];
+                    state.dragStartPx = null;
+
+                    if (state.didDrag) {
+                        const reSpan = state.viewReMax - state.viewReMin;
+                        const imSpan = state.viewImMax - state.viewImMin;
+                        const shiftRe = -(dx / W) * reSpan;
+                        const shiftIm = (dy / H) * imSpan;
+                        state.viewReMin += shiftRe;
+                        state.viewReMax += shiftRe;
+                        state.viewImMin += shiftIm;
+                        state.viewImMax += shiftIm;
+                        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                        syncViewportUI();
+                        triggerRender(true);
+                        renderCriticalLinePlot();
+                        renderSpiralPlot();
+                    } else {
+                        // Click without drag -> toggle pin
+                        const s = pxToComplex(px, py, W, H);
+                        if (state.pinnedS) {
+                            state.pinnedS = null;
+                            document.getElementById('pinBadge').classList.remove('visible');
+                            state.spiralSigma = 0.5;
+                            updateInspector(s);
+                        } else {
+                            state.pinnedS = s;
+                            document.getElementById('pinBadge').classList.add('visible');
+                            state.spiralSigma = s[0];
+                            updateInspector(s);
+                        }
+                        renderSpiralPlot();
+                        drawOverlays();
+                    }
+                }
+            });
+
+            overlayCanvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const [px, py, W, H] = canvasRelPos(e.clientX, e.clientY);
+                const factor = e.deltaY < 0 ? 0.82 : 1.22;
+                zoomByFactor(factor, px / W, py / H);
+            }, { passive: false });
+
+            // ============================================================================
+            // Header & Control Listeners
+            // ============================================================================
+            function setLanguage(lang) {
+                state.lang = lang;
+                document.getElementById('langEN').classList.toggle('active', lang === 'en');
+                document.getElementById('langPT').classList.toggle('active', lang === 'pt');
+                const dict = I18N[lang];
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    if (dict[key]) el.textContent = dict[key];
+                });
+            }
+
+            document.getElementById('langEN').addEventListener('click', () => setLanguage('en'));
+            document.getElementById('langPT').addEventListener('click', () => setLanguage('pt'));
+
+            document.getElementById('btnView2D').addEventListener('click', () => {
+                state.viewMode = '2d';
+                document.getElementById('btnView2D').classList.add('active');
+                document.getElementById('btnView3D').classList.remove('active');
+                surface3dWrap.style.display = 'none';
+                document.getElementById('infoHud').style.display = 'block';
+                document.getElementById('canvasTools').style.display = 'flex';
+            });
+
+            document.getElementById('btnView3D').addEventListener('click', () => {
+                state.viewMode = '3d';
+                document.getElementById('btnView3D').classList.add('active');
+                document.getElementById('btnView2D').classList.remove('active');
+                surface3dWrap.style.display = 'block';
+                document.getElementById('infoHud').style.display = 'none';
+                document.getElementById('canvasTools').style.display = 'none';
+                render3DLandscape();
+            });
+
+            document.getElementById('btnAspectLock').addEventListener('click', (e) => {
+                state.aspectLock = !state.aspectLock;
+                e.currentTarget.classList.toggle('active', state.aspectLock);
+                if (state.aspectLock) {
+                    applyAspectLock();
+                    syncViewportUI();
+                    triggerRender(true);
+                    renderCriticalLinePlot();
+                    renderSpiralPlot();
+                }
+            });
+
+            document.getElementById('btnMirror').addEventListener('click', (e) => {
+                state.showMirror = !state.showMirror;
+                e.currentTarget.classList.toggle('active', state.showMirror);
+                updateInspector(state.pinnedS || state.hoverS);
+                drawOverlays();
+            });
+
+            document.getElementById('btnReset').addEventListener('click', () => {
+                document.querySelector('.preset-btn[data-preset="overview"]').click();
+            });
+
+            document.getElementById('btnExport').addEventListener('click', () => {
+                const out = document.createElement('canvas');
+                out.width = domainCanvas.width;
+                out.height = domainCanvas.height;
+                const octx = out.getContext('2d');
+                octx.drawImage(domainCanvas, 0, 0);
+                octx.drawImage(overlayCanvas, 0, 0, out.width, out.height);
+
+                // Subtle caption stamp
+                octx.fillStyle = 'rgba(8, 10, 18, 0.72)';
+                octx.fillRect(14, out.height - 34, 410, 22);
+                octx.font = '12px Consolas, monospace';
+                octx.fillStyle = '#eaedf7';
+                octx.fillText(
+                    `\u03b6(s)  Re[${state.viewReMin.toFixed(2)}, ${state.viewReMax.toFixed(2)}]  Im[${state.viewImMin.toFixed(2)}, ${state.viewImMax.toFixed(2)}]`,
+                    22, out.height - 19
+                );
+
+                const link = document.createElement('a');
+                link.download = `riemann-zeta-${state.colorStyle}.png`;
+                link.href = out.toDataURL('image/png');
+                link.click();
+            });
+
+            // Style bar (zero-wait recolor from cached field!)
+            document.getElementById('styleBar').addEventListener('click', (e) => {
+                const btn = e.target.closest('.chip');
+                if (!btn) return;
+                document.querySelectorAll('#styleBar .chip').forEach(c => c.classList.remove('active'));
+                btn.classList.add('active');
+                state.colorStyle = btn.dataset.style;
+                paintFieldToCanvas();
+            });
+
+            // Shading toggles (zero-wait recolor!)
+            document.getElementById('togModContours').addEventListener('click', (e) => {
+                state.modContours = !state.modContours;
+                e.currentTarget.classList.toggle('active', state.modContours);
+                paintFieldToCanvas();
+            });
+
+            document.getElementById('togPhaseRays').addEventListener('click', (e) => {
+                state.phaseRays = !state.phaseRays;
+                e.currentTarget.classList.toggle('active', state.phaseRays);
+                paintFieldToCanvas();
+            });
+
+            document.getElementById('togRelief').addEventListener('click', (e) => {
+                state.reliefLighting = !state.reliefLighting;
+                e.currentTarget.classList.toggle('active', state.reliefLighting);
+                paintFieldToCanvas();
+            });
+
+            document.getElementById('contrastSlider').addEventListener('input', (e) => {
+                state.contrast = parseFloat(e.target.value);
+                document.getElementById('contrastLabel').textContent = state.contrast.toFixed(2);
+                paintFieldToCanvas();
+            });
+
+            // Overlay toggles
+            for (const [id, key] of [
+                ['ovStrip', 'strip'], ['ovZeros', 'zeros'], ['ovTrivial', 'trivial'],
+                ['ovGram', 'gram'], ['ovGrid', 'grid']
+            ]) {
+                document.getElementById(id).addEventListener('click', (e) => {
+                    state.overlays[key] = !state.overlays[key];
+                    e.currentTarget.classList.toggle('active', state.overlays[key]);
+                    drawOverlays();
+                    if (state.viewMode === '3d') render3DLandscape();
+                });
+            }
+
+            // Critical line trace toggles
+            document.getElementById('critTraceBar').addEventListener('click', (e) => {
+                const btn = e.target.closest('.chip');
+                if (!btn) return;
+                const k = btn.dataset.trace;
+                if (k === 'waves') {
+                    state.critTraces.waves = !state.critTraces.waves;
+                    btn.classList.toggle('active', state.critTraces.waves);
+                    document.getElementById('wavesControls').style.display = state.critTraces.waves ? 'flex' : 'none';
+                    renderCriticalLinePlot();
+                    if (state.viewMode === '3d') render3DLandscape();
+                    return;
+                }
+                state.critTraces[k] = !state.critTraces[k];
+                btn.classList.toggle('active', state.critTraces[k]);
+                renderCriticalLinePlot();
+            });
+
+            // Wave count slider
+            document.getElementById('waveCountSlider').addEventListener('input', (e) => {
+                state.waveCount = parseInt(e.target.value, 10);
+                document.getElementById('waveCountLabel').textContent = state.waveCount;
+                if (state.critTraces.waves) {
+                    renderCriticalLinePlot();
+                    if (state.viewMode === '3d') render3DLandscape();
+                }
+            });
+
+            // Individual waves checkbox
+            document.getElementById('waveIndivCheck').addEventListener('change', (e) => {
+                state.waveIndividual = e.target.checked;
+                if (state.critTraces.waves) renderCriticalLinePlot();
+            });
+
+            // Zoom buttons
+            document.getElementById('btnZoomIn').addEventListener('click', () => zoomByFactor(0.65));
+            document.getElementById('btnZoomOut').addEventListener('click', () => zoomByFactor(1.5));
+            document.getElementById('btnFitStrip').addEventListener('click', () => {
+                const imSpan = state.viewImMax - state.viewImMin;
+                state.viewReMin = -0.5;
+                state.viewReMax = 1.5;
+                if (state.aspectLock) applyAspectLock();
+                else {
+                    const imMid = 0.5 * (state.viewImMin + state.viewImMax);
+                    state.viewImMin = imMid - 0.5 * imSpan;
+                    state.viewImMax = imMid + 0.5 * imSpan;
+                }
+                syncViewportUI();
+                triggerRender(true);
+            });
+
+            // Presets
+            document.getElementById('presetGrid').addEventListener('click', (e) => {
+                const btn = e.target.closest('.preset-btn');
+                if (!btn) return;
+                document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const p = PRESETS[btn.dataset.preset];
+                state.viewReMin = p.reMin;
+                state.viewReMax = p.reMax;
+                state.viewImMin = p.imMin;
+                state.viewImMax = p.imMax;
+                state.aspectLock = p.aspect;
+                document.getElementById('btnAspectLock').classList.toggle('active', state.aspectLock);
+                applyAspectLock();
+                state.pinnedS = null;
+                document.getElementById('pinBadge').classList.remove('visible');
+                syncViewportUI();
+                triggerRender(true);
+                renderCriticalLinePlot();
+                renderSpiralPlot();
+            });
+
+            // Resolution & Bounds sliders/inputs
+            document.getElementById('resSlider').addEventListener('input', (e) => {
+                state.resolution = parseInt(e.target.value, 10);
+                document.getElementById('resLabel').textContent = state.resolution + 'px';
+                triggerRender();
+            });
+
+            function bindBoundControl(sliderId, inputId, fieldKey, clampFn) {
+                const sEl = document.getElementById(sliderId);
+                const iEl = document.getElementById(inputId);
+                sEl.addEventListener('input', () => {
+                    state[fieldKey] = parseFloat(sEl.value);
+                    clampFn();
+                    syncViewportUI();
+                    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                    triggerRender();
+                });
+                iEl.addEventListener('change', () => {
+                    const val = parseFloat(iEl.value);
+                    if (!isFinite(val)) return;
+                    state[fieldKey] = val;
+                    clampFn();
+                    syncViewportUI();
+                    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+                    triggerRender(true);
+                    renderCriticalLinePlot();
+                    renderSpiralPlot();
+                });
+            }
+
+            bindBoundControl('reMinSlider', 'reMinInput', 'viewReMin', () => {
+                if (state.viewReMin >= state.viewReMax - 0.01) state.viewReMin = state.viewReMax - 0.01;
+            });
+            bindBoundControl('reMaxSlider', 'reMaxInput', 'viewReMax', () => {
+                if (state.viewReMax <= state.viewReMin + 0.01) state.viewReMax = state.viewReMin + 0.01;
+            });
+            bindBoundControl('imMinSlider', 'imMinInput', 'viewImMin', () => {
+                if (state.viewImMin >= state.viewImMax - 0.01) state.viewImMin = state.viewImMax - 0.01;
+            });
+            bindBoundControl('imMaxSlider', 'imMaxInput', 'viewImMax', () => {
+                if (state.viewImMax <= state.viewImMin + 0.01) state.viewImMax = state.viewImMin + 0.01;
+            });
+
+            // Zero Catalogue interactions
+            document.getElementById('zeroSearch').addEventListener('input', (e) => {
+                populateZeroList(e.target.value);
+            });
+
+            document.getElementById('zeroList').addEventListener('click', (e) => {
+                const item = e.target.closest('.zero-item');
+                if (!item) return;
+                const t = parseFloat(item.dataset.t);
+                state.aspectLock = true;
+                document.getElementById('btnAspectLock').classList.add('active');
+                flyToPoint(0.5, t, 0.55, 0.55);
+            });
+
+            // Responsive Canvas ResizeObserver
+            function resizeCanvases() {
+                const rect = stageWrap.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
+                const dpr = window.devicePixelRatio || 1;
+                domainCanvas.width = Math.round(rect.width);
+                domainCanvas.height = Math.round(rect.height);
+                overlayCanvas.width = Math.round(rect.width * dpr);
+                overlayCanvas.height = Math.round(rect.height * dpr);
+                blitDomainCanvas();
+                drawOverlays();
+            }
+
+            const ro = new ResizeObserver(() => {
+                resizeCanvases();
+            });
+            ro.observe(stageWrap);
+
+            // ============================================================================
+            // Initialize
+            // ============================================================================
+            syncViewportUI();
+            populateZeroList();
+            drawLegend();
+            resizeCanvases();
+            updateInspector(state.hoverS);
+            updateVisibleFeatures();
+            triggerRender(true);
+            renderCriticalLinePlot();
+            renderSpiralPlot();
+        </script>
+</body>
+
+</html>

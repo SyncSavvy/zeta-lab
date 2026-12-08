@@ -1,89 +1,187 @@
-import { useState } from "react";
-import { TrigSpinMode } from "./components/TrigSpinMode";
-import { AllNumbersAnalyze } from "./components/AllNumbersAnalyze";
-import { VonNeumannMode } from "./components/VonNeumannMode";
+import React, { Suspense, useEffect } from "react";
+import { ObservatoryProvider, useObservatory } from "./state/ObservatoryContext";
+import type { WorkspaceEnv } from "./types/math";
+import { t as tr } from "./i18n/translations";
 
-type AppMode = "trig" | "divisors" | "sets";
+// Lazy-loaded environments for clean code splitting & fast startup
+const ComplexObservatoryEnv = React.lazy(() =>
+  import("./features/observatory/ComplexObservatoryEnv").then((m) => ({
+    default: m.ComplexObservatoryEnv,
+  }))
+);
+const ArithmeticGeometryEnv = React.lazy(() =>
+  import("./features/arithmetic/ArithmeticGeometryEnv").then((m) => ({
+    default: m.ArithmeticGeometryEnv,
+  }))
+);
+const PrimeObservatoryEnv = React.lazy(() =>
+  import("./features/primes/PrimeObservatoryEnv").then((m) => ({
+    default: m.PrimeObservatoryEnv,
+  }))
+);
+const TrigSpinMode = React.lazy(() =>
+  import("./components/TrigSpinMode").then((m) => ({
+    default: m.TrigSpinMode,
+  }))
+);
+const ResearchLabEnv = React.lazy(() =>
+  import("./features/research/ResearchLabEnv").then((m) => ({
+    default: m.ResearchLabEnv,
+  }))
+);
 
-export function App() {
-  const [currentMode, setCurrentMode] = useState<AppMode>("divisors");
+const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
+  { id: "observatory", icon: "ζ", key: "navObservatory" },
+  { id: "arithmetic", icon: "◎", key: "navArithmetic" },
+  { id: "primes", icon: "ℙ", key: "navPrimes" },
+  { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
+  { id: "research", icon: "❖", key: "navResearch" },
+];
+
+const WorkspaceShell: React.FC = () => {
+  const { env, setEnv, lang, setLang, computeMetrics } = useObservatory();
+
+  // Keyboard navigation Alt+1..5 between mathematical environments
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey) return;
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx >= 0 && idx < NAV_ITEMS.length) {
+        e.preventDefault();
+        setEnv(NAV_ITEMS[idx].id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [setEnv]);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#0a0a0f] text-zinc-100 overflow-hidden font-sans">
-      {/* Top Navigation */}
-      <nav className="h-14 px-4 sm:px-6 bg-zinc-950/80 backdrop-blur border-b border-zinc-800/80 flex items-center justify-between shrink-0 z-30">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-600 flex items-center justify-center font-bold text-white shadow-lg text-lg">
-            ∞
+    <div className="h-screen w-screen flex flex-col bg-[#080a10] text-slate-100 overflow-hidden font-sans">
+      {/* Compact Scientific Top Bar */}
+      <header className="h-12 px-3.5 bg-[#0b0e16] border-b border-slate-800/90 flex items-center justify-between gap-3 shrink-0 z-30">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-7 h-7 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold text-sm flex items-center justify-center shrink-0">
+            ζ
           </div>
-          <div>
-            <h1 className="text-sm font-bold tracking-tight text-white flex items-center gap-1.5 font-mono">
-              Number<span className="text-cyan-400">Lab</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 font-normal">
-                v2.0
-              </span>
+          <div className="min-w-0">
+            <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-white truncate">
+              {tr(lang, "appTitle")}
             </h1>
-            <p className="text-[10px] text-zinc-400 hidden sm:block">
-              Trigonometria, Spin, Primos, Divisores & Inteiros Gaussianos
+            <p className="text-[10px] text-slate-400 hidden xl:block truncate">
+              {tr(lang, "appSubtitle")}
             </p>
           </div>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="flex items-center p-1 rounded-xl bg-zinc-900 border border-zinc-800 text-xs font-mono">
-          <button
-            type="button"
-            onClick={() => setCurrentMode("divisors")}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-              currentMode === "divisors"
-                ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40 shadow-sm"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <span>◎</span>
-            <span>Geometria & Divisores</span>
-          </button>
+        {/* Main Environment Navigation */}
+        <nav
+          aria-label="Ambientes matemáticos"
+          className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-800/90 overflow-x-auto"
+        >
+          {NAV_ITEMS.map((item, idx) => {
+            const active = env === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setEnv(item.id)}
+                title={`${tr(lang, item.key)} (Alt+${idx + 1})`}
+                className={`px-2.5 py-1 rounded-md text-xs font-mono whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
+                  active
+                    ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/35"
+                    : "text-slate-400 hover:text-slate-200 border border-transparent"
+                }`}
+              >
+                <span className="opacity-80">{item.icon}</span>
+                <span className="hidden md:inline">{tr(lang, item.key)}</span>
+              </button>
+            );
+          })}
+        </nav>
 
+        {/* Language Toggle */}
+        <div className="flex items-center p-0.5 rounded-md bg-slate-950 border border-slate-800 text-[11px] font-mono shrink-0">
           <button
             type="button"
-            onClick={() => setCurrentMode("trig")}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-              currentMode === "trig"
-                ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40 shadow-sm"
-                : "text-zinc-400 hover:text-white"
+            onClick={() => setLang("pt")}
+            className={`px-2 py-0.5 rounded cursor-pointer transition ${
+              lang === "pt"
+                ? "bg-cyan-500/20 text-cyan-300 font-semibold"
+                : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            <span>∿</span>
-            <span>Trigonometria & Spin</span>
+            PT
           </button>
-
           <button
             type="button"
-            onClick={() => setCurrentMode("sets")}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-              currentMode === "sets"
-                ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40 shadow-sm"
-                : "text-zinc-400 hover:text-white"
+            onClick={() => setLang("en")}
+            className={`px-2 py-0.5 rounded cursor-pointer transition ${
+              lang === "en"
+                ? "bg-cyan-500/20 text-cyan-300 font-semibold"
+                : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            <span>∅</span>
-            <span>Conjuntos & Ordinais</span>
+            EN
           </button>
         </div>
+      </header>
 
-        {/* Status Indicator */}
-        <div className="hidden md:flex items-center gap-2 text-xs font-mono text-zinc-400">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span>Pronto</span>
-        </div>
-      </nav>
-
-      {/* Main Content Area */}
+      {/* Active Mathematical Environment */}
       <main className="flex-1 flex overflow-hidden">
-        {currentMode === "divisors" && <AllNumbersAnalyze />}
-        {currentMode === "trig" && <TrigSpinMode />}
-        {currentMode === "sets" && <VonNeumannMode />}
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center text-xs font-mono text-slate-400">
+              Carregando módulo matemático...
+            </div>
+          }
+        >
+          {env === "observatory" && <ComplexObservatoryEnv />}
+          {env === "arithmetic" && <ArithmeticGeometryEnv />}
+          {env === "primes" && <PrimeObservatoryEnv />}
+          {env === "trigonometry" && <TrigSpinMode />}
+          {env === "research" && <ResearchLabEnv />}
+        </Suspense>
       </main>
+
+      {/* Discreet Computational Telemetry Bar (ETAPA 11.5) */}
+      <footer className="h-6 px-3.5 bg-[#0a0d14] border-t border-slate-800/80 flex items-center justify-between gap-4 text-[10.5px] font-mono text-slate-500 shrink-0 overflow-hidden">
+        <div className="flex items-center gap-3 truncate">
+          <span className="inline-flex items-center gap-1.5 text-slate-300">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                computeMetrics.status === "ready"
+                  ? "bg-emerald-400"
+                  : computeMetrics.status === "error"
+                  ? "bg-rose-400"
+                  : "bg-cyan-400 animate-pulse"
+              }`}
+            />
+            <span>{computeMetrics.taskName}</span>
+          </span>
+          <span className="hidden sm:inline">Res: {computeMetrics.resolution}</span>
+          <span className="hidden md:inline">Workers: {computeMetrics.workersUsed}</span>
+          {computeMetrics.elapsedMs > 0 && (
+            <span className="text-cyan-400/90">{computeMetrics.elapsedMs} ms</span>
+          )}
+          {computeMetrics.sampleCount > 0 && (
+            <span className="hidden lg:inline">
+              Amostras: {computeMetrics.sampleCount.toLocaleString()}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-3 truncate">
+          <span className="hidden md:inline truncate max-w-sm">{computeMetrics.method}</span>
+          <span className="text-slate-400">{computeMetrics.precisionNote}</span>
+        </div>
+      </footer>
     </div>
+  );
+};
+
+export function App() {
+  return (
+    <ObservatoryProvider>
+      <WorkspaceShell />
+    </ObservatoryProvider>
   );
 }

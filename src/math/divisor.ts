@@ -220,19 +220,23 @@ export function getParesDivisores(n: number): [number, number][] {
 }
 
 export function simplifySqrt(n: number): { coefficient: number; radicand: number } {
-  if (n <= 0) {
+  if (!Number.isFinite(n) || n <= 0) {
     return { coefficient: 0, radicand: 1 };
   }
 
   let coefficient = 1;
-  let radicand = n;
+  let radicand = Math.round(n);
 
-  for (let i = Math.floor(Math.sqrt(n)); i >= 2; i--) {
-    const square = i * i;
-    if (n % square === 0) {
-      coefficient = i;
-      radicand = n / square;
-      break;
+  while (radicand % 4 === 0) {
+    coefficient *= 2;
+    radicand /= 4;
+  }
+
+  for (let p = 3; p * p <= radicand; p += 2) {
+    const sq = p * p;
+    while (radicand % sq === 0) {
+      coefficient *= p;
+      radicand /= sq;
     }
   }
 
@@ -249,6 +253,18 @@ export function formatSqrt(n: number): string {
     return `√${radicand}`;
   }
   return `${coefficient}√${radicand}`;
+}
+
+export function formatSqrtLatex(n: number): string {
+  const { coefficient, radicand } = simplifySqrt(n);
+
+  if (radicand === 1) {
+    return `${coefficient}`;
+  }
+  if (coefficient === 1) {
+    return `\\sqrt{${radicand}}`;
+  }
+  return `${coefficient}\\sqrt{${radicand}}`;
 }
 
 export function formatSqrtMultiple(multiplier: number, n: number): string {
