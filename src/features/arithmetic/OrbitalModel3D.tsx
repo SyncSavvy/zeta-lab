@@ -69,7 +69,13 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
 
     pairs.forEach((pair) => {
       const isSelected = pair.index === selectedPairIndex;
-      const colorHex = isSelected ? 0xe2e8f0 : new THREE.Color(pair.color).getHex();
+      const colorHex = pair.isPythagorean
+        ? isSelected
+          ? 0xfef08a
+          : 0xfbbf24
+        : isSelected
+        ? 0xe2e8f0
+        : new THREE.Color(pair.color).getHex();
 
       const segs = 192;
       const pts: THREE.Vector3[] = [];
@@ -82,7 +88,7 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
       const mat = new THREE.LineBasicMaterial({
         color: colorHex,
         transparent: true,
-        opacity: isSelected ? 1 : 0.78,
+        opacity: pair.isPythagorean ? 1 : isSelected ? 1 : 0.72,
       });
       const ring = new THREE.LineLoop(geo, mat);
 
@@ -92,16 +98,32 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
       ring.rotation.z = Math.PI * 0.18 * Math.sin(tilt * 1.5);
       group.add(ring);
 
+      // Subtle concentric golden halo ring for Pythagorean triple circles
+      if (pair.isPythagorean) {
+        const haloPts = pts.map((v) => v.clone().multiplyScalar(1.018));
+        const haloRing = new THREE.LineLoop(
+          new THREE.BufferGeometry().setFromPoints(haloPts),
+          new THREE.LineBasicMaterial({
+            color: 0xfde047,
+            transparent: true,
+            opacity: 0.45,
+          })
+        );
+        haloRing.rotation.copy(ring.rotation);
+        group.add(haloRing);
+      }
+
       if (showLattice) {
         const intPts = getIntegerPoints(pair.R);
         const sMat = new THREE.MeshStandardMaterial({
-          color: 0xffffff,
+          color: pair.isPythagorean ? 0xfef9c3 : 0xffffff,
           emissive: colorHex,
-          emissiveIntensity: 0.7,
+          emissiveIntensity: pair.isPythagorean ? 1.1 : 0.7,
         });
         for (const [x, y] of intPts) {
           const v = new THREE.Vector3(x, y, 0).applyEuler(ring.rotation);
           const m = new THREE.Mesh(sphereGeo, sMat);
+          if (pair.isPythagorean) m.scale.setScalar(1.3);
           m.position.copy(v);
           group.add(m);
         }

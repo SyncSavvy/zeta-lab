@@ -75,21 +75,29 @@ export const SharedCirclesExplorer: React.FC = () => {
               Representações inteiras estritamente positivas a² + b² = R (excluindo eixos a=0 ou b=0) geram áreas n = a·b.
             </p>
           </div>
-          <div className="flex items-center gap-1.5 font-mono text-xs">
-            {[50, 65, 85, 125, 130, 145, 200, 325].map((rVal) => (
-              <button
-                key={rVal}
-                type="button"
-                onClick={() => setSelectedSharedR(rVal)}
-                className={`px-2 py-1 rounded border cursor-pointer transition ${
-                  selectedSharedR === rVal
-                    ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-semibold"
-                    : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
-                }`}
-              >
-                R={rVal}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+            {[25, 50, 65, 85, 125, 169, 200, 325, 625].map((rVal) => {
+              const s = Math.round(Math.sqrt(rVal));
+              const isPythPreset = s * s === rVal;
+              return (
+                <button
+                  key={rVal}
+                  type="button"
+                  onClick={() => setSelectedSharedR(rVal)}
+                  className={`px-2 py-1 rounded border cursor-pointer transition ${
+                    selectedSharedR === rVal
+                      ? isPythPreset
+                        ? "bg-yellow-500/25 text-yellow-200 border-yellow-400 font-bold"
+                        : "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-semibold"
+                      : isPythPreset
+                      ? "bg-yellow-500/10 text-yellow-300 border-yellow-500/40 hover:border-yellow-300"
+                      : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                  }`}
+                >
+                  {isPythPreset ? `★ R=${rVal}` : `R=${rVal}`}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -209,8 +217,13 @@ export const SharedCirclesExplorer: React.FC = () => {
                       : "bg-slate-900/50 border-slate-800/70 text-slate-300 hover:border-slate-700"
                   }`}
                 >
-                  <span className="font-bold text-amber-300 w-32 shrink-0">
-                    R = {item.R} <span className="text-slate-400 font-normal">({item.rExactStr})</span>
+                  <span
+                    className={`font-bold w-36 shrink-0 ${
+                      item.isSquareR ? "text-yellow-300" : "text-amber-300"
+                    }`}
+                  >
+                    {item.isSquareR ? "★ " : ""}R = {item.R}{" "}
+                    <span className="text-slate-400 font-normal">({item.rExactStr})</span>
                   </span>
                   <span className="text-slate-400 truncate flex-1">
                     {item.positivePairs.map((p) => `(${p.a},${p.b})→${p.n}`).join(" · ")}

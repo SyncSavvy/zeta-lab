@@ -20,6 +20,7 @@ import {
   findBridgesByDivisorsBigInt,
   getCanonicalDivisorPairs,
   getExpectedCircleCount,
+  getPythagoreanDivisorTriples,
 } from "../arithmeticGeometry";
 import {
   checkPrimalityBigInt,
@@ -31,6 +32,14 @@ import {
   offsetLi,
   riemannR,
 } from "../numberTheory";
+import {
+  computeEquilibriumInterval,
+  computeMultiplicativeEquilibrium,
+  computePairTransformations,
+  formatFractionBigInt,
+  reconstructHyperbolaFromAngle,
+  verifyPrimeEquilibriumEquivalence,
+} from "../arithmeticTransformations";
 import { evaluateArgumentPrinciple } from "../argumentPrinciple";
 import { formatSqrt, formatSqrtLatex, simplifySqrt } from "../divisor";
 
@@ -316,6 +325,16 @@ describe("12.5 Argument Principle & Simplified Radicals Validation", () => {
     expect(simplifySqrt(29)).toEqual({ coefficient: 1, radicand: 29 });
     expect(formatSqrt(29)).toBe("√29");
     expect(formatSqrtLatex(29)).toBe("\\sqrt{29}");
+
+    // Pythagorean triple detection on divisor pairs
+    const p60 = getCanonicalDivisorPairs(60).find((p) => p.d === 5 && p.dBar === 12);
+    expect(p60?.isPythagorean).toBe(true);
+    expect(p60?.pythagoreanC).toBe(13);
+    expect(p60?.isPrimitivePythagorean).toBe(true);
+
+    const t48 = getPythagoreanDivisorTriples(48);
+    expect(t48).toEqual([{ a: 6, b: 8, c: 10, primitive: false, scale: 2 }]);
+    expect(getPythagoreanDivisorTriples(12)).toEqual([{ a: 3, b: 4, c: 5, primitive: true, scale: 1 }]);
   });
 
   it("verifies Argument Principle around ζ pole (N-P = -1) and zero ρ₁ (N-P = +1)", () => {
@@ -332,5 +351,113 @@ describe("12.5 Argument Principle & Simplified Radicals Validation", () => {
     }));
     expect(zeroContour.windingNumberRounded).toBe(1);
     expect(zeroContour.reliable).toBe(true);
+  });
+});
+
+describe("12.6 Unified Arithmetic Geometry Transformations (Trig, Gaussian, Equilibrium, Hyperbolic)", () => {
+  const BENCHMARK_CASES = [1, 4, 12, 25, 36, 97, 100, 360, 2310];
+
+  it("verifies Euclidean, Trigonometric, Gaussian, Equilibrium & Hyperbolic identities on all benchmark integers", () => {
+    for (const n of BENCHMARK_CASES) {
+      const pairs = getCanonicalDivisorPairs(n);
+      expect(pairs.length).toBeGreaterThanOrEqual(1);
+
+      for (const pair of pairs) {
+        const tr = pair.transformations;
+        const { d: a, dBar: b, R, r } = pair;
+
+        // 1. Unit circle & fundamental identity R * sin(2θ) = 2n
+        expect(Math.hypot(tr.cosTheta, tr.sinTheta)).toBeCloseTo(1, 12);
+        expect(R * tr.sin2Theta).toBeCloseTo(2 * n, 10);
+        expect(Math.sqrt((2 * n) / tr.sin2Theta)).toBeCloseTo(r, 10);
+
+        // Angle-to-hyperbola reconstruction recovers (a, b) as an integer divisor pair
+        const recon = reconstructHyperbolaFromAngle(n, tr.thetaRad);
+        expect(recon.x).toBeCloseTo(a, 9);
+        expect(recon.y).toBeCloseTo(b, 9);
+        expect(recon.x * recon.y).toBeCloseTo(n, 8);
+        expect(recon.isIntegerDivisorPair).toBe(true);
+        expect(recon.matchedIntegerPair).toEqual([a, b]);
+
+        // 2. Gaussian squaring z² = (a² - b²) + 2ni & rational circle w = e^{2iθ}
+        expect(tr.z2ReBig).toBe(BigInt(a) * BigInt(a) - BigInt(b) * BigInt(b));
+        expect(tr.z2ImBig).toBe(2n * BigInt(n));
+        expect(Math.hypot(tr.wRe, tr.wIm)).toBeCloseTo(1, 12);
+        expect(tr.wRe).toBeCloseTo(Math.cos(2 * tr.thetaRad), 11);
+        expect(tr.wIm).toBeCloseTo(Math.sin(2 * tr.thetaRad), 11);
+
+        // Exact BigInt Pythagorean identity: (a² - b²)² + (2n)² = R²
+        const gt = tr.gaussianTriple;
+        expect(gt.legA * gt.legA + gt.legB * gt.legB).toBe(gt.hypC * gt.hypC);
+        expect(
+          gt.primitiveLegA * gt.primitiveLegA + gt.primitiveLegB * gt.primitiveLegB
+        ).toBe(gt.primitiveHypC * gt.primitiveHypC);
+
+        // 3. Hyperbolic & logarithmic identities: t = ln(b/a)
+        expect(tr.t).toBeCloseTo(Math.log(b / a), 12);
+        expect(Math.sqrt(n) * Math.exp(-tr.t / 2)).toBeCloseTo(a, 10);
+        expect(Math.sqrt(n) * Math.exp(tr.t / 2)).toBeCloseTo(b, 10);
+        expect(R / (2 * n)).toBeCloseTo(tr.coshT, 10);
+        expect(tr.equilibrium).toBeCloseTo(1 / tr.coshT, 12);
+        expect(tr.equilibrium).toBeCloseTo(tr.sin2Theta, 12);
+        expect(tr.tanTheta).toBeCloseTo(Math.exp(tr.t), 10);
+        expect(tr.lnA + tr.lnB).toBeCloseTo(tr.lnN, 12);
+        // Symmetry around (ln(n)/2, ln(n)/2)
+        expect((tr.lnA + tr.lnB) / 2).toBeCloseTo(tr.lnCenter, 12);
+        expect(tr.lnB - tr.lnCenter).toBeCloseTo(tr.lnCenter - tr.lnA, 12);
+      }
+    }
+  });
+
+  it("distinguishes non-integer continuous hyperbola points from integer divisor pairs", () => {
+    // At n = 12, θ = 45° gives (√12, √12) ≈ (3.464, 3.464): real solution on xy=12, NOT integer pair
+    const realPt = reconstructHyperbolaFromAngle(12, Math.PI / 4);
+    expect(realPt.x * realPt.y).toBeCloseTo(12, 10);
+    expect(realPt.isIntegerDivisorPair).toBe(false);
+    expect(realPt.matchedIntegerPair).toBeNull();
+  });
+
+  it("validates Multiplicative Equilibrium E(n), squares, primes, and optimal pairs", () => {
+    // Perfect squares: E(n) = 1
+    for (const sq of [1, 4, 25, 36, 100]) {
+      const info = computeMultiplicativeEquilibrium(sq);
+      expect(info.isPerfectSquare).toBe(true);
+      expect(info.equilibrium).toBeCloseTo(1, 12);
+      expect(formatFractionBigInt(info.equilibriumFraction)).toBe("1");
+      expect(info.optimalT).toBeCloseTo(0, 12);
+    }
+
+    // Prime n = 97: E(97) = 194 / (1 + 97²) = 194 / 9410 = 97 / 4705
+    const eq97 = computeMultiplicativeEquilibrium(97);
+    expect(eq97.matchesPrimeCharacterization).toBe(true);
+    expect(eq97.optimalA).toBe(1);
+    expect(eq97.optimalB).toBe(97);
+    expect(formatFractionBigInt(eq97.equilibriumFraction)).toBe("97/4705");
+
+    // Composite optimal pairs closest to √n
+    const eq12 = computeMultiplicativeEquilibrium(12);
+    expect([eq12.optimalA, eq12.optimalB]).toEqual([3, 4]);
+    expect(formatFractionBigInt(eq12.equilibriumFraction)).toBe("24/25");
+
+    const eq360 = computeMultiplicativeEquilibrium(360);
+    expect([eq360.optimalA, eq360.optimalB]).toEqual([18, 20]);
+
+    const eq2310 = computeMultiplicativeEquilibrium(2310);
+    expect([eq2310.optimalA, eq2310.optimalB]).toEqual([42, 55]);
+    expect(eq2310.matchesPrimeCharacterization).toBe(false);
+
+    // Exhaustive structural equivalence verification for n ∈ [2, 500]
+    expect(verifyPrimeEquilibriumEquivalence(500)).toBe(true);
+
+    // Interval distribution sanity check
+    const dist = computeEquilibriumInterval(2, 30);
+    expect(dist.items.length).toBe(29);
+    expect(dist.primeCount).toBe(10); // primes in [2, 30]: 2,3,5,7,11,13,17,19,23,29
+    expect(dist.squareCount).toBe(4); // squares in [2, 30]: 4,9,16,25
+
+    // Sanity check BigInt exactness on computePairTransformations for (42, 55) -> n = 2310
+    const t2310 = computePairTransformations(42, 55);
+    expect(t2310.z2ReBig).toBe(42n * 42n - 55n * 55n);
+    expect(t2310.z2ImBig).toBe(4620n);
   });
 });

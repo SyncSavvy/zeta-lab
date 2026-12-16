@@ -12,6 +12,7 @@ import type {
   WorkspaceEnv,
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
+import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
 import { KNOWN_ZEROS } from "../math/specialFunctions";
 import {
   type ComplexCameraState,
@@ -205,6 +206,10 @@ interface ObservatoryContextValue {
   setSelectedPairIndex: (idx: number) => void;
   selectedSharedR: number;
   setSelectedSharedR: (R: number) => void;
+  arithmeticRep: ArithmeticRepresentation;
+  setArithmeticRep: (rep: ArithmeticRepresentation) => void;
+  arithmeticCompareRep: ArithmeticRepresentation | null;
+  setArithmeticCompareRep: (rep: ArithmeticRepresentation | null) => void;
   phasesSelectedN: number;
   setPhasesSelectedN: (n: number) => void;
 
@@ -345,6 +350,9 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [selectedNatural, setSelectedNaturalState] = useState<number>(12);
   const [selectedPairIndex, setSelectedPairIndex] = useState<number>(1);
   const [selectedSharedR, setSelectedSharedR] = useState<number>(50);
+  const [arithmeticRep, setArithmeticRep] = useState<ArithmeticRepresentation>("euclidean");
+  const [arithmeticCompareRep, setArithmeticCompareRep] =
+    useState<ArithmeticRepresentation | null>(null);
   const [phasesSelectedN, setPhasesSelectedN] = useState<number>(12);
   const [returnOrigin, setReturnOrigin] = useState<ReturnOriginSnapshot | null>(null);
 
@@ -802,6 +810,10 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setSelectedPairIndex,
     selectedSharedR,
     setSelectedSharedR,
+    arithmeticRep,
+    setArithmeticRep,
+    arithmeticCompareRep,
+    setArithmeticCompareRep,
     phasesSelectedN,
     setPhasesSelectedN,
     returnOrigin,

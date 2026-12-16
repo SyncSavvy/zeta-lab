@@ -145,5 +145,80 @@ Pedimos que você (ChatGPT), ao ler este documento, avalie as seguintes frentes 
 
 ---
 
+## 8. Expansão Unificada da Geometria Aritmética (Implementada)
+
+A seção **◎ Arithmetic Geometry** foi expandida para conectar rigorosamente pares divisores, circunferências euclidianas, círculo trigonométrico unitário, inteiros de Gauss ($\mathbb{Z}[i]$), equilíbrio multiplicativo e coordenadas hiperbólico-logarítmicas em um sistema sincronizado com seletor interno de representações e modo de **comparação simultânea de 2 vistas**.
+
+### 8.1. Círculo Trigonométrico dos Divisores e Recuperação Radial
+
+Para todo par divisor $(a, b)$ com $ab = n$, $R = a^2 + b^2$ e $r = \sqrt{R}$, a normalização radial sobre $S^1$ define:
+
+$$u = \frac{a + bi}{\sqrt{R}} = e^{i\theta} = \cos\theta + i\sin\theta, \qquad \cos\theta = \frac{a}{\sqrt{R}}, \quad \sin\theta = \frac{b}{\sqrt{R}}.$$
+
+**Identidade Fundamental de Recuperação:**
+
+$$\sin(2\theta) = 2\sin\theta\cos\theta = \frac{2ab}{R} = \frac{2n}{R} \quad\Longrightarrow\quad \boxed{R\sin(2\theta) = 2n}, \qquad r(\theta) = \sqrt{\frac{2n}{\sin(2\theta)}}.$$
+
+Assim, para $n$ fixo, o arco positivo $\theta \in (0, \pi/2)$ de $S^1$ parametriza integralmente a hipérbole $xy = n$ via:
+
+$$x(\theta) = r(\theta)\cos\theta = \sqrt{n\cot\theta}, \qquad y(\theta) = r(\theta)\sin\theta = \sqrt{n\tan\theta}.$$
+
+No componente `TrigonometricCircleView.tsx`, o arraste contínuo sobre o arco $Q_1$ reconstrói dinamicamente $(x(\theta), y(\theta))$ na hipérbole, distinguindo explicitamente **soluções reais contínuas** de **pares divisores inteiros** $(d, \bar{d})$ e animando o colapso radial das circunferências originais preservando $\theta$.
+
+### 8.2. Projeção Gaussiana, Retificação da Hipérbole e Pontos Racionais
+
+Sob a quadratura complexa $z = a + bi \mapsto z^2$:
+
+$$z^2 = (a^2 - b^2) + i(2ab) = (a^2 - b^2) + 2ni.$$
+
+Logo, toda a hipérbole $ab = n$ é transformada exatamente na **reta horizontal** $\operatorname{Im}(z^2) = 2n$. Sua normalização radial produz um **ponto racional exato** sobre $S^1$:
+
+$$w = \frac{z^2}{|z|^2} = \frac{a^2 - b^2}{R} + i\frac{2n}{R} = e^{2i\theta},$$
+
+satisfazendo a identidade pitagórica induzida em aritmética exata (`BigInt`):
+
+$$(a^2 - b^2)^2 + (2n)^2 = R^2.$$
+
+Dividindo $(|a^2 - b^2|, 2n, R)$ por $g = \gcd(|a^2 - b^2|, 2n, R)$ obtém-se diretamente a terna pitagórica primitiva associada (ou o caso degenerado $w = i$ quando $a = b$). No componente `GaussianDoubleAngleView.tsx`, a homotopia contínua $z \mapsto z^{1+\tau} \mapsto w$ ($\tau \in [0, 2]$) anima a retificação da hipérbole na reta $\operatorname{Im}(z^2) = 2n$ seguida da projeção radial em $S^1$.
+
+### 8.3. Equilíbrio Multiplicativo $E(a, b)$ e $E(n)$
+
+Define-se o **equilíbrio multiplicativo** de um par positivo $(a, b)$ e do inteiro $n$ como:
+
+$$E(a, b) = \frac{2ab}{a^2 + b^2} = \sin(2\theta) \in (0, 1], \qquad E(n) = \max_{ab = n} E(a, b).$$
+
+Como $R(d) = d^2 + (n/d)^2$ é estritamente decrescente para $d \in (0, \sqrt{n}]$, o máximo $E(n)$ é atingido exatamente no maior divisor $d^* \le \sqrt{n}$:
+
+- **Quadrados perfeitos:** $n = k^2 \iff d^* = \sqrt{n} \iff E(n) = 1$.
+- **Caracterização estrutural de primos ($n > 1$):** $n \in \mathbb{P} \iff d^* = 1 \iff E(n) = \frac{2n}{1 + n^2}$. *(Trata-se de uma equivalência estrutural exata, não de um algoritmo de primalidade mais rápido que a divisão por tentativa.)*
+
+### 8.4. Geometria Hiperbólica e Plano Logarítmico
+
+Introduzindo a **coordenada de desproporção** $t = \ln(b/a) \ge 0$:
+
+$$a = \sqrt{n}\,e^{-t/2}, \qquad b = \sqrt{n}\,e^{t/2},$$
+
+$$\frac{R}{2n} = \frac{e^{-t} + e^t}{2} = \cosh t, \qquad E(a, b) = \frac{1}{\cosh t} = \operatorname{sech} t, \qquad \tan\theta = \frac{b}{a} = e^t.$$
+
+No plano logarítmico $(\ln a, \ln b)$, a hipérbole $ab = n$ torna-se a reta afim:
+
+$$\ln a + \ln b = \ln n,$$
+
+com todos os pares $(d, \bar{d})$ e $(\bar{d}, d)$ dispostos simetricamente em torno do **ponto de equilíbrio** $M = \left(\frac{\ln n}{2}, \frac{\ln n}{2}\right)$, eliminando a compressão visual de inteiros grandes (como $n = 360$ ou $n = 2310$).
+
+### 8.5. Decisões Arquiteturais da Expansão
+
+| Módulo | Responsabilidade |
+|---|---|
+| `src/math/arithmeticTransformations.ts` | Núcleo matemático puro (`BigInt` exato para $z^2$, frações irredutíveis de $w$, ternas pitagóricas induzidas, $E(n)$, reconstrução $r(\theta)$ e coordenadas hiperbólico-logarítmicas), sem enumerar pontos extras das circunferências. |
+| `src/math/arithmeticGeometry.ts` | Integra `transformations: PairTransformationMetrics` diretamente em `CanonicalDivisorPair`, garantindo fonte única de verdade. |
+| `src/features/arithmetic/DivisorGeometry2D.tsx` | Preservado integralmente como representação **Geometria Euclidiana**. |
+| `src/features/arithmetic/TrigonometricCircleView.tsx` | Círculo unitário $S^1$, animação de normalização radial, bissetriz de $45^\circ$ e reconstrução interativa da hipérbole $xy = n$ via arraste no arco $Q_1$. |
+| `src/features/arithmetic/GaussianDoubleAngleView.tsx` | Homotopia animada $z \to z^2 \to w$, visualização dupla reta $\operatorname{Im}(z^2) = 2n$ + círculo racional $w = e^{2i\theta}$ e painel de ternas pitagóricas exatas. |
+| `src/features/arithmetic/HyperbolicLogView.tsx` | Plano logarítmico $(\ln a, \ln b)$, curvas $\cosh t$ e $\operatorname{sech} t$, e observatório de distribuição do equilíbrio multiplicativo $E(k)$ em intervalos. |
+| `src/features/arithmetic/ArithmeticGeometryEnv.tsx` & `ObservatoryContext.tsx` | Seletor interno de representações + modo de **comparação sincronizada de 2 vistas** compartilhando `n`, par selecionado, cores e `trianglePoint`. |
+
+---
+
 *Fim do documento de contexto técnico.*
 
