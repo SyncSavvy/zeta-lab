@@ -11,6 +11,7 @@ import type {
   WorkspaceEnv,
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
+import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
 
 const STORAGE_PREFS_KEY = "rzo_prefs_v1";
 const STORAGE_PINS_KEY = "rzo_pins_v1";
@@ -144,6 +145,10 @@ interface ObservatoryContextValue {
   setSelectedPairIndex: (idx: number) => void;
   selectedSharedR: number;
   setSelectedSharedR: (R: number) => void;
+  arithmeticRep: ArithmeticRepresentation;
+  setArithmeticRep: (rep: ArithmeticRepresentation) => void;
+  arithmeticCompareRep: ArithmeticRepresentation | null;
+  setArithmeticCompareRep: (rep: ArithmeticRepresentation | null) => void;
 
   // Cross-environment bridges
   sendGaussianToObservatory: (d: number, dBar: number, fn?: FunctionId) => void;
@@ -232,6 +237,9 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [selectedNatural, setSelectedNaturalState] = useState<number>(10);
   const [selectedPairIndex, setSelectedPairIndex] = useState<number>(1);
   const [selectedSharedR, setSelectedSharedR] = useState<number>(50);
+  const [arithmeticRep, setArithmeticRep] = useState<ArithmeticRepresentation>("euclidean");
+  const [arithmeticCompareRep, setArithmeticCompareRep] =
+    useState<ArithmeticRepresentation | null>(null);
 
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(savedPrefs.inspectorOpen ?? true);
   const [inspectorWidth, setInspectorWidth] = useState<number>(savedPrefs.inspectorWidth ?? 348);
@@ -452,6 +460,10 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setSelectedPairIndex,
     selectedSharedR,
     setSelectedSharedR,
+    arithmeticRep,
+    setArithmeticRep,
+    arithmeticCompareRep,
+    setArithmeticCompareRep,
     sendGaussianToObservatory,
     sendNumberToArithmetic,
     inspectorOpen,

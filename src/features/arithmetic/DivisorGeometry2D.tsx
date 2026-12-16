@@ -51,6 +51,9 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
     y: number;
     R: number;
     color: string;
+    isPythagorean: boolean;
+    pythagoreanC: number | null;
+    isPrimitivePythagorean: boolean;
   } | null>(null);
 
   // Layer visibility toggles
@@ -181,34 +184,106 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
     [allLatticePoints, cx, cy, onTrianglePointChange]
   );
 
-  // Hyperbola xy = n paths in Q1 & Q3
-  const hyperbola = useMemo(() => {
-    const vRange = Math.max(width, height) / (2 * scale);
-    const yMax = Math.max(maxRadius * 1.5, pan.y + vRange * 1.4, 8);
-    const xMax = Math.max(maxRadius * 1.5, pan.x + vRange * 1.4, n + 2);
-    const xStart = Math.max(0.04, n / yMax);
-    const samples = 140;
-    let q1 = "";
-    let q3 = "";
-    if (xMax > xStart) {
-      for (let i = 0; i <= samples; i++) {
-        const t = i / samples;
-        const x = xStart * Math.pow(xMax / xStart, t);
-        const y = n / x;
-        const sx = screenX(x);
-        const sy = screenY(y);
-        q1 += (i === 0 ? "M " : " L ") + `${sx.toFixed(1)} ${sy.toFixed(1)}`;
-        const sx3 = screenX(-x);
-        const sy3 = screenY(-y);
-        q3 += (i === 0 ? "M " : " L ") + `${sx3.toFixed(1)} ${sy3.toFixed(1)}`;
+  // All hyperbolas xy = ±k passing through integer lattice points on the circles
+  const hyperbolas = useMemo(() => {
+    const vRangeX = width / (2 * scale);
+    const vRangeY = height / (2 * scale);
+    const yMax = Math.max(maxRadius * 1.6, Math.abs(pan.y) + vRangeY * 1.4, 8);
+    const xMax = Math.max(maxRadius * 1.6, Math.abs(pan.x) + vRangeX * 1.4, n + 2);
+    const samples = 130;
+
+    // Collect distinct positive areas m = |x * y| from all lattice points on the circles
+    const secondarySet = new Set<number>();
+    const activeEntries = circlePoints.filter((e) => e.pair.index === activePair?.index);
+    const otherEntries = circlePoints.filter((e) => e.pair.index !== activePair?.index);
+    for (const entry of [...activeEntries, ...otherEntries]) {
+      for (const [lx, ly] of entry.points) {
+        const prod = Math.abs(lx * ly);
+        if (prod > 0 && prod !== n) {
+          secondarySet.add(prod);
+        }
       }
     }
-    return { q1, q3 };
-  }, [scale, pan.x, pan.y, maxRadius, n, screenX, screenY]);
 
-  // Grid bounds
+    const secondaryPalette = ["#fbbf24", "#c084fc", "#fb7185", "#60a5fa", "#a3e635", "#f97316"];
+    const secondaryAreas = Array.from(secondarySet)
+      .sort((a, b) => a - b)
+      .slice(0, 12);
+
+    const buildBranches = (k: number) => {
+      const xStart = Math.max(0.04, k / yMax);
+      let q1 = "";
+      let q3 = "";
+      let q2 = "";
+      let q4 = "";
+      if (xMax > xStart) {
+        for (let i = 0; i <= samples; i++) {
+          const t = i / samples;
+          const x = xStart * Math.pow(xMax / xStart, t);
+          const y = k / x;
+          const sxPos = screenX(x).toFixed(1);
+          const syPos = screenY(y).toFixed(1);
+          const sxNeg = screenX(-x).toFixed(1);
+          const syNeg = screenY(-y).toFixed(1);
+          const cmd = i === 0 ? "M " : " L ";
+          q1 += `${cmd}${sxPos} ${syPos}`;
+          q3 += `${cmd}${sxNeg} ${syNeg}`;
+          q2 += `${cmd}${sxNeg} ${syPos}`;
+          q4 += `${cmd}${sxPos} ${syNeg}`;
+        }
+      }
+      return { q1, q3, q2, q4 };
+    };
+
+    const list: {
+      k: number;
+      isPrimary: boolean;
+      color: string;
+      q1: string;
+      q3: string;
+      q2: string;
+      q4: string;
+      labelX: number;
+      labelY: number;
+    }[] = [];
+
+    const primaryBranches = buildBranches(n);
+    const pLx = Math.sqrt(n) * 1.55;
+    list.push({
+      k: n,
+      isPrimary: true,
+      color: "#5eead4",
+      ...primaryBranches,
+      labelX: screenX(pLx) + 5,
+      labelY: screenY(n / pLx) - 6,
+    });
+
+    secondaryAreas.forEach((m, idx) => {
+      const branches = buildBranches(m);
+      const factor = 1.42 + (idx % 3) * 0.14;
+      const lx = Math.sqrt(m) * factor;
+      list.push({
+        k: m,
+        isPrimary: false,
+        color: secondaryPalette[idx % secondaryPalette.length],
+        ...branches,
+        labelX: screenX(lx) + 5,
+        labelY: screenY(m / lx) - 5,
+      });
+    });
+
+    return list;
+  }, [circlePoints, activePair?.index, scale, pan.x, pan.y, maxRadius, n, screenX, screenY]);
+
+  // Adaptive nice-number grid & axis ticks (1, 2, 5 × 10^k)
   const visibleRange = Math.max(width, height) / (2 * scale);
-  const gridStep = scale > 65 ? 1 : scale > 28 ? 2 : scale > 12 ? 5 : scale > 5 ? 10 : 25;
+  const gridStep = useMemo(() => {
+    const raw = 44 / scale;
+    const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-6))));
+    const norm = raw / pow10;
+    const nice = norm <= 1.2 ? 1 : norm <= 2.4 ? 2 : norm <= 5.5 ? 5 : 10;
+    return Math.max(1, Math.round(nice * pow10));
+  }, [scale]);
   const gStartX = Math.floor((pan.x - visibleRange) / gridStep) * gridStep;
   const gEndX = Math.ceil((pan.x + visibleRange) / gridStep) * gridStep;
   const gStartY = Math.floor((pan.y - visibleRange) / gridStep) * gridStep;
@@ -226,6 +301,15 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
     const R = tx * tx + ty * ty;
     const r = Math.sqrt(R);
     const roundedR = Math.round(R);
+    const isIntX = Math.abs(tx - Math.round(tx)) < 1e-3;
+    const isIntY = Math.abs(ty - Math.round(ty)) < 1e-3;
+    const roundedC = Math.round(r);
+    const isPythagoreanTri =
+      isIntX &&
+      isIntY &&
+      Math.abs(Math.round(tx)) >= 1 &&
+      Math.abs(Math.round(ty)) >= 1 &&
+      roundedC * roundedC === roundedR;
     const rDisplay =
       roundedR >= 1 && Math.abs(R - roundedR) < 1e-4 ? formatSqrt(roundedR) : r.toFixed(2);
     const thetaRad = r > 1e-9 ? Math.atan2(ty, tx) : 0;
@@ -258,6 +342,7 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
       ty,
       r,
       rDisplay,
+      isPythagoreanTri,
       thetaRad,
       thetaDeg,
       sinT: r > 1e-9 ? ty / r : 0,
@@ -410,7 +495,7 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
           {/* Background */}
           <rect width={width} height={height} fill="#060919" />
 
-          {/* Subtle cartesian grid */}
+          {/* Subtle cartesian grid + numbered axis ticks */}
           {gridXs.map((x) => {
             const sx = screenX(x);
             return (
@@ -420,8 +505,8 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                 y1={0}
                 x2={sx}
                 y2={height}
-                stroke={x === 0 ? "rgba(148,163,184,0.38)" : "rgba(148,163,184,0.08)"}
-                strokeWidth={x === 0 ? 1.2 : 0.7}
+                stroke={x === 0 ? "rgba(148,163,184,0.45)" : "rgba(148,163,184,0.09)"}
+                strokeWidth={x === 0 ? 1.3 : 0.7}
               />
             );
           })}
@@ -434,11 +519,91 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                 y1={sy}
                 x2={width}
                 y2={sy}
-                stroke={y === 0 ? "rgba(148,163,184,0.38)" : "rgba(148,163,184,0.08)"}
-                strokeWidth={y === 0 ? 1.2 : 0.7}
+                stroke={y === 0 ? "rgba(148,163,184,0.45)" : "rgba(148,163,184,0.09)"}
+                strokeWidth={y === 0 ? 1.3 : 0.7}
               />
             );
           })}
+
+          {/* Numeric tick marks & labels along X and Y axes */}
+          {(() => {
+            const oxRaw = screenX(0);
+            const oyRaw = screenY(0);
+            const axisY = Math.max(18, Math.min(height - 34, oyRaw));
+            const axisX = Math.max(26, Math.min(width - 14, oxRaw));
+            const xLabelY = axisY > height - 46 ? axisY - 6 : axisY + 13;
+            const yLabelX = axisX < 38 ? axisX + 6 : axisX - 6;
+            const yLabelAnchor = axisX < 38 ? "start" : "end";
+            const originInView = oxRaw > 14 && oxRaw < width - 14 && oyRaw > 14 && oyRaw < height - 14;
+
+            return (
+              <g
+                fontSize="9.5"
+                fontFamily="'JetBrains Mono', monospace"
+                fill="#94a3b8"
+                pointerEvents="none"
+                style={{
+                  paintOrder: "stroke fill",
+                  stroke: "#060919",
+                  strokeWidth: "3px",
+                  strokeLinejoin: "round",
+                }}
+              >
+                {gridXs.map((x) => {
+                  if (x === 0) return null;
+                  const sx = screenX(x);
+                  if (sx < 18 || sx > width - 18) return null;
+                  return (
+                    <g key={`xt-${x}`}>
+                      <line
+                        x1={sx}
+                        y1={axisY - 3}
+                        x2={sx}
+                        y2={axisY + 3}
+                        stroke="rgba(148,163,184,0.55)"
+                        strokeWidth={1}
+                      />
+                      <text x={sx} y={xLabelY} textAnchor="middle">
+                        {x}
+                      </text>
+                    </g>
+                  );
+                })}
+                {gridYs.map((y) => {
+                  if (y === 0) return null;
+                  const sy = screenY(y);
+                  if (sy < 14 || sy > height - 30) return null;
+                  return (
+                    <g key={`yt-${y}`}>
+                      <line
+                        x1={axisX - 3}
+                        y1={sy}
+                        x2={axisX + 3}
+                        y2={sy}
+                        stroke="rgba(148,163,184,0.55)"
+                        strokeWidth={1}
+                      />
+                      <text x={yLabelX} y={sy + 3} textAnchor={yLabelAnchor}>
+                        {y}
+                      </text>
+                    </g>
+                  );
+                })}
+                {originInView && (
+                  <text x={oxRaw - 6} y={oyRaw + 12} textAnchor="end" fill="#64748b">
+                    0
+                  </text>
+                )}
+                {/* Axis name badges */}
+                <text x={width - 10} y={axisY - 6} textAnchor="end" fill="#cbd5e1" fontWeight="600">
+                  x
+                </text>
+                <text x={axisX + 8} y={14} textAnchor="start" fill="#cbd5e1" fontWeight="600">
+                  y
+                </text>
+              </g>
+            );
+          })()}
 
           {/* Symmetry diagonal y = x */}
           <line
@@ -451,65 +616,158 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
             strokeWidth={1}
           />
 
-          {/* Hyperbola xy = n */}
+          {/* Hyperbolas xy = ±k for primary n AND all secondary lattice-point products (e.g. (5,5) -> xy=25) */}
           {showHyperbola && (
-            <g>
-              {hyperbola.q1 && (
-                <path
-                  d={hyperbola.q1}
-                  fill="none"
-                  stroke="#5eead4"
-                  strokeWidth={2}
-                  opacity={0.9}
-                />
-              )}
-              {hyperbola.q3 && (
-                <path
-                  d={hyperbola.q3}
-                  fill="none"
-                  stroke="#5eead4"
-                  strokeWidth={1.6}
-                  strokeDasharray="5,5"
-                  opacity={0.55}
-                />
-              )}
-              {showLabels && (
-                <text
-                  x={screenX(Math.sqrt(n) * 1.65) + 6}
-                  y={screenY(n / (Math.sqrt(n) * 1.65)) - 6}
-                  fill="#5eead4"
-                  fontSize="11.5"
-                  fontFamily="'JetBrains Mono', monospace"
-                  style={{ paintOrder: "stroke fill", stroke: "#060919", strokeWidth: "3px" }}
-                >
-                  xy = {n}
-                </text>
-              )}
+            <g pointerEvents="none">
+              {hyperbolas.map((h) => (
+                <g key={`hyp-${h.k}`}>
+                  {h.q1 && (
+                    <path
+                      d={h.q1}
+                      fill="none"
+                      stroke={h.color}
+                      strokeWidth={h.isPrimary ? 2 : 1.5}
+                      opacity={h.isPrimary ? 0.92 : 0.72}
+                    />
+                  )}
+                  {h.q3 && (
+                    <path
+                      d={h.q3}
+                      fill="none"
+                      stroke={h.color}
+                      strokeWidth={h.isPrimary ? 1.55 : 1.25}
+                      strokeDasharray="5,5"
+                      opacity={h.isPrimary ? 0.58 : 0.45}
+                    />
+                  )}
+                  {h.q2 && (
+                    <path
+                      d={h.q2}
+                      fill="none"
+                      stroke={h.color}
+                      strokeWidth={h.isPrimary ? 1.2 : 1.05}
+                      strokeDasharray="3,5"
+                      opacity={h.isPrimary ? 0.36 : 0.28}
+                    />
+                  )}
+                  {h.q4 && (
+                    <path
+                      d={h.q4}
+                      fill="none"
+                      stroke={h.color}
+                      strokeWidth={h.isPrimary ? 1.2 : 1.05}
+                      strokeDasharray="3,5"
+                      opacity={h.isPrimary ? 0.36 : 0.28}
+                    />
+                  )}
+                  {showLabels &&
+                    h.labelX > 10 &&
+                    h.labelX < width - 48 &&
+                    h.labelY > 14 &&
+                    h.labelY < height - 24 && (
+                      <text
+                        x={h.labelX}
+                        y={h.labelY}
+                        fill={h.color}
+                        fontSize={h.isPrimary ? "11.5" : "10"}
+                        fontWeight={h.isPrimary ? "600" : "500"}
+                        fontFamily="'JetBrains Mono', monospace"
+                        style={{ paintOrder: "stroke fill", stroke: "#060919", strokeWidth: "3px" }}
+                      >
+                        xy = {h.k}
+                      </text>
+                    )}
+                </g>
+              ))}
             </g>
           )}
 
-          {/* Concentric divisor circles x² + y² = R */}
+          {/* Concentric divisor circles x² + y² = R — Pythagorean triple circles emphasized in luminous gold */}
           {showCircles &&
-            pairs.map((pair) => {
-              const isSelected = activePair?.index === pair.index;
-              return (
-                <circle
-                  key={`c-${pair.R}`}
-                  cx={screenX(0)}
-                  cy={screenY(0)}
-                  r={pair.r * scale}
-                  fill="none"
-                  stroke={isSelected ? "#e2e8f0" : pair.color}
-                  strokeWidth={isSelected ? 2.2 : 1.6}
-                  opacity={isSelected ? 0.96 : 0.78}
-                  className="cursor-pointer"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectPairIndex(pair.index);
-                  }}
-                />
-              );
-            })}
+            [...pairs]
+              .sort((a, b) => Number(a.isPythagorean) - Number(b.isPythagorean))
+              .map((pair) => {
+                const isSelected = activePair?.index === pair.index;
+                const radPx = pair.r * scale;
+                const cx0 = screenX(0);
+                const cy0 = screenY(0);
+
+                if (pair.isPythagorean && pair.pythagoreanC !== null) {
+                  // Place badge cleanly on Q2 arc (~132°) so it never collides with Q1 divisor labels
+                  const badgeAngle = (132 * Math.PI) / 180;
+                  const bx = screenX(pair.r * Math.cos(badgeAngle)) - 6;
+                  const by = screenY(pair.r * Math.sin(badgeAngle)) - 10;
+                  return (
+                    <g
+                      key={`c-${pair.R}`}
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectPairIndex(pair.index);
+                      }}
+                    >
+                      {/* Soft luminous golden halo */}
+                      <circle
+                        cx={cx0}
+                        cy={cy0}
+                        r={radPx}
+                        fill="none"
+                        stroke="#fbbf24"
+                        strokeWidth={isSelected ? 9 : 7}
+                        opacity={isSelected ? 0.28 : 0.18}
+                      />
+                      {/* Primary gleaming golden Pythagorean ring */}
+                      <circle
+                        cx={cx0}
+                        cy={cy0}
+                        r={radPx}
+                        fill="none"
+                        stroke={isSelected ? "#fef08a" : "#fbbf24"}
+                        strokeWidth={isSelected ? 3.2 : 2.6}
+                        opacity={0.98}
+                      />
+                      {showLabels && bx > 8 && bx < width - 70 && by > 14 && by < height - 20 && (
+                        <text
+                          x={bx}
+                          y={by}
+                          textAnchor="end"
+                          fill="#fde047"
+                          fontSize="10.5"
+                          fontWeight="700"
+                          fontFamily="'JetBrains Mono', monospace"
+                          pointerEvents="none"
+                          style={{
+                            paintOrder: "stroke fill",
+                            stroke: "#060919",
+                            strokeWidth: "3.5px",
+                            strokeLinejoin: "round",
+                          }}
+                        >
+                          ★ ({pair.d},{pair.dBar},{pair.pythagoreanC}) · r={pair.pythagoreanC}
+                        </text>
+                      )}
+                    </g>
+                  );
+                }
+
+                return (
+                  <circle
+                    key={`c-${pair.R}`}
+                    cx={cx0}
+                    cy={cy0}
+                    r={radPx}
+                    fill="none"
+                    stroke={isSelected ? "#e2e8f0" : pair.color}
+                    strokeWidth={isSelected ? 2.2 : 1.5}
+                    opacity={isSelected ? 0.94 : 0.7}
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectPairIndex(pair.index);
+                    }}
+                  />
+                );
+              })}
 
           {/* Dynamic rectangle matching the movable triangle vertex */}
           {showRectangle && (
@@ -542,12 +800,16 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                 />
               )}
 
-              {/* Filled right triangle */}
+              {/* Filled right triangle (gold-accented when forming a Pythagorean triple!) */}
               <polygon
                 points={`${triMetrics.ox},${triMetrics.oy} ${triMetrics.px},${triMetrics.oy} ${triMetrics.px},${triMetrics.py}`}
-                fill="rgba(56, 189, 248, 0.22)"
-                stroke="#38bdf8"
-                strokeWidth={1.8}
+                fill={
+                  triMetrics.isPythagoreanTri
+                    ? "rgba(250, 204, 21, 0.24)"
+                    : "rgba(56, 189, 248, 0.22)"
+                }
+                stroke={triMetrics.isPythagoreanTri ? "#fde047" : "#38bdf8"}
+                strokeWidth={triMetrics.isPythagoreanTri ? 2.3 : 1.8}
               />
 
               {/* Right-angle square marker at (x, 0) */}
@@ -600,11 +862,11 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                   <text
                     x={(triMetrics.ox + triMetrics.px) / 2 - (triMetrics.ty >= 0 ? 10 : -10)}
                     y={(triMetrics.oy + triMetrics.py) / 2 - 4}
-                    fill="#5eead4"
+                    fill={triMetrics.isPythagoreanTri ? "#fde047" : "#5eead4"}
                     textAnchor="middle"
-                    fontWeight="600"
+                    fontWeight="700"
                   >
-                    r={triMetrics.rDisplay}
+                    {triMetrics.isPythagoreanTri ? `★ r=${triMetrics.rDisplay}` : `r=${triMetrics.rDisplay}`}
                   </text>
                 </g>
               )}
@@ -615,7 +877,11 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
           {showPoints &&
             circlePoints.flatMap(({ pair, points }) => {
               const isSelectedCircle = activePair?.index === pair.index;
-              const strokeCol = isSelectedCircle ? "#e2e8f0" : pair.color;
+              const strokeCol = pair.isPythagorean
+                ? "#fde047"
+                : isSelectedCircle
+                ? "#e2e8f0"
+                : pair.color;
               return points.map(([x, y]) => {
                 const sx = screenX(x);
                 const sy = screenY(y);
@@ -625,18 +891,28 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                   (Math.abs(x) === pair.d && Math.abs(y) === pair.dBar) ||
                   (Math.abs(x) === pair.dBar && Math.abs(y) === pair.d);
                 const isCanonical = x === pair.d && y === pair.dBar;
+                const isAxisIntercept = pair.isPythagorean && (x === 0 || y === 0);
                 const isTriangleAtPoint =
                   Math.abs(trianglePoint.x - x) < 0.05 && Math.abs(trianglePoint.y - y) < 0.05;
 
-                // Outward radial offset so every lattice point's (x, y) txt sits cleanly outside the circle
+                // Outward radial offset with collision separation near axes (e.g., (-1,13) vs (1,13))
                 const radLen = Math.hypot(x, y) || 1;
                 const ux = x / radLen;
                 const uy = y / radLen;
                 const labelDist = isCanonical ? 14 : 11;
-                const lx = sx + ux * labelDist;
-                const ly = sy - uy * labelDist + 3;
-                const anchor =
-                  Math.abs(ux) < 0.22 ? "middle" : ux > 0 ? "start" : "end";
+                const nearVerticalAxis = Math.abs(ux) < 0.22 && x !== 0;
+                const nearHorizontalAxis = Math.abs(uy) < 0.22 && y !== 0;
+                const lx = sx + ux * labelDist + (nearVerticalAxis ? Math.sign(x) * 6 : 0);
+                const ly = sy - uy * labelDist + 3 + (nearHorizontalAxis ? (y > 0 ? -4 : 6) : 0);
+                const anchor = nearVerticalAxis
+                  ? x > 0
+                    ? "start"
+                    : "end"
+                  : Math.abs(ux) < 0.22
+                  ? "middle"
+                  : ux > 0
+                  ? "start"
+                  : "end";
 
                 return (
                   <g
@@ -648,17 +924,57 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                       onTrianglePointChange({ x, y });
                     }}
                     onMouseEnter={() =>
-                      setHoveredLattice({ x, y, R: pair.R, color: strokeCol })
+                      setHoveredLattice({
+                        x,
+                        y,
+                        R: pair.R,
+                        color: strokeCol,
+                        isPythagorean: pair.isPythagorean,
+                        pythagoreanC: pair.pythagoreanC,
+                        isPrimitivePythagorean: pair.isPrimitivePythagorean,
+                      })
                     }
                     onMouseLeave={() => setHoveredLattice(null)}
                   >
+                    {/* Golden outer accent on Pythagorean circle axis intercepts (±c, 0), (0, ±c) */}
+                    {isAxisIntercept && (
+                      <circle
+                        cx={sx}
+                        cy={sy}
+                        r={6.8}
+                        fill="rgba(250, 204, 21, 0.18)"
+                        stroke="#fbbf24"
+                        strokeWidth={1.1}
+                        pointerEvents="none"
+                      />
+                    )}
                     <circle
                       cx={sx}
                       cy={sy}
-                      r={isTriangleAtPoint ? 5.5 : isCanonical ? 4.8 : 3.6}
-                      fill={isTriangleAtPoint ? "#38bdf8" : strokeCol}
-                      stroke={isTriangleAtPoint ? "#ffffff" : "none"}
-                      strokeWidth={isTriangleAtPoint ? 1.4 : 0}
+                      r={
+                        isTriangleAtPoint
+                          ? 5.5
+                          : isCanonical
+                          ? pair.isPythagorean
+                            ? 5.4
+                            : 4.8
+                          : pair.isPythagorean
+                          ? 4.2
+                          : 3.6
+                      }
+                      fill={
+                        isTriangleAtPoint
+                          ? pair.isPythagorean
+                            ? "#fde047"
+                            : "#38bdf8"
+                          : strokeCol
+                      }
+                      stroke={
+                        isTriangleAtPoint || (pair.isPythagorean && isCanonical)
+                          ? "#ffffff"
+                          : "none"
+                      }
+                      strokeWidth={isTriangleAtPoint || (pair.isPythagorean && isCanonical) ? 1.4 : 0}
                     />
                     {showLabels && (
                       <text
@@ -667,7 +983,13 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                         textAnchor={anchor}
                         fill={
                           isTriangleAtPoint
-                            ? "#38bdf8"
+                            ? pair.isPythagorean
+                              ? "#fef08a"
+                              : "#38bdf8"
+                            : pair.isPythagorean && isCanonical
+                            ? "#fde047"
+                            : isAxisIntercept
+                            ? "#fcd34d"
                             : isCanonical
                             ? isSelectedCircle
                               ? "#f8fafc"
@@ -676,8 +998,16 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                             ? "#cbd5e1"
                             : "#94a3b8"
                         }
-                        fontSize={isCanonical || isTriangleAtPoint ? "11.5" : "9.8"}
-                        fontWeight={isCanonical || isTriangleAtPoint ? "600" : "500"}
+                        fontSize={
+                          isCanonical || isTriangleAtPoint
+                            ? "11.5"
+                            : pair.isPythagorean
+                            ? "10.2"
+                            : "9.8"
+                        }
+                        fontWeight={
+                          isCanonical || isTriangleAtPoint || isAxisIntercept ? "700" : "500"
+                        }
                         fontFamily="'JetBrains Mono', monospace"
                         pointerEvents="none"
                         style={{
@@ -687,7 +1017,7 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                           strokeLinejoin: "round",
                         }}
                       >
-                        ({x},{y})
+                        {pair.isPythagorean && isCanonical ? `★ (${x},${y})` : `(${x},${y})`}
                       </text>
                     )}
                   </g>
@@ -743,10 +1073,23 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
 
         {/* Compact top-left hover info */}
         {hoveredLattice && !isDraggingVertex && (
-          <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-slate-950/90 border border-slate-700 text-[11px] font-mono text-slate-200 pointer-events-none">
+          <div
+            className={`absolute top-2.5 left-2.5 px-2.5 py-1 rounded bg-slate-950/92 border text-[11px] font-mono pointer-events-none ${
+              hoveredLattice.isPythagorean
+                ? "border-amber-400/60 text-amber-100"
+                : "border-slate-700 text-slate-200"
+            }`}
+          >
+            {hoveredLattice.isPythagorean && hoveredLattice.pythagoreanC !== null && (
+              <span className="text-amber-300 font-bold mr-1.5">
+                ★ Terno Pitagórico{hoveredLattice.isPrimitivePythagorean ? " Primitivo" : ""} (r ={" "}
+                {hoveredLattice.pythagoreanC}) ·
+              </span>
+            )}
             ({hoveredLattice.x}, {hoveredLattice.y}) · z = {hoveredLattice.x}
             {hoveredLattice.y >= 0 ? "+" : "−"}
-            {Math.abs(hoveredLattice.y)}i · R = {hoveredLattice.R} (r = {formatSqrt(hoveredLattice.R)}) · Clique p/ fixar triângulo
+            {Math.abs(hoveredLattice.y)}i · xy = {hoveredLattice.x * hoveredLattice.y} · R ={" "}
+            {hoveredLattice.R} (r = {formatSqrt(hoveredLattice.R)})
           </div>
         )}
 
@@ -768,10 +1111,21 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
       </div>
 
       {/* Bottom status bar matching reference screenshot */}
-      <div className="px-4 py-2 border-t border-slate-800/60 flex items-center justify-between text-xs text-slate-400 font-mono">
-        <span>
-          {pairs.length} {pairs.length === 1 ? "circunferência" : "circunferências"} · Arraste o vértice azul
-        </span>
+      <div className="px-4 py-2 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 font-mono">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {pairs.length} {pairs.length === 1 ? "circunferência" : "circunferências"}
+          </span>
+          {pairs.some((p) => p.isPythagorean) && (
+            <span className="px-2 py-0.5 rounded bg-amber-500/18 border border-amber-400/50 text-amber-300 text-[11px] font-semibold">
+              ★{" "}
+              {pairs
+                .filter((p) => p.isPythagorean)
+                .map((p) => `(${p.d}, ${p.dBar}, ${p.pythagoreanC})`)
+                .join(" · ")}
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <span>Zoom {zoom.toFixed(2)}×</span>
           {zoom !== 1 || pan.x !== 0 || pan.y !== 0 ? (

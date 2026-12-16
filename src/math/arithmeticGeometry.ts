@@ -10,7 +10,11 @@
  * - r = √R  (geometric radius / diagonal of rectangle with area n)
  */
 
-import { formatSqrt, getDivisores, getParesDivisores, getPrimeFactorCounts } from "./divisor";
+import { formatSqrt, gcd, getDivisores, getParesDivisores, getPrimeFactorCounts } from "./divisor";
+import {
+  computePairTransformations,
+  type PairTransformationMetrics,
+} from "./arithmeticTransformations";
 import type { Complex } from "../types/math";
 
 /**
@@ -60,6 +64,16 @@ export interface CanonicalDivisorPair {
   rectangleArea: number;
   triangleArea: number;
   color: string;
+  /** True iff R = d² + d̄² = c² for an integer c (Pythagorean triple (d, d̄, c)). */
+  isPythagorean: boolean;
+  /** Exact integer hypotenuse c when isPythagorean is true, else null. */
+  pythagoreanC: number | null;
+  /** True iff (d, d̄, c) is a primitive Pythagorean triple (gcd(d, d̄) = 1). */
+  isPrimitivePythagorean: boolean;
+  /** Common factor k = gcd(d, d̄) when isPythagorean is true (1 for primitive). */
+  pythagoreanScale: number | null;
+  /** Unified trigonometric, Gaussian double-angle, equilibrium & hyperbolic invariants. */
+  transformations: PairTransformationMetrics;
 }
 
 export function getCanonicalDivisorPairs(n: number): CanonicalDivisorPair[] {
@@ -67,7 +81,11 @@ export function getCanonicalDivisorPairs(n: number): CanonicalDivisorPair[] {
   return pairs.map(([d, dBar], index) => {
     const R = d * d + dBar * dBar;
     const r = Math.sqrt(R);
+    const roundedC = Math.round(r);
+    const isPythagorean = roundedC * roundedC === R;
+    const scale = isPythagorean ? gcd(d, dBar) : null;
     const thetaRad = Math.atan2(dBar, d);
+    const transformations = computePairTransformations(d, dBar);
     return {
       index,
       d,
@@ -87,8 +105,35 @@ export function getCanonicalDivisorPairs(n: number): CanonicalDivisorPair[] {
       rectangleArea: n,
       triangleArea: n / 2,
       color: getPairColor(index),
+      isPythagorean,
+      pythagoreanC: isPythagorean ? roundedC : null,
+      isPrimitivePythagorean: isPythagorean && scale === 1,
+      pythagoreanScale: scale,
+      transformations,
     };
   });
+}
+
+/** Fast check for all Pythagorean triples (d, d̄, c) formed by divisor pairs of n. */
+export function getPythagoreanDivisorTriples(n: number): {
+  a: number;
+  b: number;
+  c: number;
+  primitive: boolean;
+  scale: number;
+}[] {
+  const out: { a: number; b: number; c: number; primitive: boolean; scale: number }[] = [];
+  for (let d = 1; d * d <= n; d++) {
+    if (n % d !== 0) continue;
+    const dBar = n / d;
+    const R = d * d + dBar * dBar;
+    const c = Math.round(Math.sqrt(R));
+    if (c * c === R) {
+      const k = gcd(d, dBar);
+      out.push({ a: d, b: dBar, c, primitive: k === 1, scale: k });
+    }
+  }
+  return out;
 }
 
 /**
