@@ -173,8 +173,12 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = size.w;
     const H = size.h;
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    const tw = Math.max(1, Math.round(W * dpr));
+    const th = Math.max(1, Math.round(H * dpr));
+    if (canvas.width !== tw || canvas.height !== th) {
+      canvas.width = tw;
+      canvas.height = th;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     ctx.fillStyle = "#080b13";

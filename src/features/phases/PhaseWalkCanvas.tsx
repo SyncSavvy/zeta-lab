@@ -40,8 +40,8 @@ const FIXED_HALF_SPANS = [1.5, 3, 6, 12, 25] as const;
 const KIND_COLOR: Record<ArithmeticKind, string> = {
   unit: "#94a3b8",
   prime: "#38bdf8",
-  semiprime: "#fbbf24",
-  higher: "#a78bfa",
+  semiprime: "#f59e0b",
+  higher: "#c084fc",
 };
 
 interface PhaseWalkCanvasProps {
@@ -255,30 +255,6 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
     computeFixedCamera,
   ]);
 
-  // ResizeObserver for crisp DPR backing store
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    if (!wrap) return;
-    const resize = () => {
-      const r = wrap.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const nextM = createSurfaceMetrics(r.width, r.height, DEFAULT_DOMAIN_INSETS);
-      metricsRef.current = nextM;
-      setMetrics((prev) =>
-        prev.cssWidth === nextM.cssWidth && prev.cssHeight === nextM.cssHeight ? prev : nextM
-      );
-      if (canvasRef.current) {
-        canvasRef.current.width = Math.round(r.width * dpr);
-        canvasRef.current.height = Math.round(r.height * dpr);
-      }
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(wrap);
-    return () => ro.disconnect();
-  }, []);
-
   const drawCanvas = useCallback(
     (camOverride?: ComplexCameraState) => {
       const canvas = canvasRef.current;
@@ -286,9 +262,38 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const m = metricsRef.current;
-      const cam = camOverride ?? liveCameraRef.current;
+      let m = metricsRef.current;
+      const wrap = wrapRef.current;
+      if (wrap) {
+        const r = wrap.getBoundingClientRect();
+        if (r.width > 10 && r.height > 10) {
+          const rw = Math.round(r.width);
+          const rh = Math.round(r.height);
+          if (Math.abs(m.cssWidth - rw) > 1 || Math.abs(m.cssHeight - rh) > 1) {
+            m = createSurfaceMetrics(rw, rh, DEFAULT_DOMAIN_INSETS);
+            metricsRef.current = m;
+          }
+        }
+      }
+
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(1, Math.round(m.cssWidth * dpr));
+      const targetH = Math.max(1, Math.round(m.cssHeight * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      const cam = camOverride ?? liveCameraRef.current;
+      if (
+        !Number.isFinite(cam.center.re) ||
+        !Number.isFinite(cam.center.im) ||
+        !Number.isFinite(cam.unitsPerPx) ||
+        cam.unitsPerPx <= 0
+      ) {
+        return;
+      }
+
       const vp = getCameraViewport(cam, m);
       const sInfo = getCameraScaleInfo(cam);
       const { x0, y0, width: W, height: H } = m;
@@ -296,15 +301,15 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#080b12";
+      ctx.fillStyle = "#080d18";
       ctx.fillRect(0, 0, m.cssWidth, m.cssHeight);
 
-      // Inner plot area
+      // Inner plot area (crisp dark graphite matching Prime Research Lab instrument)
       ctx.save();
       ctx.beginPath();
       ctx.rect(x0, y0, W, H);
       ctx.clip();
-      ctx.fillStyle = "#090d16";
+      ctx.fillStyle = "#0b1220";
       ctx.fillRect(x0, y0, W, H);
 
       // Subtle Cartesian grid
@@ -313,7 +318,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
       const reStart = Math.ceil(vp.reMin / reStep) * reStep;
       const imStart = Math.ceil(vp.imMin / imStep) * imStep;
 
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.075)";
       ctx.lineWidth = 1;
       for (let r = reStart; r <= vp.reMax + reStep * 1e-6; r += reStep) {
         const x = toPt({ re: r, im: 0 }).x;
@@ -330,7 +335,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         ctx.stroke();
       }
 
-      // Origin axes & concentric reference rings
+      // Origin axes & labeled concentric reference modulus rings (|z| = 0.5, 1, ...)
       const orig = toPt({ re: 0, im: 0 });
       const ringStep = reStep;
       const maxCornerDist = Math.max(
@@ -339,36 +344,58 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         Math.hypot(vp.reMin, vp.imMax),
         Math.hypot(vp.reMax, vp.imMin)
       );
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.13)";
-      ctx.setLineDash([3, 4]);
-      for (let rad = ringStep, cnt = 0; rad <= maxCornerDist && cnt < 5; rad += ringStep, cnt++) {
+      ctx.font = "500 9.5px 'JetBrains Mono', monospace";
+      ctx.textAlign = "left";
+      for (let rad = ringStep, cnt = 0; rad <= maxCornerDist && cnt < 6; rad += ringStep, cnt++) {
         const rPx = rad * sInfo.pxPerUnitRe;
-        if (rPx < 10 || rPx > 1800) continue;
+        if (rPx < 14 || rPx > 1800) continue;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 4]);
         ctx.beginPath();
         ctx.arc(orig.x, orig.y, rPx, 0, Math.PI * 2);
         ctx.stroke();
-      }
-      ctx.setLineDash([]);
+        ctx.setLineDash([]);
 
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+        // Label |z| = r cleanly along the real axis (just like Prime Research Lab)
+        const lblX = orig.x + rPx + 3;
+        const lblY = orig.y - 4;
+        if (lblX > x0 + 6 && lblX < x0 + W - 44 && lblY > y0 + 14 && lblY < y0 + H - 10) {
+          ctx.fillStyle = "#64748b";
+          ctx.fillText(`|z|=${formatAxisTick(rad, ringStep)}`, lblX, lblY);
+        }
+      }
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
       ctx.lineWidth = 1;
       if (orig.y >= y0 && orig.y <= y0 + H) {
         ctx.beginPath();
         ctx.moveTo(x0, orig.y);
         ctx.lineTo(x0 + W, orig.y);
         ctx.stroke();
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "right";
+        ctx.fillText("Re", x0 + W - 8, clamp(orig.y - 6, y0 + 14, y0 + H - 8));
       }
       if (orig.x >= x0 && orig.x <= x0 + W) {
         ctx.beginPath();
         ctx.moveTo(orig.x, y0);
         ctx.lineTo(orig.x, y0 + H);
         ctx.stroke();
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "left";
+        ctx.fillText("Im", clamp(orig.x + 6, x0 + 6, x0 + W - 22), y0 + 14);
       }
       // Crisp origin dot (0, 0)
       ctx.beginPath();
-      ctx.arc(orig.x, orig.y, 3.5, 0, Math.PI * 2);
+      ctx.arc(orig.x, orig.y, 3.8, 0, Math.PI * 2);
       ctx.fillStyle = "#e2e8f0";
       ctx.fill();
+      ctx.strokeStyle = "#0b1220";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
 
       // 1. Euler–Maclaurin Asymptotic Spiral Layer (distinguishable dashed amber layer)
       if (renderSpiral && spiral.center) {
@@ -530,34 +557,34 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         }
         ctx.globalAlpha = 1;
 
-        // Partial sum resultant vector (teal)
+        // Partial sum resultant vector (crisp emerald-teal arrow)
         const resPt = toPt(walkResultant);
-        ctx.strokeStyle = "#2dd4bf";
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 2.75;
         ctx.beginPath();
         ctx.moveTo(orig.x, orig.y);
         ctx.lineTo(resPt.x, resPt.y);
         ctx.stroke();
-        drawArrowHead(ctx, orig.x, orig.y, resPt.x, resPt.y, "#2dd4bf", 8.5);
+        drawArrowHead(ctx, orig.x, orig.y, resPt.x, resPt.y, "#34d399", 9);
 
         // Analytic target & Euler–Maclaurin continuation bridge (rose/pink)
         const analyticTarget =
           mode === "eta" ? analytic.eta : analytic.zeta;
         if (analyticTarget && Number.isFinite(analyticTarget.re) && Number.isFinite(analyticTarget.im)) {
           const tPt = toPt(analyticTarget);
-          ctx.strokeStyle = "#fb7185";
-          ctx.lineWidth = mode === "zeta" ? 2.0 : 1.5;
+          ctx.strokeStyle = "#f472b6";
+          ctx.lineWidth = mode === "zeta" ? 2.1 : 1.5;
           ctx.setLineDash([5, 3]);
           ctx.beginPath();
           ctx.moveTo(resPt.x, resPt.y);
           ctx.lineTo(tPt.x, tPt.y);
           ctx.stroke();
           ctx.setLineDash([]);
-          drawArrowHead(ctx, resPt.x, resPt.y, tPt.x, tPt.y, "#fb7185", 7.5);
+          drawArrowHead(ctx, resPt.x, resPt.y, tPt.x, tPt.y, "#f472b6", 7.5);
 
           // Crosshair at analytic center ζ(s) or η(s)
-          ctx.strokeStyle = "#fb7185";
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = "#f472b6";
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(tPt.x - 8, tPt.y);
           ctx.lineTo(tPt.x + 8, tPt.y);
@@ -565,19 +592,19 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
           ctx.lineTo(tPt.x, tPt.y + 8);
           ctx.stroke();
           ctx.beginPath();
-          ctx.arc(tPt.x, tPt.y, 4.8, 0, Math.PI * 2);
-          ctx.fillStyle = "#fb7185";
+          ctx.arc(tPt.x, tPt.y, 5.2, 0, Math.PI * 2);
+          ctx.fillStyle = "#f472b6";
           ctx.fill();
-          ctx.strokeStyle = "#080b12";
-          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = "#0b1220";
+          ctx.lineWidth = 1.4;
           ctx.stroke();
 
           ctx.font = "700 10px 'JetBrains Mono', monospace";
           const lbl = mode === "eta" ? "η(s)" : "ζ(s)";
           const tw = ctx.measureText(lbl).width;
-          ctx.fillStyle = "rgba(8, 11, 18, 0.85)";
+          ctx.fillStyle = "rgba(11, 18, 32, 0.88)";
           ctx.fillRect(tPt.x + 8, tPt.y - 16, tw + 6, 14);
-          ctx.fillStyle = "#fda4af";
+          ctx.fillStyle = "#f9a8d4";
           ctx.textAlign = "left";
           ctx.fillText(lbl, tPt.x + 11, tPt.y - 6);
         }
@@ -732,14 +759,46 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
     [drawCanvas]
   );
 
+  // ResizeObserver for crisp DPR backing store — NEVER leaves canvas blank!
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const resize = () => {
+      const r = wrap.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextM = createSurfaceMetrics(Math.round(r.width), Math.round(r.height), DEFAULT_DOMAIN_INSETS);
+      metricsRef.current = nextM;
+      setMetrics((prev) =>
+        prev.cssWidth === nextM.cssWidth && prev.cssHeight === nextM.cssHeight ? prev : nextM
+      );
+      if (canvasRef.current) {
+        const tw = Math.max(1, Math.round(nextM.cssWidth * dpr));
+        const th = Math.max(1, Math.round(nextM.cssHeight * dpr));
+        if (canvasRef.current.width !== tw || canvasRef.current.height !== th) {
+          canvasRef.current.width = tw;
+          canvasRef.current.height = th;
+        }
+      }
+      drawCanvas(liveCameraRef.current);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [drawCanvas]);
+
   useEffect(() => {
     liveCameraRef.current = camera;
-    scheduleDraw(camera);
-  }, [camera, drawCanvas, scheduleDraw, metrics]);
+    drawCanvas(camera);
+  }, [camera, drawCanvas, metrics]);
 
   useEffect(() => {
     return () => {
-      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
     };
   }, []);
 

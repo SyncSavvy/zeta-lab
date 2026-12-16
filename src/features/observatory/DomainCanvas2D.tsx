@@ -881,13 +881,15 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
       );
       onMetricsChange?.(nextMetrics);
 
-      if (domainCanvasRef.current) {
-        domainCanvasRef.current.width = Math.round(rect.width * dpr);
-        domainCanvasRef.current.height = Math.round(rect.height * dpr);
+      const tw = Math.max(1, Math.round(rect.width * dpr));
+      const th = Math.max(1, Math.round(rect.height * dpr));
+      if (domainCanvasRef.current && (domainCanvasRef.current.width !== tw || domainCanvasRef.current.height !== th)) {
+        domainCanvasRef.current.width = tw;
+        domainCanvasRef.current.height = th;
       }
-      if (overlayCanvasRef.current) {
-        overlayCanvasRef.current.width = Math.round(rect.width * dpr);
-        overlayCanvasRef.current.height = Math.round(rect.height * dpr);
+      if (overlayCanvasRef.current && (overlayCanvasRef.current.width !== tw || overlayCanvasRef.current.height !== th)) {
+        overlayCanvasRef.current.width = tw;
+        overlayCanvasRef.current.height = th;
       }
       scheduleRedraw();
     };

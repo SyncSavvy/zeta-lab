@@ -32,6 +32,7 @@ import {
 } from "../../math/complexCamera";
 import { DomainCanvas2D } from "../observatory/DomainCanvas2D";
 import { ZeroPanoramaStrip } from "../observatory/ZeroPanoramaStrip";
+import { PhaseInputPlane } from "./PhaseInputPlane";
 import { PhaseWalkCanvas } from "./PhaseWalkCanvas";
 import { FactorCompositionPanel } from "./FactorCompositionPanel";
 import { ScientificChart, type ChartSeries } from "../../components/ScientificChart";
@@ -138,6 +139,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
   const [acknowledgedNonZeta, setAcknowledgedNonZeta] = useState<boolean>(false);
 
   // Layout controls: Desktop Compare / Focus Input / Focus Output + Draggable Splitter; Mobile Tabs
+  const [inputViewMode, setInputViewMode] = useState<"sequence" | "conformal">("sequence");
   const [focusLayout, setFocusLayout] = useState<DesktopFocusLayout>("compare");
   const [splitRatio, setSplitRatio] = useState<number>(0.5);
   const [isMobile, setIsMobile] = useState<boolean>(
@@ -572,7 +574,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
 
   const inputPane = (
     <div className="flex flex-col gap-2 min-w-0">
-      {/* Zero Sequence Navigator Bar */}
+      {/* Zero Sequence Navigator + Input Plane View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-mono">
         <div className="flex items-center gap-1">
           <button
@@ -587,7 +589,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
             ←
           </button>
           <span className="px-2 py-1 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-semibold tabular-nums">
-            {activeZeroEntry.label} ({activeZeroEntry.gamma.toFixed(4)}i)
+            {activeZeroEntry.label} ({activeZeroEntry.gamma.toFixed(3)}i)
           </span>
           <button
             type="button"
@@ -607,9 +609,9 @@ export const ArithmeticPhaseEnv: React.FC = () => {
             type="text"
             value={zeroQuery}
             onChange={(e) => setZeroQuery(e.target.value)}
-            placeholder={lang === "pt" ? "#k ou altura t..." : "#k or height t..."}
+            placeholder={lang === "pt" ? "#k ou t..." : "#k or t..."}
             aria-label={lang === "pt" ? "Buscar zero por índice ou altura" : "Search zero by index or height"}
-            className="w-28 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
+            className="w-24 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
           />
           <button
             type="submit"
@@ -632,111 +634,148 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           >
             ±γ
           </button>
-          <button
-            type="button"
-            onClick={() => fitInputToPoint(s, 1.5, 2.4)}
-            className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:border-teal-400 cursor-pointer"
-          >
-            {lang === "pt" ? "Ajustar ponto" : "Fit point"}
-          </button>
+          <div className="flex items-center p-0.5 rounded bg-slate-950 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setInputViewMode("sequence")}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                inputViewMode === "sequence"
+                  ? "bg-cyan-500/20 text-cyan-300 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {lang === "pt" ? "Sequência" : "Sequence"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInputViewMode("conformal");
+                fitInputToPoint(s, 1.5, 2.4);
+              }}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                inputViewMode === "conformal"
+                  ? "bg-teal-500/20 text-teal-300 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {lang === "pt" ? "Explorar · 1:1" : "Explore · 1:1"}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Synchronized 1:1 Input Complex Plane + Vertical Zero Panorama Strip */}
-      <div className="flex gap-2 items-stretch min-w-0">
-        <div className="flex-1 min-w-0">
-          <DomainCanvas2D
-            functionId={mode === "eta" ? "eta" : "zeta"}
-            camera={inputCamera}
-            onCameraChange={updateInputCamera}
-            onMetricsChange={setInputMetrics}
-            onResetView={() => {
-              const pt = { re: 0.5, im: KNOWN_ZEROS[0] };
-              setSelectedPoint(pt);
-              fitInputToPoint(pt, 1.5, 2.4);
-            }}
-            onFitSelection={() => fitInputToPoint(s, 1.5, 2.4)}
-            canGoBackView={inputHistory.index > 0}
-            canGoForwardView={inputHistory.index < inputHistory.stack.length - 1}
-            onGoBackView={() => {
-              setInputHistory((prev) => {
-                if (prev.index <= 0) return prev;
-                const nextIdx = prev.index - 1;
-                setInputCamera(prev.stack[nextIdx]);
-                return { ...prev, index: nextIdx };
-              });
-            }}
-            onGoForwardView={() => {
-              setInputHistory((prev) => {
-                if (prev.index >= prev.stack.length - 1) return prev;
-                const nextIdx = prev.index + 1;
-                setInputCamera(prev.stack[nextIdx]);
-                return { ...prev, index: nextIdx };
-              });
-            }}
-            showCalibrationCircle={showCalibCircle}
-            onToggleCalibrationCircle={() => setShowCalibCircle((v) => !v)}
-            showMirror={false}
-            shading={inputShading}
-            resolution={280}
-            overlays={inputOverlays}
-            selectedPoint={s}
-            onSelectPoint={(pt) => {
-              setIsAnimating(false);
-              setSelectedPoint(pt);
-            }}
-            onPinPoint={(pt) => pinPoint(pt)}
-            pinnedPoints={pinnedPoints}
-            chartHoverT={chartHoverT}
-            lang={lang}
-            heightClass="h-[clamp(360px,50vh,540px)]"
-            showRemovableEtaMarkers
-          />
-        </div>
+      {/* Input Plane Stage: Scientific Sequence Plane (default, matching Prime Research Lab) OR Conformal 1:1 Wegert Explorer */}
+      {inputViewMode === "sequence" ? (
+        <PhaseInputPlane
+          lang={lang}
+          selectedPoint={s}
+          pinnedPoints={pinnedPoints}
+          includeConjugates={includeConjugates}
+          chartHoverT={chartHoverT}
+          onSelectPoint={(pt) => {
+            setIsAnimating(false);
+            setSelectedPoint(pt);
+          }}
+          onPinPoint={(pt) => pinPoint(pt)}
+          onOpenConformalAtPoint={(pt) => {
+            setIsAnimating(false);
+            setSelectedPoint(pt);
+            setInputViewMode("conformal");
+            fitInputToPoint(pt, 1.4, 2.2);
+          }}
+          heightClass="h-[clamp(380px,52vh,540px)]"
+        />
+      ) : (
+        <div className="flex gap-2 items-stretch min-w-0">
+          <div className="flex-1 min-w-0">
+            <DomainCanvas2D
+              functionId={mode === "eta" ? "eta" : "zeta"}
+              camera={inputCamera}
+              onCameraChange={updateInputCamera}
+              onMetricsChange={setInputMetrics}
+              onResetView={() => {
+                const pt = { re: 0.5, im: KNOWN_ZEROS[0] };
+                setSelectedPoint(pt);
+                fitInputToPoint(pt, 1.5, 2.4);
+              }}
+              onFitSelection={() => fitInputToPoint(s, 1.5, 2.4)}
+              canGoBackView={inputHistory.index > 0}
+              canGoForwardView={inputHistory.index < inputHistory.stack.length - 1}
+              onGoBackView={() => {
+                setInputHistory((prev) => {
+                  if (prev.index <= 0) return prev;
+                  const nextIdx = prev.index - 1;
+                  setInputCamera(prev.stack[nextIdx]);
+                  return { ...prev, index: nextIdx };
+                });
+              }}
+              onGoForwardView={() => {
+                setInputHistory((prev) => {
+                  if (prev.index >= prev.stack.length - 1) return prev;
+                  const nextIdx = prev.index + 1;
+                  setInputCamera(prev.stack[nextIdx]);
+                  return { ...prev, index: nextIdx };
+                });
+              }}
+              showCalibrationCircle={showCalibCircle}
+              onToggleCalibrationCircle={() => setShowCalibCircle((v) => !v)}
+              showMirror={false}
+              shading={inputShading}
+              resolution={280}
+              overlays={inputOverlays}
+              selectedPoint={s}
+              onSelectPoint={(pt) => {
+                setIsAnimating(false);
+                setSelectedPoint(pt);
+              }}
+              onPinPoint={(pt) => pinPoint(pt)}
+              pinnedPoints={pinnedPoints}
+              chartHoverT={chartHoverT}
+              lang={lang}
+              heightClass="h-[clamp(380px,52vh,540px)]"
+              showRemovableEtaMarkers
+            />
+          </div>
 
-        {/* Dedicated Vertical Zero Sequence Panorama */}
-        {!isMobile && (
-          <ZeroPanoramaStrip
-            lang={lang}
-            camera={inputCamera}
-            detailedViewport={inputViewport}
-            selectedPoint={s}
-            pinnedPoints={pinnedPoints}
-            onCameraChange={(next, push) => updateInputCamera(next, { pushHistory: push })}
-            onSelectPoint={(pt) => {
-              setIsAnimating(false);
-              setSelectedPoint(pt);
-            }}
-            onJumpToPoint={(pt) => fitInputToPoint(pt, 1.4, 2.2)}
-            showRemovableEta
-            className="h-[clamp(360px,50vh,540px)]"
-          />
-        )}
-      </div>
+          {!isMobile && (
+            <ZeroPanoramaStrip
+              lang={lang}
+              camera={inputCamera}
+              detailedViewport={inputViewport}
+              selectedPoint={s}
+              pinnedPoints={pinnedPoints}
+              onCameraChange={(next, push) => updateInputCamera(next, { pushHistory: push })}
+              onSelectPoint={(pt) => {
+                setIsAnimating(false);
+                setSelectedPoint(pt);
+              }}
+              onJumpToPoint={(pt) => fitInputToPoint(pt, 1.4, 2.2)}
+              showRemovableEta
+              className="h-[clamp(380px,52vh,540px)]"
+            />
+          )}
+        </div>
+      )}
 
       {/* Explicit symbol + color legend */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400">
         <span className="inline-flex items-center gap-1">
           <span className="text-sky-400">●</span>
-          {lang === "pt" ? "Zeros catalogados (50)" : "Catalogued zeros (50)"}
+          {lang === "pt" ? "Zeros ρ₁…ρ₅₀ na reta crítica" : "Zeros ρ₁…ρ₅₀ on critical line"}
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="text-sky-300">◌</span>
-          {lang === "pt" ? "Estimativa numérica (|t|>143)" : "Numerical estimate (|t|>143)"}
+          <span className="text-rose-400">◎</span>
+          {lang === "pt" ? "Polo simples s = 1" : "Simple pole s = 1"}
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="text-amber-400">○</span>
-          {lang === "pt" ? "Triviais (−2n)" : "Trivial (−2n)"}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="text-rose-400">×</span>
-          {lang === "pt" ? "Polo s = 1" : "Pole s = 1"}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="text-amber-400">◇</span>
           {lang === "pt"
-            ? "Sing. removível do quociente de η (não é zero de ζ)"
-            : "Removable η-quotient singularity (NOT a zero of ζ)"}
+            ? "Sing. removíveis 1 + i·2πk/ln 2 (não são zeros de ζ)"
+            : "Removable 1 + i·2πk/ln 2 (NOT zeros of ζ)"}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="text-violet-400">○</span>
+          {lang === "pt" ? "Triviais (−2n)" : "Trivial (−2n)"}
         </span>
       </div>
     </div>
@@ -758,7 +797,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       onToggleSpiralOverlay={() => setShowSpiralOverlay((v) => !v)}
       showRawDifference={showRawDifference}
       onSelectN={(nVal) => setPhasesSelectedN(nVal)}
-      heightClass="h-[clamp(360px,50vh,540px)]"
+      heightClass="h-[clamp(380px,52vh,540px)]"
     />
   );
 
@@ -1459,10 +1498,25 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                 }}
                 className="min-w-0 pr-1.5"
               >
-                <div className="text-[11px] font-mono font-semibold tracking-wide text-slate-300 mb-2">
-                  {lang === "pt"
-                    ? "1. Plano Complexo de Entrada (s = σ + it · Câmera 1:1)"
-                    : "1. Input Complex Plane (s = σ + it · 1:1 Camera)"}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="text-[11px] font-mono font-semibold tracking-wide text-slate-200">
+                    {inputViewMode === "sequence"
+                      ? lang === "pt"
+                        ? "1. Plano Complexo de Entrada (s = σ + it)"
+                        : "1. Complex Input Plane (s = σ + it)"
+                      : lang === "pt"
+                      ? "1. Plano Complexo de Entrada (s = σ + it · Câmera 1:1)"
+                      : "1. Complex Input Plane (s = σ + it · 1:1 Camera)"}
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    {inputViewMode === "sequence"
+                      ? lang === "pt"
+                        ? "Arraste o ponto ou use as setas"
+                        : "Drag point or use arrow keys"
+                      : lang === "pt"
+                      ? "Geometria conforme 1:1"
+                      : "Conformal 1:1 geometry"}
+                  </span>
                 </div>
                 {inputPane}
               </div>
@@ -1487,10 +1541,15 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                 }}
                 className="min-w-0 pl-1.5"
               >
-                <div className="text-[11px] font-mono font-semibold tracking-wide text-slate-300 mb-2">
-                  {lang === "pt"
-                    ? "2. Plano de Saída · Soma Vetorial & Correção Euler–Maclaurin (Câmera Independente)"
-                    : "2. Output Plane · Vector Sum & Euler–Maclaurin Layer (Independent Camera)"}
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <div className="text-[11px] font-mono font-semibold tracking-wide text-slate-200">
+                    {lang === "pt"
+                      ? "2. Soma Vetorial Encadeada & Espiral Assintótica"
+                      : "2. Chained Vector Sum & Asymptotic Spiral"}
+                  </div>
+                  <span className="text-[10px] font-mono text-slate-500">
+                    {lang === "pt" ? "Escala isotrópica 1:1 independente" : "Independent isotropic 1:1 scale"}
+                  </span>
                 </div>
                 {outputPane}
               </div>
