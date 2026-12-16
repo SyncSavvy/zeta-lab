@@ -29,6 +29,11 @@ const ResearchLabEnv = React.lazy(() =>
     default: m.ResearchLabEnv,
   }))
 );
+const ArithmeticPhaseEnv = React.lazy(() =>
+  import("./features/phases/ArithmeticPhaseEnv").then((m) => ({
+    default: m.ArithmeticPhaseEnv,
+  }))
+);
 
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
   { id: "observatory", icon: "ζ", key: "navObservatory" },
@@ -36,15 +41,26 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "primes", icon: "ℙ", key: "navPrimes" },
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
   { id: "research", icon: "❖", key: "navResearch" },
+  { id: "phases", icon: "φ", key: "navPhases" },
 ];
 
 const WorkspaceShell: React.FC = () => {
   const { env, setEnv, lang, setLang, computeMetrics } = useObservatory();
 
-  // Keyboard navigation Alt+1..5 between mathematical environments
+  // Keyboard navigation Alt+1..6 between mathematical environments (never while typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
       const idx = parseInt(e.key, 10) - 1;
       if (idx >= 0 && idx < NAV_ITEMS.length) {
         e.preventDefault();
@@ -58,16 +74,16 @@ const WorkspaceShell: React.FC = () => {
   return (
     <div className="h-screen w-screen flex flex-col bg-[#080a10] text-slate-100 overflow-hidden font-sans">
       {/* Compact Scientific Top Bar */}
-      <header className="h-12 px-3.5 bg-[#0b0e16] border-b border-slate-800/90 flex items-center justify-between gap-3 shrink-0 z-30">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="h-12 px-2.5 sm:px-3.5 bg-[#0b0e16] border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0 z-30">
+        <div className="flex items-center gap-2 min-w-0">
           <div className="w-7 h-7 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold text-sm flex items-center justify-center shrink-0">
             ζ
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 hidden sm:block">
             <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-white truncate">
               {tr(lang, "appTitle")}
             </h1>
-            <p className="text-[10px] text-slate-400 hidden xl:block truncate">
+            <p className="text-[10px] text-slate-400 hidden 2xl:block truncate">
               {tr(lang, "appSubtitle")}
             </p>
           </div>
@@ -76,7 +92,7 @@ const WorkspaceShell: React.FC = () => {
         {/* Main Environment Navigation */}
         <nav
           aria-label="Ambientes matemáticos"
-          className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-800/90 overflow-x-auto"
+          className="flex items-center gap-0.5 p-0.5 rounded-lg bg-slate-950 border border-slate-800/90 overflow-x-auto max-w-full"
         >
           {NAV_ITEMS.map((item, idx) => {
             const active = env === item.id;
@@ -86,14 +102,14 @@ const WorkspaceShell: React.FC = () => {
                 type="button"
                 onClick={() => setEnv(item.id)}
                 title={`${tr(lang, item.key)} (Alt+${idx + 1})`}
-                className={`px-2.5 py-1 rounded-md text-xs font-mono whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2 xl:px-2.5 py-1 rounded-md text-[11.5px] font-mono whitespace-nowrap flex items-center gap-1 cursor-pointer transition ${
                   active
                     ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/35"
                     : "text-slate-400 hover:text-slate-200 border border-transparent"
                 }`}
               >
-                <span className="opacity-80">{item.icon}</span>
-                <span className="hidden md:inline">{tr(lang, item.key)}</span>
+                <span className="opacity-85">{item.icon}</span>
+                <span className="hidden lg:inline">{tr(lang, item.key)}</span>
               </button>
             );
           })}
@@ -131,7 +147,7 @@ const WorkspaceShell: React.FC = () => {
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center text-xs font-mono text-slate-400">
-              Carregando módulo matemático...
+              {lang === "pt" ? "Carregando módulo matemático..." : "Loading mathematical module..."}
             </div>
           }
         >
@@ -140,6 +156,7 @@ const WorkspaceShell: React.FC = () => {
           {env === "primes" && <PrimeObservatoryEnv />}
           {env === "trigonometry" && <TrigSpinMode />}
           {env === "research" && <ResearchLabEnv />}
+          {env === "phases" && <ArithmeticPhaseEnv />}
         </Suspense>
       </main>
 

@@ -24,6 +24,7 @@ interface ScientificChartProps {
   highlightPoint?: { x: number; y: number; color?: string; label?: string } | null;
   onHoverX?: (x: number | null) => void;
   onClickPoint?: (x: number, y: number) => void;
+  onDragRangeX?: (xMin: number, xMax: number) => void;
   className?: string;
 }
 
@@ -56,6 +57,7 @@ export const ScientificChart: React.FC<ScientificChartProps> = ({
   highlightPoint = null,
   onHoverX,
   onClickPoint,
+  onDragRangeX,
   className = "",
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -67,6 +69,13 @@ export const ScientificChart: React.FC<ScientificChartProps> = ({
     x: number;
     y: number;
   } | null>(null);
+  const [brushPx, setBrushPx] = useState<{ start: number; end: number } | null>(null);
+  const brushRef = useRef<{ active: boolean; pointerId: number | null; startPx: number; endPx: number }>({
+    active: false,
+    pointerId: null,
+    startPx: 0,
+    endPx: 0,
+  });
 
   const boundsRef = useRef({ xMin: -1, xMax: 1, yMin: -1, yMax: 1, padL: 48, padR: 16, padT: 14, padB: 32 });
 
@@ -328,6 +337,17 @@ export const ScientificChart: React.FC<ScientificChartProps> = ({
       ctx.fill();
     }
 
+    // Active horizontal range drag brush
+    if (brushPx && Math.abs(brushPx.end - brushPx.start) > 4) {
+      const bx1 = Math.max(padL, Math.min(brushPx.start, brushPx.end));
+      const bx2 = Math.min(padL + plotW, Math.max(brushPx.start, brushPx.end));
+      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+      ctx.fillRect(bx1, padT, Math.max(0, bx2 - bx1), plotH);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx1, padT, Math.max(0, bx2 - bx1), plotH);
+    }
+
     ctx.restore();
 
     // Axis labels
@@ -345,34 +365,85 @@ export const ScientificChart: React.FC<ScientificChartProps> = ({
       ctx.fillText(yLabel, 0, 0);
       ctx.restore();
     }
-  }, [series, size, equalAspect, highlightX, highlightPoint, hoverInfo, xLabel, yLabel]);
+  }, [series, size, equalAspect, highlightX, highlightPoint, hoverInfo, brushPx, xLabel, yLabel]);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const pxToData = (px: number, py: number, rectW: number, rectH: number) => {
+    const { xMin, xMax, yMin, yMax, padL, padR, padT, padB } = boundsRef.current;
+    const plotW = Math.max(1, rectW - padL - padR);
+    const plotH = Math.max(1, rectH - padT - padB);
+    const x = xMin + ((px - padL) / plotW) * (xMax - xMin);
+    const y = yMax - ((py - padT) / plotH) * (yMax - yMin);
+    return { x, y, padL, padR, padT, padB };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const { padL, padR } = boundsRef.current;
+    if (px < padL || px > rect.width - padR) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    brushRef.current = { active: true, pointerId: e.pointerId, startPx: px, endPx: px };
+    if (onDragRangeX) {
+      setBrushPx({ start: px, end: px });
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
-    const { xMin, xMax, yMin, yMax, padL, padR, padT, padB } = boundsRef.current;
-    const plotW = Math.max(1, rect.width - padL - padR);
-    const plotH = Math.max(1, rect.height - padT - padB);
+    const { x, y, padL, padR, padT, padB } = pxToData(px, py, rect.width, rect.height);
+
+    if (brushRef.current.active && brushRef.current.pointerId === e.pointerId && onDragRangeX) {
+      const clampedPx = Math.max(padL, Math.min(rect.width - padR, px));
+      brushRef.current.endPx = clampedPx;
+      setBrushPx({ start: brushRef.current.startPx, end: clampedPx });
+      return;
+    }
+
     if (px < padL || px > rect.width - padR || py < padT || py > rect.height - padB) {
       setHoverInfo(null);
       onHoverX?.(null);
       return;
     }
-    const x = xMin + ((px - padL) / plotW) * (xMax - xMin);
-    const y = yMax - ((py - padT) / plotH) * (yMax - yMin);
     setHoverInfo({ px, py, x, y });
     onHoverX?.(x);
   };
 
-  const handleMouseLeave = () => {
-    setHoverInfo(null);
-    onHoverX?.(null);
+  const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    const b = brushRef.current;
+    if (!b.active || b.pointerId !== e.pointerId) return;
+    b.active = false;
+    b.pointerId = null;
+    setBrushPx(null);
+    if (cancelled) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    if (onDragRangeX && Math.abs(b.endPx - b.startPx) > 10) {
+      const x1 = pxToData(Math.min(b.startPx, b.endPx), py, rect.width, rect.height).x;
+      const x2 = pxToData(Math.max(b.startPx, b.endPx), py, rect.width, rect.height).x;
+      if (x2 > x1 + 1e-4) {
+        onDragRangeX(x1, x2);
+        return;
+      }
+    }
+    const { x, y, padL, padR, padT, padB } = pxToData(px, py, rect.width, rect.height);
+    if (px >= padL && px <= rect.width - padR && py >= padT && py <= rect.height - padB) {
+      onClickPoint?.(x, y);
+    }
   };
 
-  const handleClick = () => {
-    if (hoverInfo && onClickPoint) {
-      onClickPoint(hoverInfo.x, hoverInfo.y);
+  const handlePointerLeave = () => {
+    if (!brushRef.current.active) {
+      setHoverInfo(null);
+      onHoverX?.(null);
     }
   };
 
@@ -380,10 +451,13 @@ export const ScientificChart: React.FC<ScientificChartProps> = ({
     <div ref={wrapRef} className={`relative w-full select-none ${className}`}>
       <canvas
         ref={canvasRef}
-        className="w-full block rounded-lg border border-slate-800/80 cursor-crosshair"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleClick}
+        className="w-full block rounded-lg border border-slate-800/80 cursor-crosshair touch-none"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishPointer(e, false)}
+        onPointerCancel={(e) => finishPointer(e, true)}
+        onLostPointerCapture={(e) => finishPointer(e, true)}
+        onPointerLeave={handlePointerLeave}
       />
       {/* Compact inline legend */}
       {series.length > 0 && (

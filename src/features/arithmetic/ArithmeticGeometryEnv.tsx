@@ -37,6 +37,7 @@ type FilterType = "all" | "primes" | "squares" | "cubes" | "interprimes" | "twin
 
 export const ArithmeticGeometryEnv: React.FC = () => {
   const {
+    lang,
     selectedNatural: n,
     setSelectedNatural,
     selectedPairIndex,
@@ -46,10 +47,13 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     arithmeticCompareRep,
     setArithmeticCompareRep,
     sendGaussianToObservatory,
+    openPhasesFromArithmetic,
   } = useObservatory();
 
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
-  const [browserOpen, setBrowserOpen] = useState(true);
+  const [browserOpen, setBrowserOpen] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 768
+  );
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("all");
   const [visibleLimit, setVisibleLimit] = useState(120);
@@ -385,22 +389,32 @@ export const ArithmeticGeometryEnv: React.FC = () => {
               </div>
             </div>
 
-            {activePair && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  sendGaussianToObservatory(
-                    Number(trianglePoint.x.toFixed(4)),
-                    Number(trianglePoint.y.toFixed(4)),
-                    "zeta"
-                  )
-                }
-                className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-xs font-mono cursor-pointer transition"
+                onClick={() => openPhasesFromArithmetic(n)}
+                className="px-3 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/35 text-xs font-mono cursor-pointer transition"
               >
-                Avaliar z = {Number(trianglePoint.x.toFixed(2))} {trianglePoint.y >= 0 ? "+" : "−"}{" "}
-                {Math.abs(Number(trianglePoint.y.toFixed(2)))}i no Observatory →
+                {lang === "pt" ? "Ver fatores em fase →" : "View factors in phase →"}
               </button>
-            )}
+              {activePair && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    sendGaussianToObservatory(
+                      Number(trianglePoint.x.toFixed(4)),
+                      Number(trianglePoint.y.toFixed(4)),
+                      "zeta"
+                    )
+                  }
+                  className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-xs font-mono cursor-pointer transition"
+                >
+                  {lang === "pt" ? "Avaliar" : "Evaluate"} z = {Number(trianglePoint.x.toFixed(2))}{" "}
+                  {trianglePoint.y >= 0 ? "+" : "−"} {Math.abs(Number(trianglePoint.y.toFixed(2)))}i{" "}
+                  {lang === "pt" ? "no Observatory →" : "in Observatory →"}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* 4-Column KPI Strip (Reference Layout) */}

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
-  ColorStyle,
   Complex,
   ComplexViewport,
   FunctionId,
+  Language,
   PinnedPoint,
 } from "../../types/math";
 import { FUNCTION_REGISTRY } from "../../math/functionRegistry";
@@ -15,15 +15,49 @@ import {
 import {
   findGramPointsInRange,
   findZerosInRange,
+  KNOWN_ZEROS,
 } from "../../math/specialFunctions";
 import { ComplexWorkerPool } from "../../workers/workerPool";
 import type { ObservatoryOverlays } from "../../state/ObservatoryContext";
+import {
+  type ComplexCameraState,
+  type PlotSurfaceMetrics,
+  clamp,
+  computeNiceGridStep,
+  computeNiceRuler,
+  createConformalCamera,
+  createSurfaceMetrics,
+  DEFAULT_DOMAIN_INSETS,
+  fitRegionConformal,
+  fitRegionFree,
+  formatAxisTick,
+  getCameraScaleInfo,
+  getCameraViewport,
+  isInsidePlotArea,
+  panCameraByPixels,
+  pinchCamera,
+  screenToWorld,
+  wheelEventToZoomFactor,
+  worldToScreen,
+  zoomCameraAtScreenPoint,
+} from "../../math/complexCamera";
 
-interface DomainCanvas2DProps {
+const REMOVABLE_PERIOD_T = (2 * Math.PI) / Math.LN2;
+const MAX_KNOWN_ZERO = KNOWN_ZEROS[KNOWN_ZEROS.length - 1];
+
+export interface DomainCanvas2DProps {
   functionId: FunctionId;
-  viewport: ComplexViewport;
-  onViewportChange: (vp: ComplexViewport) => void;
-  aspectLock: boolean;
+  camera: ComplexCameraState;
+  onCameraChange: (cam: ComplexCameraState, options?: { pushHistory?: boolean }) => void;
+  onMetricsChange?: (metrics: PlotSurfaceMetrics) => void;
+  onResetView?: () => void;
+  onFitSelection?: () => void;
+  canGoBackView?: boolean;
+  canGoForwardView?: boolean;
+  onGoBackView?: () => void;
+  onGoForwardView?: () => void;
+  showCalibrationCircle?: boolean;
+  onToggleCalibrationCircle?: () => void;
   showMirror: boolean;
   shading: ShadingOptions;
   resolution: number;
@@ -34,30 +68,38 @@ interface DomainCanvas2DProps {
   onPinPoint?: (s: Complex) => void;
   pinnedPoints: PinnedPoint[];
   chartHoverT?: number | null;
-  onFieldReady?: (field: ComplexFieldGrid, meta: { elapsedMs: number; workersUsed: number; isPreview: boolean }) => void;
+  onFieldReady?: (
+    field: ComplexFieldGrid,
+    meta: { elapsedMs: number; workersUsed: number; isPreview: boolean }
+  ) => void;
+  lang?: Language;
   compact?: boolean;
   label?: string;
+  heightClass?: string;
+  showRemovableEtaMarkers?: boolean;
 }
 
-function niceStep(range: number, maxTicks: number): number {
-  if (range <= 0 || !Number.isFinite(range)) return 1;
-  const rough = range / maxTicks;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const norm = rough / mag;
-  const step = norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10;
-  return step * mag;
-}
-
-function formatTick(val: number, step: number): string {
-  const decimals = Math.max(0, -Math.floor(Math.log10(step)) + (step < 1 ? 1 : 0));
-  return Number(val.toFixed(Math.min(5, decimals))).toString();
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  if (target.isContentEditable) return true;
+  return false;
 }
 
 export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   functionId,
-  viewport,
-  onViewportChange,
-  aspectLock,
+  camera,
+  onCameraChange,
+  onMetricsChange,
+  onResetView,
+  onFitSelection,
+  canGoBackView = false,
+  canGoForwardView = false,
+  onGoBackView,
+  onGoForwardView,
+  showCalibrationCircle = false,
+  onToggleCalibrationCircle,
   showMirror,
   shading,
   resolution,
@@ -69,8 +111,11 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   pinnedPoints,
   chartHoverT = null,
   onFieldReady,
+  lang = "pt",
   compact = false,
   label,
+  heightClass,
+  showRemovableEtaMarkers = false,
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const domainCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -78,38 +123,82 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   const offscreenRef = useRef<HTMLCanvasElement | null>(null);
   const fieldRef = useRef<ComplexFieldGrid | null>(null);
   const poolRef = useRef<ComplexWorkerPool | null>(null);
+  const jobGenRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
+  const isVisibleRef = useRef(true);
 
   const [progress, setProgress] = useState(0);
   const [isComputing, setIsComputing] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [wheelZoomEnabled, setWheelZoomEnabled] = useState(true);
+  const [metrics, setMetrics] = useState<PlotSurfaceMetrics>(() =>
+    createSurfaceMetrics(800, 480, DEFAULT_DOMAIN_INSETS)
+  );
 
-  // Local high-frequency interaction refs (never trigger global React re-renders during drag/hover!)
+  // Transient interactive camera during drag/pinch/wheel gestures (zero React lag!)
+  const liveCameraRef = useRef<ComplexCameraState>(camera);
+  liveCameraRef.current = camera;
+  const metricsRef = useRef<PlotSurfaceMetrics>(metrics);
+  metricsRef.current = metrics;
+
   const hoverSRef = useRef<Complex | null>(null);
-  const dragStateRef = useRef<{
-    mode: "none" | "pan" | "box";
+  const hoverPxRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverThrottleRef = useRef<number>(0);
+
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const gestureRef = useRef<{
+    mode: "none" | "pan" | "box" | "drag_s" | "pinch";
     startPx: [number, number];
-    panOffset: [number, number];
+    startCamera: ComplexCameraState;
     boxEnd: [number, number];
     didDrag: boolean;
+    pinchStartDist: number;
+    pinchAnchorWorld: Complex;
+    pinchStartCamera: ComplexCameraState;
   }>({
     mode: "none",
     startPx: [0, 0],
-    panOffset: [0, 0],
+    startCamera: camera,
     boxEnd: [0, 0],
     didDrag: false,
+    pinchStartDist: 1,
+    pinchAnchorWorld: { re: 0, im: 0 },
+    pinchStartCamera: camera,
   });
 
   const fnMeta = FUNCTION_REGISTRY[functionId];
+  const scaleInfo = useMemo(() => getCameraScaleInfo(camera), [camera]);
+  const viewport = useMemo(() => getCameraViewport(camera, metrics), [camera, metrics]);
 
   const visibleFeatures = useMemo(() => {
-    const zeros = fnMeta.supportsZetaZerosOverlay
-      ? findZerosInRange(Math.max(-350, viewport.imMin - 2), Math.min(350, viewport.imMax + 2))
-      : [];
+    const tLo = Math.max(-350, viewport.imMin - 2);
+    const tHi = Math.min(350, viewport.imMax + 2);
+    const rawZeros = fnMeta.supportsZetaZerosOverlay ? findZerosInRange(tLo, tHi) : [];
+    const zeros = rawZeros.map((t) => {
+      const absT = Math.abs(t);
+      const catalogIdx = KNOWN_ZEROS.findIndex((g) => Math.abs(g - absT) < 1e-4);
+      const isCatalogued = catalogIdx >= 0;
+      const signedIdx = isCatalogued ? (t >= 0 ? catalogIdx + 1 : -(catalogIdx + 1)) : null;
+      return { t, isCatalogued, signedIdx };
+    });
+
     const gramPts = fnMeta.supportsGramPointsOverlay
       ? findGramPointsInRange(Math.max(7, viewport.imMin), Math.min(350, viewport.imMax))
       : [];
-    return { zeros, gramPts };
-  }, [fnMeta, viewport.imMin, viewport.imMax]);
+
+    const removableEta: { k: number; t: number }[] = [];
+    if (showRemovableEtaMarkers || functionId === "eta") {
+      const kMin = Math.floor(tLo / REMOVABLE_PERIOD_T);
+      const kMax = Math.ceil(tHi / REMOVABLE_PERIOD_T);
+      for (let k = kMin; k <= kMax; k++) {
+        if (k === 0) continue;
+        const t = k * REMOVABLE_PERIOD_T;
+        if (t >= tLo && t <= tHi) removableEta.push({ k, t });
+      }
+    }
+
+    return { zeros, gramPts, removableEta };
+  }, [fnMeta, viewport.imMin, viewport.imMax, showRemovableEtaMarkers, functionId]);
 
   // Initialize & dispose Worker Pool
   useEffect(() => {
@@ -121,341 +210,631 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
     };
   }, [compact]);
 
-  const blitDomain = useCallback((panDx = 0, panDy = 0) => {
+  // Track visibility (pause offscreen work cleanly)
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const onVis = () => {
+      isVisibleRef.current = !document.hidden;
+    };
+    document.addEventListener("visibilitychange", onVis);
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry) isVisibleRef.current = entry.isIntersecting && !document.hidden;
+        },
+        { threshold: 0.01 }
+      );
+      io.observe(wrap);
+    }
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      io?.disconnect();
+    };
+  }, []);
+
+  /**
+   * Projects cached domain field onto the domain canvas using the exact unified
+   * worldToScreen camera transform. DPR scales ONLY the backing store.
+   * Never applies independent non-world scaleX/scaleY distortion to the bitmap!
+   */
+  const blitDomain = useCallback((camOverride?: ComplexCameraState) => {
     const canvas = domainCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = "#060812";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    if (!offscreenRef.current) return;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(offscreenRef.current, panDx, panDy, canvas.width, canvas.height);
-  }, []);
 
-  const drawOverlays = useCallback(() => {
-    const canvas = overlayCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const m = metricsRef.current;
+    const cam = camOverride ?? liveCameraRef.current;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const W = canvas.width / dpr;
-    const H = canvas.height / dpr;
-    if (W <= 0 || H <= 0) return;
 
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#080b12";
+    ctx.fillRect(0, 0, m.cssWidth, m.cssHeight);
 
-    const [dx, dy] = dragStateRef.current.panOffset;
-    const reSpan = viewport.reMax - viewport.reMin;
-    const imSpan = viewport.imMax - viewport.imMin;
-    const toX = (re: number) => ((re - viewport.reMin) / reSpan) * W + dx;
-    const toY = (im: number) => (1 - (im - viewport.imMin) / imSpan) * H + dy;
+    // Clip bitmap strictly to inner usable plot rect (margins stay crisp for ticks)
+    ctx.beginPath();
+    ctx.rect(m.x0, m.y0, m.width, m.height);
+    ctx.clip();
+    ctx.fillStyle = "#060812";
+    ctx.fillRect(m.x0, m.y0, m.width, m.height);
 
-    // 1. Critical Strip (only if supported by active function!)
-    if (overlays.strip && fnMeta.supportsCriticalStripOverlay) {
-      const x0 = toX(0);
-      const x1 = toX(1);
-      if (x1 > 0 && x0 < W) {
-        ctx.fillStyle = "rgba(56, 189, 248, 0.06)";
-        ctx.fillRect(Math.max(0, x0), 0, Math.min(W, x1) - Math.max(0, x0), H);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 5]);
-        for (const bx of [x0, x1]) {
-          if (bx > 0 && bx < W) {
-            ctx.beginPath();
-            ctx.moveTo(bx, 0);
-            ctx.lineTo(bx, H);
-            ctx.stroke();
-          }
-        }
-        ctx.setLineDash([]);
+    const field = fieldRef.current;
+    const bmp = offscreenRef.current;
+    if (field && bmp) {
+      const tl = worldToScreen(cam, m, { re: field.reMin, im: field.imMax });
+      const br = worldToScreen(cam, m, { re: field.reMax, im: field.imMin });
+      const dstX = tl.x;
+      const dstY = tl.y;
+      const dstW = br.x - tl.x;
+      const dstH = br.y - tl.y;
+      if (dstW > 1 && dstH > 1) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(bmp, dstX, dstY, dstW, dstH);
       }
-      const xHalf = toX(0.5);
-      if (xHalf > 0 && xHalf < W) {
-        ctx.setLineDash([7, 5]);
-        ctx.strokeStyle = "rgba(125, 211, 252, 0.72)";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(xHalf, 0);
-        ctx.lineTo(xHalf, H);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-
-    // 2. Coordinate grid & smart edge ticks
-    if (overlays.grid) {
-      const reStep = niceStep(reSpan, 8);
-      const imStep = niceStep(imSpan, 8);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
-      ctx.lineWidth = 1;
-
-      const reStart = Math.ceil(viewport.reMin / reStep) * reStep;
-      for (let r = reStart; r <= viewport.reMax; r += reStep) {
-        const x = toX(r);
-        if (x < 0 || x > W) continue;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, H);
-        ctx.stroke();
-      }
-      const imStart = Math.ceil(viewport.imMin / imStep) * imStep;
-      for (let im = imStart; im <= viewport.imMax; im += imStep) {
-        const y = toY(im);
-        if (y < 0 || y > H) continue;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(W, y);
-        ctx.stroke();
-      }
-
-      const xZero = toX(0);
-      const yZero = toY(0);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.lineWidth = 1.1;
-      if (yZero > 0 && yZero < H) {
-        ctx.beginPath();
-        ctx.moveTo(0, yZero);
-        ctx.lineTo(W, yZero);
-        ctx.stroke();
-      }
-      if (xZero > 0 && xZero < W) {
-        ctx.beginPath();
-        ctx.moveTo(xZero, 0);
-        ctx.lineTo(xZero, H);
-        ctx.stroke();
-      }
-
-      ctx.font = "10.5px 'JetBrains Mono', monospace";
-      const labelY = yZero > 18 && yZero < H - 20 ? yZero + 14 : H - 8;
-      const labelX = xZero > 24 && xZero < W - 56 ? xZero + 6 : W - 46;
-
-      for (let r = reStart; r <= viewport.reMax; r += reStep) {
-        const x = toX(r);
-        if (x < 24 || x > W - 28) continue;
-        const txt = formatTick(r, reStep);
-        const tw = ctx.measureText(txt).width;
-        ctx.fillStyle = "rgba(6, 8, 16, 0.75)";
-        ctx.fillRect(x - tw / 2 - 3, labelY - 10, tw + 6, 13);
-        ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-        ctx.textAlign = "center";
-        ctx.fillText(txt, x, labelY);
-      }
-
-      for (let im = imStart; im <= viewport.imMax; im += imStep) {
-        if (Math.abs(im) < imStep * 0.1 && yZero > 18 && yZero < H - 20) continue;
-        const y = toY(im);
-        if (y < 18 || y > H - 20) continue;
-        const txt = `${formatTick(im, imStep)}i`;
-        const tw = ctx.measureText(txt).width;
-        ctx.fillStyle = "rgba(6, 8, 16, 0.75)";
-        ctx.fillRect(labelX - 3, y - 8, tw + 6, 13);
-        ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-        ctx.textAlign = "left";
-        ctx.fillText(txt, labelX, y + 3);
-      }
-    }
-
-    // 3. Gram points
-    if (overlays.gram && fnMeta.supportsGramPointsOverlay) {
-      const gx = toX(0.5);
-      if (gx > -10 && gx < W + 10) {
-        for (const gp of visibleFeatures.gramPts) {
-          const gy = toY(gp.t);
-          if (gy < -10 || gy > H + 10) continue;
-          ctx.save();
-          ctx.translate(gx, gy);
-          ctx.rotate(Math.PI / 4);
-          ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
-          ctx.strokeStyle = "rgba(0,0,0,0.8)";
-          ctx.lineWidth = 1;
-          ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
-          ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
-          ctx.restore();
-        }
-      }
-    }
-
-    // 4. Non-trivial zeros
-    if (overlays.zeros && fnMeta.supportsZetaZerosOverlay) {
-      const zx = toX(0.5);
-      if (zx > -14 && zx < W + 14) {
-        for (const t of visibleFeatures.zeros) {
-          const zy = toY(t);
-          if (zy < -12 || zy > H + 12) continue;
-          ctx.beginPath();
-          ctx.arc(zx, zy, 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(87, 242, 196, 0.92)";
-          ctx.fill();
-          ctx.strokeStyle = "rgba(6, 8, 16, 0.85)";
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-        }
-      }
-    }
-
-    // 5. Trivial zeros
-    if (overlays.trivial && fnMeta.supportsTrivialZerosOverlay) {
-      const ty = toY(0);
-      if (ty > -12 && ty < H + 12) {
-        const nMin = Math.ceil(viewport.reMin / 2) * 2;
-        for (let n = Math.min(-2, Math.floor(viewport.reMax / 2) * 2); n >= Math.max(-60, nMin); n -= 2) {
-          if (n >= 0) continue;
-          const tx = toX(n);
-          if (tx < -10 || tx > W + 10) continue;
-          ctx.beginPath();
-          ctx.arc(tx, ty, 3.8, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
-          ctx.fill();
-          ctx.strokeStyle = "rgba(0,0,0,0.75)";
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-        }
-      }
-    }
-
-    // 6. Function-specific poles
-    for (const pole of fnMeta.poleMarkers) {
-      const px = toX(pole.re);
-      const py = toY(pole.im);
-      if (px > -20 && px < W + 20 && py > -20 && py < H + 20) {
-        ctx.beginPath();
-        ctx.arc(px, py, 6.5, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(251, 113, 133, 0.95)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
-        ctx.fillStyle = "#ffffff";
-        ctx.fill();
-        ctx.font = "600 10.5px 'JetBrains Mono', monospace";
-        ctx.fillStyle = "#fda4af";
-        ctx.textAlign = "left";
-        ctx.fillText(`pole ${pole.re}`, px + 9, py + 3);
-      }
-    }
-
-    // 7. Synced hover dot from Critical Line chart
-    if (chartHoverT !== null && fnMeta.supportsCriticalStripOverlay) {
-      const cx = toX(0.5);
-      const cy = toY(chartHoverT);
-      if (cx > -15 && cx < W + 15 && cy > -15 && cy < H + 15) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
-        ctx.strokeStyle = "#57f2c4";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#fff";
-        ctx.fill();
-      }
-    }
-
-    // 8. Multi-pinned user points
-    for (const pin of pinnedPoints) {
-      const px = toX(pin.s.re);
-      const py = toY(pin.s.im);
-      if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
-      ctx.beginPath();
-      ctx.arc(px, py, 6, 0, Math.PI * 2);
-      ctx.strokeStyle = pin.color;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-      ctx.fillStyle = "#fff";
-      ctx.fill();
-      ctx.font = "600 10px 'JetBrains Mono', monospace";
-      ctx.fillStyle = pin.color;
-      ctx.textAlign = "left";
-      ctx.fillText(pin.label, px + 8, py - 4);
-    }
-
-    // 9. Selected point & Functional Equation Mirror (1 - s)
-    const fx = toX(selectedPoint.re);
-    const fy = toY(selectedPoint.im);
-
-    if (showMirror && fnMeta.supportsFunctionalMirror) {
-      const mx = toX(1 - selectedPoint.re);
-      const my = toY(-selectedPoint.im);
-      const midX = toX(0.5);
-      const midY = toY(0);
-
-      ctx.setLineDash([5, 4]);
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(mx, my);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.beginPath();
-      ctx.arc(midX, midY, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = "#fbbf24";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
-      ctx.strokeStyle = "#fbbf24";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.font = "600 10.5px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#fbbf24";
-      ctx.textAlign = "left";
-      ctx.fillText("1−s", mx + 8, my + 3);
-    }
-
-    if (fx > -20 && fx < W + 20 && fy > -20 && fy < H + 20) {
-      ctx.beginPath();
-      ctx.arc(fx, fy, 7.5, 0, Math.PI * 2);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(fx, fy, 2.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-    }
-
-    // Hover crosshair
-    if (hoverSRef.current && dragStateRef.current.mode === "none") {
-      const hx = toX(hoverSRef.current.re);
-      const hy = toY(hoverSRef.current.im);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(hx - 11, hy);
-      ctx.lineTo(hx + 11, hy);
-      ctx.moveTo(hx, hy - 11);
-      ctx.lineTo(hx, hy + 11);
-      ctx.stroke();
-    }
-
-    // 10. Box-zoom rectangle
-    if (dragStateRef.current.mode === "box") {
-      const [sx, sy] = dragStateRef.current.startPx;
-      const [ex, ey] = dragStateRef.current.boxEnd;
-      const x = Math.min(sx, ex);
-      const y = Math.min(sy, ey);
-      const w = Math.abs(ex - sx);
-      const h = Math.abs(ey - sy);
-      ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(x, y, w, h);
-      ctx.setLineDash([]);
     }
 
     ctx.restore();
-  }, [viewport, overlays, fnMeta, visibleFeatures, chartHoverT, pinnedPoints, selectedPoint, showMirror]);
+  }, []);
+
+  const drawOverlays = useCallback(
+    (camOverride?: ComplexCameraState) => {
+      const canvas = overlayCanvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const m = metricsRef.current;
+      const cam = camOverride ?? liveCameraRef.current;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const vp = getCameraViewport(cam, m);
+      const sInfo = getCameraScaleInfo(cam);
+
+      const { x0, y0, width: W, height: H } = m;
+      const toPt = (re: number, im: number) => worldToScreen(cam, m, { re, im });
+
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, m.cssWidth, m.cssHeight);
+
+      // Clip interior features to inner usable plot area
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, y0, W, H);
+      ctx.clip();
+
+      // 1. Critical Strip (only if supported)
+      if (overlays.strip && fnMeta.supportsCriticalStripOverlay) {
+        const sx0 = toPt(0, 0).x;
+        const sx1 = toPt(1, 0).x;
+        if (sx1 > x0 && sx0 < x0 + W) {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.065)";
+          ctx.fillRect(
+            Math.max(x0, sx0),
+            y0,
+            Math.min(x0 + W, sx1) - Math.max(x0, sx0),
+            H
+          );
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 5]);
+          for (const bx of [sx0, sx1]) {
+            if (bx >= x0 && bx <= x0 + W) {
+              ctx.beginPath();
+              ctx.moveTo(bx, y0);
+              ctx.lineTo(bx, y0 + H);
+              ctx.stroke();
+            }
+          }
+          ctx.setLineDash([]);
+        }
+        const sxHalf = toPt(0.5, 0).x;
+        if (sxHalf >= x0 && sxHalf <= x0 + W) {
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(sxHalf, y0);
+          ctx.lineTo(sxHalf, y0 + H);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // 2. Interior Grid lines & Real/Imaginary axes
+      const reSpan = vp.reMax - vp.reMin;
+      const imSpan = vp.imMax - vp.imMin;
+      const reStep = computeNiceGridStep(reSpan, Math.max(4, Math.floor(W / 95)));
+      const imStep = computeNiceGridStep(imSpan, Math.max(4, Math.floor(H / 65)));
+      const reStart = Math.ceil(vp.reMin / reStep) * reStep;
+      const imStart = Math.ceil(vp.imMin / imStep) * imStep;
+
+      if (overlays.grid) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
+        ctx.lineWidth = 1;
+
+        for (let r = reStart; r <= vp.reMax + reStep * 1e-6; r += reStep) {
+          const x = toPt(r, 0).x;
+          ctx.beginPath();
+          ctx.moveTo(x, y0);
+          ctx.lineTo(x, y0 + H);
+          ctx.stroke();
+        }
+        for (let im = imStart; im <= vp.imMax + imStep * 1e-6; im += imStep) {
+          const y = toPt(0, im).y;
+          ctx.beginPath();
+          ctx.moveTo(x0, y);
+          ctx.lineTo(x0 + W, y);
+          ctx.stroke();
+        }
+
+        const originPt = toPt(0, 0);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
+        ctx.lineWidth = 1.1;
+        if (originPt.y >= y0 && originPt.y <= y0 + H) {
+          ctx.beginPath();
+          ctx.moveTo(x0, originPt.y);
+          ctx.lineTo(x0 + W, originPt.y);
+          ctx.stroke();
+        }
+        if (originPt.x >= x0 && originPt.x <= x0 + W) {
+          ctx.beginPath();
+          ctx.moveTo(originPt.x, y0);
+          ctx.lineTo(originPt.x, y0 + H);
+          ctx.stroke();
+        }
+      }
+
+      // 3. Optional 1:1 Calibration Circle (world-space radius!)
+      if (showCalibrationCircle) {
+        const ruler = computeNiceRuler(sInfo.unitsPerPxRe, 76);
+        const radWorld = ruler.units;
+        const centerWorld =
+          selectedPoint.re >= vp.reMin &&
+          selectedPoint.re <= vp.reMax &&
+          selectedPoint.im >= vp.imMin &&
+          selectedPoint.im <= vp.imMax
+            ? selectedPoint
+            : cam.center;
+        const cPt = toPt(centerWorld.re, centerWorld.im);
+        const rx = radWorld * sInfo.pxPerUnitRe;
+        const ry = radWorld * sInfo.pxPerUnitIm;
+        ctx.save();
+        ctx.strokeStyle = sInfo.isConformal
+          ? "rgba(45, 212, 191, 0.85)"
+          : "rgba(251, 191, 36, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.ellipse(cPt.x, cPt.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        ctx.fillStyle = sInfo.isConformal ? "#5eead4" : "#fcd34d";
+        ctx.textAlign = "center";
+        ctx.fillText(`r = ${ruler.label}`, cPt.x, cPt.y - ry - 5);
+        ctx.restore();
+      }
+
+      // 4. Gram points (amber diamonds ◆)
+      if (overlays.gram && fnMeta.supportsGramPointsOverlay) {
+        const gx = toPt(0.5, 0).x;
+        if (gx >= x0 - 10 && gx <= x0 + W + 10) {
+          for (const gp of visibleFeatures.gramPts) {
+            const gy = toPt(0.5, gp.t).y;
+            if (gy < y0 - 10 || gy > y0 + H + 10) continue;
+            ctx.save();
+            ctx.translate(gx, gy);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+            ctx.strokeStyle = "rgba(6, 8, 16, 0.85)";
+            ctx.lineWidth = 1;
+            ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
+            ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 5. Removable singularities of η-quotient on Re(s) = 1 (hollow amber diamond ◇ — NOT zeros of ζ!)
+      if (visibleFeatures.removableEta.length > 0) {
+        const rx = toPt(1, 0).x;
+        if (rx >= x0 - 12 && rx <= x0 + W + 12) {
+          for (const rm of visibleFeatures.removableEta) {
+            const ry = toPt(1, rm.t).y;
+            if (ry < y0 - 10 || ry > y0 + H + 10) continue;
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(Math.PI / 4);
+            ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 1.4;
+            ctx.fillRect(-3.6, -3.6, 7.2, 7.2);
+            ctx.strokeRect(-3.6, -3.6, 7.2, 7.2);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 6. Non-trivial zeros (cyan ● catalogued vs hollow dashed ◌ numerical estimate)
+      if (overlays.zeros && fnMeta.supportsZetaZerosOverlay) {
+        const zx = toPt(0.5, 0).x;
+        if (zx >= x0 - 14 && zx <= x0 + W + 14) {
+          let lastLblY = -999;
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          for (const z of visibleFeatures.zeros) {
+            const zy = toPt(0.5, z.t).y;
+            if (zy < y0 - 12 || zy > y0 + H + 12) continue;
+            ctx.beginPath();
+            ctx.arc(zx, zy, 4.6, 0, Math.PI * 2);
+            if (z.isCatalogued) {
+              ctx.fillStyle = "rgba(56, 189, 248, 0.94)";
+              ctx.fill();
+              ctx.strokeStyle = "rgba(6, 8, 16, 0.9)";
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+            } else {
+              ctx.fillStyle = "rgba(56, 189, 248, 0.22)";
+              ctx.fill();
+              ctx.setLineDash([2, 2]);
+              ctx.strokeStyle = "#7dd3fc";
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            // Avoid overlapping a pinned-point label sitting on the exact same coordinate
+            const hasPinHere = pinnedPoints.some(
+              (pin) => Math.hypot(pin.s.re - 0.5, pin.s.im - z.t) < 0.04
+            );
+            if (!hasPinHere && Math.abs(zy - lastLblY) >= 18) {
+              const lbl = z.signedIdx
+                ? z.signedIdx > 0
+                  ? `ρ${z.signedIdx}`
+                  : `ρ̄${-z.signedIdx}`
+                : `~${z.t.toFixed(1)}i`;
+              ctx.fillStyle = "rgba(6, 8, 16, 0.78)";
+              const tw = ctx.measureText(lbl).width;
+              ctx.fillRect(zx + 7, zy - 7, tw + 6, 13);
+              ctx.fillStyle = z.isCatalogued ? "#7dd3fc" : "#bae6fd";
+              ctx.textAlign = "left";
+              ctx.fillText(lbl, zx + 10, zy + 3);
+              lastLblY = zy;
+            }
+          }
+        }
+      }
+
+      // 7. Trivial zeros (amber hollow circle ○)
+      if (overlays.trivial && fnMeta.supportsTrivialZerosOverlay) {
+        const ty = toPt(0, 0).y;
+        if (ty >= y0 - 12 && ty <= y0 + H + 12) {
+          const nMin = Math.ceil(vp.reMin / 2) * 2;
+          for (
+            let n = Math.min(-2, Math.floor(vp.reMax / 2) * 2);
+            n >= Math.max(-60, nMin);
+            n -= 2
+          ) {
+            if (n >= 0) continue;
+            const tx = toPt(n, 0).x;
+            if (tx < x0 - 10 || tx > x0 + W + 10) continue;
+            ctx.beginPath();
+            ctx.arc(tx, ty, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(251, 191, 36, 0.25)";
+            ctx.fill();
+            ctx.strokeStyle = "#fbbf24";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 8. Function-specific poles (rose × + ring)
+      for (const pole of fnMeta.poleMarkers) {
+        const pPt = toPt(pole.re, pole.im);
+        if (
+          pPt.x >= x0 - 20 &&
+          pPt.x <= x0 + W + 20 &&
+          pPt.y >= y0 - 20 &&
+          pPt.y <= y0 + H + 20
+        ) {
+          ctx.beginPath();
+          ctx.arc(pPt.x, pPt.y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
+          ctx.fill();
+          ctx.strokeStyle = "#fb7185";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(pPt.x - 3.5, pPt.y - 3.5);
+          ctx.lineTo(pPt.x + 3.5, pPt.y + 3.5);
+          ctx.moveTo(pPt.x + 3.5, pPt.y - 3.5);
+          ctx.lineTo(pPt.x - 3.5, pPt.y + 3.5);
+          ctx.stroke();
+
+          ctx.font = "600 10px 'JetBrains Mono', monospace";
+          const txt = `${lang === "pt" ? "polo" : "pole"} ${pole.re}`;
+          const tw = ctx.measureText(txt).width;
+          ctx.fillStyle = "rgba(6, 8, 16, 0.82)";
+          ctx.fillRect(pPt.x + 9, pPt.y - 7, tw + 6, 14);
+          ctx.fillStyle = "#fda4af";
+          ctx.textAlign = "left";
+          ctx.fillText(txt, pPt.x + 12, pPt.y + 3);
+        }
+      }
+
+      // 9. Synced hover dot from Critical Line chart
+      if (chartHoverT !== null && fnMeta.supportsCriticalStripOverlay) {
+        const cPt = toPt(0.5, chartHoverT);
+        if (cPt.x >= x0 - 15 && cPt.x <= x0 + W + 15 && cPt.y >= y0 - 15 && cPt.y <= y0 + H + 15) {
+          ctx.beginPath();
+          ctx.arc(cPt.x, cPt.y, 8.5, 0, Math.PI * 2);
+          ctx.strokeStyle = "#57f2c4";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cPt.x, cPt.y, 3, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fill();
+        }
+      }
+
+      // 10. Multi-pinned points (distinct diamond marker + tag)
+      for (const pin of pinnedPoints) {
+        const pPt = toPt(pin.s.re, pin.s.im);
+        if (pPt.x < x0 - 20 || pPt.x > x0 + W + 20 || pPt.y < y0 - 20 || pPt.y > y0 + H + 20) {
+          continue;
+        }
+        ctx.save();
+        ctx.translate(pPt.x, pPt.y);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeStyle = pin.color;
+        ctx.fillStyle = "rgba(6, 8, 16, 0.7)";
+        ctx.lineWidth = 1.8;
+        ctx.fillRect(-4.5, -4.5, 9, 9);
+        ctx.strokeRect(-4.5, -4.5, 9, 9);
+        ctx.restore();
+
+        ctx.font = "600 10px 'JetBrains Mono', monospace";
+        const tw = ctx.measureText(pin.label).width;
+        ctx.fillStyle = "rgba(6, 8, 16, 0.8)";
+        ctx.fillRect(pPt.x + 8, pPt.y - 16, tw + 6, 13);
+        ctx.fillStyle = pin.color;
+        ctx.textAlign = "left";
+        ctx.fillText(pin.label, pPt.x + 11, pPt.y - 6);
+      }
+
+      // 11. Selected point (teal ◎ handle) & Functional Mirror (1 - s)
+      const selPt = toPt(selectedPoint.re, selectedPoint.im);
+
+      if (showMirror && fnMeta.supportsFunctionalMirror) {
+        const mPt = toPt(1 - selectedPoint.re, -selectedPoint.im);
+        const midPt = toPt(0.5, 0);
+
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(selPt.x, selPt.y);
+        ctx.lineTo(mPt.x, mPt.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(midPt.x, midPt.y, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(mPt.x, mPt.y, 5.5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.font = "600 10.5px 'JetBrains Mono', monospace";
+        ctx.fillStyle = "#fbbf24";
+        ctx.textAlign = "left";
+        ctx.fillText("1−s", mPt.x + 8, mPt.y + 3);
+      }
+
+      if (
+        selPt.x >= x0 - 20 &&
+        selPt.x <= x0 + W + 20 &&
+        selPt.y >= y0 - 20 &&
+        selPt.y <= y0 + H + 20
+      ) {
+        ctx.beginPath();
+        ctx.arc(selPt.x, selPt.y, 8.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+        ctx.fill();
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(selPt.x, selPt.y, 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+      }
+
+      // 12. Subtle hover crosshair (distinct from selection and pinned points!)
+      if (hoverSRef.current && hoverPxRef.current && gestureRef.current.mode === "none") {
+        const hPt = toPt(hoverSRef.current.re, hoverSRef.current.im);
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(hPt.x - 10, hPt.y);
+        ctx.lineTo(hPt.x + 10, hPt.y);
+        ctx.moveTo(hPt.x, hPt.y - 10);
+        ctx.lineTo(hPt.x, hPt.y + 10);
+        ctx.stroke();
+
+        // Compact floating coordinate chip kept clear of edges
+        const txt = `s = ${hoverSRef.current.re.toFixed(3)} ${hoverSRef.current.im >= 0 ? "+" : "−"} ${Math.abs(hoverSRef.current.im).toFixed(3)}i`;
+        ctx.font = "500 10px 'JetBrains Mono', monospace";
+        const tw = ctx.measureText(txt).width;
+        const bx = clamp(hPt.x + 12, x0 + 6, x0 + W - tw - 16);
+        const by = clamp(hPt.y - 24, y0 + 6, y0 + H - 22);
+        ctx.fillStyle = "rgba(8, 11, 18, 0.86)";
+        ctx.fillRect(bx, by, tw + 10, 17);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.3)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, tw + 10, 17);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.textAlign = "left";
+        ctx.fillText(txt, bx + 5, by + 12);
+      }
+
+      // 13. Box-zoom rectangle
+      if (gestureRef.current.mode === "box") {
+        const [sx, sy] = gestureRef.current.startPx;
+        const [ex, ey] = gestureRef.current.boxEnd;
+        const rx = Math.min(sx, ex);
+        const ry = Math.min(sy, ey);
+        const rw = Math.abs(ex - sx);
+        const rh = Math.abs(ey - sy);
+        ctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.setLineDash([]);
+      }
+
+      // 14. On-canvas Scale Ruler (1 bar in 1:1 mode; dual Re + Im bars in independent-scales mode!)
+      const reRuler = computeNiceRuler(sInfo.unitsPerPxRe, Math.min(92, W * 0.2));
+      const imRuler = computeNiceRuler(sInfo.unitsPerPxIm, Math.min(72, H * 0.2));
+      const rBaseX = x0 + 12;
+      const rBaseY = y0 + H - 12;
+
+      ctx.fillStyle = "rgba(8, 11, 18, 0.82)";
+      const boxW = Math.max(reRuler.pixels + 26, sInfo.isConformal ? 104 : 138);
+      const boxH = sInfo.isConformal ? 24 : Math.max(36, imRuler.pixels + 24);
+      ctx.fillRect(rBaseX - 6, rBaseY - boxH + 6, boxW, boxH);
+      ctx.strokeStyle = sInfo.isConformal
+        ? "rgba(148, 163, 184, 0.28)"
+        : "rgba(251, 191, 36, 0.5)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(rBaseX - 6, rBaseY - boxH + 6, boxW, boxH);
+
+      ctx.strokeStyle = sInfo.isConformal ? "#e2e8f0" : "#fbbf24";
+      ctx.lineWidth = 1.6;
+      // Horizontal Re ruler
+      ctx.beginPath();
+      ctx.moveTo(rBaseX, rBaseY);
+      ctx.lineTo(rBaseX + reRuler.pixels, rBaseY);
+      ctx.moveTo(rBaseX, rBaseY - 4);
+      ctx.lineTo(rBaseX, rBaseY + 1);
+      ctx.moveTo(rBaseX + reRuler.pixels, rBaseY - 4);
+      ctx.lineTo(rBaseX + reRuler.pixels, rBaseY + 1);
+      ctx.stroke();
+
+      ctx.font = "600 9.5px 'JetBrains Mono', monospace";
+      ctx.fillStyle = sInfo.isConformal ? "#e2e8f0" : "#fcd34d";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        sInfo.isConformal ? `${reRuler.label} u (1:1)` : `Re: ${reRuler.label}`,
+        rBaseX,
+        rBaseY - 6
+      );
+
+      if (!sInfo.isConformal) {
+        // Vertical Im ruler
+        const vx = rBaseX + boxW - 18;
+        const vyTop = rBaseY - imRuler.pixels;
+        ctx.beginPath();
+        ctx.moveTo(vx, vyTop);
+        ctx.lineTo(vx, rBaseY);
+        ctx.moveTo(vx - 3, vyTop);
+        ctx.lineTo(vx + 3, vyTop);
+        ctx.moveTo(vx - 3, rBaseY);
+        ctx.lineTo(vx + 3, rBaseY);
+        ctx.stroke();
+        ctx.textAlign = "right";
+        ctx.fillText(`Im: ${imRuler.label}`, vx - 6, vyTop + 8);
+      }
+
+      ctx.restore(); // End inner plot clip
+
+      // Plot frame border
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x0, y0, W, H);
+
+      // Exterior Axis Ticks (in margins — never cover origin or math!)
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.fillStyle = "#94a3b8";
+
+      ctx.textAlign = "center";
+      let lastTickX = -999;
+      for (let r = reStart; r <= vp.reMax + reStep * 1e-6; r += reStep) {
+        const x = toPt(r, 0).x;
+        if (x < x0 + 12 || x > x0 + W - 12) continue;
+        if (x - lastTickX < 36) continue;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.beginPath();
+        ctx.moveTo(x, y0 + H);
+        ctx.lineTo(x, y0 + H + 4);
+        ctx.stroke();
+        ctx.fillText(formatAxisTick(r, reStep), x, y0 + H + 16);
+        lastTickX = x;
+      }
+
+      ctx.textAlign = "right";
+      let lastTickY = -999;
+      for (let im = imStart; im <= vp.imMax + imStep * 1e-6; im += imStep) {
+        const y = toPt(0, im).y;
+        if (y < y0 + 8 || y > y0 + H - 8) continue;
+        if (Math.abs(y - lastTickY) < 18) continue;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.beginPath();
+        ctx.moveTo(x0 - 4, y);
+        ctx.lineTo(x0, y);
+        ctx.stroke();
+        ctx.fillText(`${formatAxisTick(im, imStep)}i`, x0 - 6, y + 3);
+        lastTickY = y;
+      }
+
+      ctx.restore();
+    },
+    [
+      overlays,
+      fnMeta,
+      visibleFeatures,
+      chartHoverT,
+      pinnedPoints,
+      selectedPoint,
+      showMirror,
+      showCalibrationCircle,
+      lang,
+    ]
+  );
+
+  // Coalesced requestAnimationFrame draw scheduler
+  const scheduleRedraw = useCallback(
+    (camOverride?: ComplexCameraState) => {
+      if (camOverride) liveCameraRef.current = camOverride;
+      if (rafRef.current !== null) return;
+      rafRef.current = window.requestAnimationFrame(() => {
+        rafRef.current = null;
+        blitDomain(liveCameraRef.current);
+        drawOverlays(liveCameraRef.current);
+      });
+    },
+    [blitDomain, drawOverlays]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
 
   const paintCachedField = useCallback(() => {
     const field = fieldRef.current;
@@ -471,20 +850,21 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
     const imgData = bCtx.createImageData(field.resX, field.resY);
     paintFieldToImageData(field, shading, imgData.data);
     bCtx.putImageData(imgData, 0, 0);
-    blitDomain();
-  }, [shading, blitDomain]);
+    scheduleRedraw();
+  }, [shading, scheduleRedraw]);
 
-  // Zero-wait recolor when shading changes!
+  // Zero-wait recolor when shading changes
   useEffect(() => {
     paintCachedField();
   }, [paintCachedField]);
 
-  // Redraw vector overlays whenever overlays/selection/pins change
+  // Redraw vector overlays & re-project cached bitmap immediately when camera/selection/pins change
   useEffect(() => {
-    drawOverlays();
-  }, [drawOverlays]);
+    liveCameraRef.current = camera;
+    scheduleRedraw(camera);
+  }, [camera, drawOverlays, scheduleRedraw]);
 
-  // ResizeObserver for crisp DPR sizing
+  // ResizeObserver for crisp DPR sizing + immediate metrics update
   useEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
@@ -492,32 +872,44 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
       const rect = wrap.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (domainCanvasRef.current) {
-        domainCanvasRef.current.width = Math.round(rect.width);
-        domainCanvasRef.current.height = Math.round(rect.height);
+      const nextMetrics = createSurfaceMetrics(rect.width, rect.height, DEFAULT_DOMAIN_INSETS);
+      metricsRef.current = nextMetrics;
+      setMetrics((prev) =>
+        prev.cssWidth === nextMetrics.cssWidth && prev.cssHeight === nextMetrics.cssHeight
+          ? prev
+          : nextMetrics
+      );
+      onMetricsChange?.(nextMetrics);
+
+      const tw = Math.max(1, Math.round(rect.width * dpr));
+      const th = Math.max(1, Math.round(rect.height * dpr));
+      if (domainCanvasRef.current && (domainCanvasRef.current.width !== tw || domainCanvasRef.current.height !== th)) {
+        domainCanvasRef.current.width = tw;
+        domainCanvasRef.current.height = th;
       }
-      if (overlayCanvasRef.current) {
-        overlayCanvasRef.current.width = Math.round(rect.width * dpr);
-        overlayCanvasRef.current.height = Math.round(rect.height * dpr);
+      if (overlayCanvasRef.current && (overlayCanvasRef.current.width !== tw || overlayCanvasRef.current.height !== th)) {
+        overlayCanvasRef.current.width = tw;
+        overlayCanvasRef.current.height = th;
       }
-      blitDomain();
-      drawOverlays();
+      scheduleRedraw();
     };
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
     return () => ro.disconnect();
-  }, [blitDomain, drawOverlays, isFullscreen]);
+  }, [onMetricsChange, scheduleRedraw, isFullscreen]);
 
-  // Progressive Web Worker dispatch on function / viewport / resolution change
+  // Progressive Web Worker dispatch with monotonic generation ID discarding stale frames
   useEffect(() => {
+    if (!isVisibleRef.current) return;
+    const gen = ++jobGenRef.current;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       const pool = poolRef.current;
-      const wrap = wrapRef.current;
-      if (!pool || !wrap) return;
-      const rect = wrap.getBoundingClientRect();
-      const aspect = rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.4;
+      const m = metricsRef.current;
+      if (!pool || m.width <= 4 || m.height <= 4) return;
+      const vp = getCameraViewport(camera, m);
+      const aspect = m.width / m.height;
 
       const calcDims = (resLong: number) =>
         aspect >= 1
@@ -529,14 +921,14 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
 
       // Pass 1: Fast progressive preview
       if (resolution > 180) {
-        const previewDims = calcDims(Math.min(110, Math.round(resolution * 0.32)));
+        const previewDims = calcDims(Math.min(120, Math.round(resolution * 0.34)));
         const prevRes = await pool.computeField({
           functionId,
-          viewport,
+          viewport: vp,
           ...previewDims,
           isPreview: true,
         });
-        if (!cancelled && prevRes) {
+        if (!cancelled && jobGenRef.current === gen && prevRes) {
           fieldRef.current = prevRes.field;
           paintCachedField();
           onFieldReady?.(prevRes.field, {
@@ -547,23 +939,23 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
         }
       }
 
-      if (cancelled) return;
+      if (cancelled || jobGenRef.current !== gen) return;
 
       // Pass 2: Full crisp render
       const fullDims = calcDims(resolution);
       const fullRes = await pool.computeField(
         {
           functionId,
-          viewport,
+          viewport: vp,
           ...fullDims,
           isPreview: false,
         },
         (pct) => {
-          if (!cancelled) setProgress(pct);
+          if (!cancelled && jobGenRef.current === gen) setProgress(pct);
         }
       );
 
-      if (!cancelled && fullRes) {
+      if (!cancelled && jobGenRef.current === gen && fullRes) {
         fieldRef.current = fullRes.field;
         paintCachedField();
         setProgress(100);
@@ -574,171 +966,419 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
           isPreview: false,
         });
       }
-    }, 35);
+    }, 45);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       poolRef.current?.cancelActive();
     };
-  }, [functionId, viewport, resolution, paintCachedField, onFieldReady]);
+  }, [functionId, camera, metrics, resolution, paintCachedField, onFieldReady]);
 
-  // Apply 1:1 conformal aspect lock helper
-  const applyConformal = useCallback(
-    (vp: ComplexViewport): ComplexViewport => {
-      if (!aspectLock) return vp;
-      const rect = wrapRef.current?.getBoundingClientRect();
-      const aspect = rect && rect.height > 0 ? rect.width / rect.height : 1.4;
-      const reSpan = vp.reMax - vp.reMin;
-      const imMid = 0.5 * (vp.imMin + vp.imMax);
-      const targetImSpan = reSpan / aspect;
-      return {
-        reMin: vp.reMin,
-        reMax: vp.reMax,
-        imMin: imMid - 0.5 * targetImSpan,
-        imMax: imMid + 0.5 * targetImSpan,
-      };
-    },
-    [aspectLock]
-  );
-
-  const zoomByFactor = useCallback(
-    (factor: number, normX = 0.5, normY = 0.5) => {
-      const reFocus = viewport.reMin + normX * (viewport.reMax - viewport.reMin);
-      const imFocus = viewport.imMax - normY * (viewport.imMax - viewport.imMin);
-      const newReSpan = Math.max(1e-5, Math.min(80, (viewport.reMax - viewport.reMin) * factor));
-      const newImSpan = Math.max(1e-5, Math.min(400, (viewport.imMax - viewport.imMin) * factor));
-      const reMin = reFocus - normX * newReSpan;
-      const imMax = imFocus + normY * newImSpan;
-      onViewportChange(
-        applyConformal({
-          reMin,
-          reMax: reMin + newReSpan,
-          imMin: imMax - newImSpan,
-          imMax,
-        })
+  const zoomAtCenter = useCallback(
+    (factor: number) => {
+      const m = metricsRef.current;
+      const next = zoomCameraAtScreenPoint(
+        liveCameraRef.current,
+        m,
+        factor,
+        m.x0 + 0.5 * m.width,
+        m.y0 + 0.5 * m.height
       );
+      onCameraChange(next, { pushHistory: true });
     },
-    [viewport, onViewportChange, applyConformal]
+    [onCameraChange]
   );
 
-  // Non-passive native wheel listener (fixes page scroll conflicts cleanly)
+  // Native non-passive wheel listener with anchor preservation, deltaMode normalization, & toggleable exit
   useEffect(() => {
     const el = overlayCanvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!wheelZoomEnabled) return; // Allows normal page scrolling when user toggles wheel zoom off!
+      const rect = el.getBoundingClientRect();
+      const px = e.clientX - rect.left;
+      const py = e.clientY - rect.top;
+      const m = metricsRef.current;
+      if (!isInsidePlotArea(m, px, py)) return;
+
       e.preventDefault();
       e.stopPropagation();
-      const rect = el.getBoundingClientRect();
-      const normX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      const normY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-      const factor = e.deltaY < 0 ? 0.82 : 1.22;
-      zoomByFactor(factor, normX, normY);
+
+      const factor = wheelEventToZoomFactor(e.deltaY, e.deltaMode, e.ctrlKey);
+      const next = zoomCameraAtScreenPoint(liveCameraRef.current, m, factor, px, py);
+      liveCameraRef.current = next;
+      scheduleRedraw(next);
+      onCameraChange(next, { pushHistory: false });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomByFactor]);
+  }, [wheelZoomEnabled, onCameraChange, scheduleRedraw]);
 
-  const pxToComplex = (px: number, py: number, W: number, H: number): Complex => ({
-    re: viewport.reMin + (px / W) * (viewport.reMax - viewport.reMin),
-    im: viewport.imMax - (py / H) * (viewport.imMax - viewport.imMin),
-  });
+  // Escape exits fullscreen cleanly
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreen]);
+
+  // Hit-test selectable markers within pixel tolerance
+  const hitTestMarker = useCallback(
+    (px: number, py: number, cam: ComplexCameraState, m: PlotSurfaceMetrics): Complex | null => {
+      let best: Complex | null = null;
+      let bestDist = 12;
+
+      for (const pin of pinnedPoints) {
+        const pt = worldToScreen(cam, m, pin.s);
+        const d = Math.hypot(px - pt.x, py - pt.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = pin.s;
+        }
+      }
+
+      for (const pole of fnMeta.poleMarkers) {
+        const pt = worldToScreen(cam, m, pole);
+        const d = Math.hypot(px - pt.x, py - pt.y);
+        if (d < bestDist) {
+          bestDist = d;
+          best = pole;
+        }
+      }
+
+      if (overlays.zeros && fnMeta.supportsZetaZerosOverlay) {
+        for (const z of visibleFeatures.zeros) {
+          const pt = worldToScreen(cam, m, { re: 0.5, im: z.t });
+          const d = Math.hypot(px - pt.x, py - pt.y);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { re: 0.5, im: z.t };
+          }
+        }
+      }
+
+      return best;
+    },
+    [pinnedPoints, fnMeta, overlays.zeros, visibleFeatures.zeros]
+  );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const el = e.currentTarget;
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic events
+    }
+    el.focus({ preventScroll: true });
+
+    const rect = el.getBoundingClientRect();
     const px = e.clientX - rect.left;
     const py = e.clientY - rect.top;
-    dragStateRef.current = {
-      mode: e.shiftKey ? "box" : "pan",
+    const m = metricsRef.current;
+    const cam = liveCameraRef.current;
+
+    activePointersRef.current.set(e.pointerId, { x: px, y: py });
+
+    // Two-finger pinch start!
+    if (activePointersRef.current.size === 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = 0.5 * (pts[0].x + pts[1].x);
+      const midY = 0.5 * (pts[0].y + pts[1].y);
+      gestureRef.current = {
+        mode: "pinch",
+        startPx: [midX, midY],
+        startCamera: cam,
+        boxEnd: [midX, midY],
+        didDrag: true,
+        pinchStartDist: dist,
+        pinchAnchorWorld: screenToWorld(cam, m, midX, midY),
+        pinchStartCamera: cam,
+      };
+      return;
+    }
+
+    if (activePointersRef.current.size > 2) return;
+
+    if (e.shiftKey) {
+      gestureRef.current = {
+        mode: "box",
+        startPx: [px, py],
+        startCamera: cam,
+        boxEnd: [px, py],
+        didDrag: false,
+        pinchStartDist: 1,
+        pinchAnchorWorld: cam.center,
+        pinchStartCamera: cam,
+      };
+      return;
+    }
+
+    // Separate dragging the active point handle `s` vs dragging the background!
+    const selPt = worldToScreen(cam, m, selectedPoint);
+    const hitSelectedHandle = Math.hypot(px - selPt.x, py - selPt.y) <= 13;
+
+    gestureRef.current = {
+      mode: hitSelectedHandle ? "drag_s" : "pan",
       startPx: [px, py],
-      panOffset: [0, 0],
+      startCamera: cam,
       boxEnd: [px, py],
       didDrag: false,
+      pinchStartDist: 1,
+      pinchAnchorWorld: cam.center,
+      pinchStartCamera: cam,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-    const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
-    const ds = dragStateRef.current;
+    const px = clamp(e.clientX - rect.left, 0, rect.width);
+    const py = clamp(e.clientY - rect.top, 0, rect.height);
+    const m = metricsRef.current;
 
-    if (ds.mode === "box") {
-      ds.boxEnd = [px, py];
-      ds.didDrag = true;
-      drawOverlays();
-      return;
-    }
-    if (ds.mode === "pan") {
-      const dx = px - ds.startPx[0];
-      const dy = py - ds.startPx[1];
-      if (Math.hypot(dx, dy) > 3) ds.didDrag = true;
-      ds.panOffset = [dx, dy];
-      blitDomain(dx, dy);
-      drawOverlays();
-      return;
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: px, y: py });
     }
 
-    const s = pxToComplex(px, py, rect.width, rect.height);
-    hoverSRef.current = s;
-    onHoverPoint?.(s);
-    drawOverlays();
+    const g = gestureRef.current;
+
+    if (g.mode === "pinch" && activePointersRef.current.size >= 2) {
+      const pts = Array.from(activePointersRef.current.values());
+      const dist = Math.max(8, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = 0.5 * (pts[0].x + pts[1].x);
+      const midY = 0.5 * (pts[0].y + pts[1].y);
+      const scaleFactor = g.pinchStartDist / dist;
+      const nextCam = pinchCamera(
+        g.pinchStartCamera,
+        m,
+        g.pinchAnchorWorld,
+        scaleFactor,
+        midX,
+        midY
+      );
+      scheduleRedraw(nextCam);
+      return;
+    }
+
+    if (g.mode === "box") {
+      g.boxEnd = [px, py];
+      g.didDrag = true;
+      scheduleRedraw();
+      return;
+    }
+
+    if (g.mode === "drag_s") {
+      const dx = px - g.startPx[0];
+      const dy = py - g.startPx[1];
+      if (Math.hypot(dx, dy) > 2) g.didDrag = true;
+      const nextS = screenToWorld(liveCameraRef.current, m, px, py);
+      onSelectPoint(nextS);
+      scheduleRedraw();
+      return;
+    }
+
+    if (g.mode === "pan") {
+      const dx = px - g.startPx[0];
+      const dy = py - g.startPx[1];
+      if (Math.hypot(dx, dy) > 3) g.didDrag = true;
+      const previewCam = panCameraByPixels(g.startCamera, dx, dy);
+      scheduleRedraw(previewCam);
+      return;
+    }
+
+    // Pure hover — ref-only redraw, zero React cascade!
+    if (isInsidePlotArea(m, px, py)) {
+      const s = screenToWorld(liveCameraRef.current, m, px, py);
+      hoverSRef.current = s;
+      hoverPxRef.current = { x: px, y: py };
+      scheduleRedraw();
+      const now = performance.now();
+      if (onHoverPoint && now - hoverThrottleRef.current > 45) {
+        hoverThrottleRef.current = now;
+        onHoverPoint(s);
+      }
+    } else if (hoverSRef.current !== null) {
+      hoverSRef.current = null;
+      hoverPxRef.current = null;
+      scheduleRedraw();
+      onHoverPoint?.(null);
+    }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const finalizeGesture = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+    cancelled: boolean
+  ) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const px = Math.max(0, Math.min(rect.width, e.clientX - rect.left));
-    const py = Math.max(0, Math.min(rect.height, e.clientY - rect.top));
-    const ds = dragStateRef.current;
+    const px = clamp(e.clientX - rect.left, 0, rect.width);
+    const py = clamp(e.clientY - rect.top, 0, rect.height);
+    const m = metricsRef.current;
 
-    if (ds.mode === "box") {
-      const x1 = Math.min(ds.startPx[0], ds.boxEnd[0]);
-      const x2 = Math.max(ds.startPx[0], ds.boxEnd[0]);
-      const y1 = Math.min(ds.startPx[1], ds.boxEnd[1]);
-      const y2 = Math.max(ds.startPx[1], ds.boxEnd[1]);
-      ds.mode = "none";
-      if (x2 - x1 > 10 && y2 - y1 > 10) {
-        const c1 = pxToComplex(x1, y2, rect.width, rect.height);
-        const c2 = pxToComplex(x2, y1, rect.width, rect.height);
-        onViewportChange(
-          applyConformal({ reMin: c1.re, reMax: c2.re, imMin: c1.im, imMax: c2.im })
-        );
-      } else {
-        drawOverlays();
+    activePointersRef.current.delete(e.pointerId);
+    const g = gestureRef.current;
+
+    if (g.mode === "pinch") {
+      if (activePointersRef.current.size < 2) {
+        const committed = liveCameraRef.current;
+        g.mode = "none";
+        if (!cancelled) {
+          onCameraChange(committed, { pushHistory: true });
+        } else {
+          scheduleRedraw(g.pinchStartCamera);
+        }
       }
       return;
     }
 
-    if (ds.mode === "pan") {
-      const [dx, dy] = ds.panOffset;
-      const wasDrag = ds.didDrag;
-      ds.mode = "none";
-      ds.panOffset = [0, 0];
+    if (g.mode === "none") return;
 
-      if (wasDrag) {
-        const reSpan = viewport.reMax - viewport.reMin;
-        const imSpan = viewport.imMax - viewport.imMin;
-        const shiftRe = -(dx / rect.width) * reSpan;
-        const shiftIm = (dy / rect.height) * imSpan;
-        onViewportChange({
-          reMin: viewport.reMin + shiftRe,
-          reMax: viewport.reMax + shiftRe,
-          imMin: viewport.imMin + shiftIm,
-          imMax: viewport.imMax + shiftIm,
-        });
+    const prevMode = g.mode;
+    const wasDrag = g.didDrag;
+    const startCam = g.startCamera;
+    const [sx, sy] = g.startPx;
+    const [ex, ey] = g.boxEnd;
+    g.mode = "none";
+
+    if (cancelled) {
+      scheduleRedraw(startCam);
+      return;
+    }
+
+    if (prevMode === "box") {
+      const x1 = Math.min(sx, ex);
+      const x2 = Math.max(sx, ex);
+      const y1 = Math.min(sy, ey);
+      const y2 = Math.max(sy, ey);
+      if (x2 - x1 > 10 && y2 - y1 > 10) {
+        const cBL = screenToWorld(startCam, m, x1, y2);
+        const cTR = screenToWorld(startCam, m, x2, y1);
+        const boxRegion: ComplexViewport = {
+          reMin: cBL.re,
+          reMax: cTR.re,
+          imMin: cBL.im,
+          imMax: cTR.im,
+        };
+        const nextCam =
+          startCam.kind === "conformal"
+            ? fitRegionConformal(boxRegion, m, 1.02)
+            : fitRegionFree(boxRegion, m);
+        onCameraChange(nextCam, { pushHistory: true });
       } else {
-        const s = pxToComplex(px, py, rect.width, rect.height);
-        onSelectPoint(s);
+        scheduleRedraw();
+      }
+      return;
+    }
+
+    if (prevMode === "drag_s") {
+      if (!wasDrag) {
+        onSelectPoint(screenToWorld(liveCameraRef.current, m, px, py));
+      }
+      return;
+    }
+
+    if (prevMode === "pan") {
+      if (wasDrag) {
+        const dx = px - sx;
+        const dy = py - sy;
+        const nextCam = panCameraByPixels(startCam, dx, dy);
+        onCameraChange(nextCam, { pushHistory: true });
+      } else if (isInsidePlotArea(m, px, py)) {
+        // Click picks nearest marker cleanly, otherwise selects exact clicked complex s
+        const pickedMarker = hitTestMarker(px, py, startCam, m);
+        onSelectPoint(pickedMarker ?? screenToWorld(startCam, m, px, py));
       }
     }
   };
 
   const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const s = pxToComplex(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+    const px = e.clientX - rect.left;
+    const py = e.clientY - rect.top;
+    const m = metricsRef.current;
+    if (!isInsidePlotArea(m, px, py)) return;
+    const s = screenToWorld(liveCameraRef.current, m, px, py);
     onPinPoint?.(s);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (isEditableElement(e.target)) return;
+
+    if (e.altKey && e.key === "[") {
+      e.preventDefault();
+      onGoBackView?.();
+      return;
+    }
+    if (e.altKey && e.key === "]") {
+      e.preventDefault();
+      onGoForwardView?.();
+      return;
+    }
+
+    if (e.key === "+" || e.key === "=") {
+      e.preventDefault();
+      zoomAtCenter(0.75);
+      return;
+    }
+    if (e.key === "-" || e.key === "_") {
+      e.preventDefault();
+      zoomAtCenter(1.33);
+      return;
+    }
+    if (e.key === "Home") {
+      e.preventDefault();
+      onResetView?.();
+      return;
+    }
+    if (e.key === "f" || e.key === "F") {
+      e.preventDefault();
+      onFitSelection?.();
+      return;
+    }
+    if (e.key === "Escape") {
+      if (gestureRef.current.mode === "box") {
+        gestureRef.current.mode = "none";
+        scheduleRedraw();
+      } else if (isFullscreen) {
+        setIsFullscreen(false);
+      }
+      return;
+    }
+
+    if (
+      e.key === "ArrowLeft" ||
+      e.key === "ArrowRight" ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowDown"
+    ) {
+      e.preventDefault();
+      const cam = liveCameraRef.current;
+      const stepPx = e.ctrlKey ? 18 : 54;
+      if (e.shiftKey) {
+        // Shift+Arrow moves selected point s cleanly
+        const stepRe = cam.unitsPerPxRe * 18;
+        const stepIm = cam.unitsPerPxIm * 18;
+        onSelectPoint({
+          re:
+            selectedPoint.re +
+            (e.key === "ArrowRight" ? stepRe : e.key === "ArrowLeft" ? -stepRe : 0),
+          im:
+            selectedPoint.im +
+            (e.key === "ArrowUp" ? stepIm : e.key === "ArrowDown" ? -stepIm : 0),
+        });
+      } else {
+        // Arrow keys pan the camera
+        const dx = e.key === "ArrowLeft" ? stepPx : e.key === "ArrowRight" ? -stepPx : 0;
+        const dy = e.key === "ArrowUp" ? stepPx : e.key === "ArrowDown" ? -stepPx : 0;
+        onCameraChange(panCameraByPixels(cam, dx, dy), { pushHistory: true });
+      }
+    }
   };
 
   const handleExportPNG = () => {
@@ -753,16 +1393,6 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
     octx.drawImage(dCanvas, 0, 0);
     octx.drawImage(oCanvas, 0, 0, out.width, out.height);
 
-    octx.fillStyle = "rgba(8, 10, 18, 0.78)";
-    octx.fillRect(12, out.height - 32, 430, 22);
-    octx.font = "11px 'JetBrains Mono', monospace";
-    octx.fillStyle = "#e2e8f0";
-    octx.fillText(
-      `${fnMeta.symbol}  Re[${viewport.reMin.toFixed(2)}, ${viewport.reMax.toFixed(2)}]  Im[${viewport.imMin.toFixed(2)}, ${viewport.imMax.toFixed(2)}]`,
-      20,
-      out.height - 17
-    );
-
     const a = document.createElement("a");
     a.download = `observatory-${functionId}-${shading.colorStyle}.png`;
     a.href = out.toDataURL("image/png");
@@ -772,75 +1402,151 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   const stageBody = (
     <div
       ref={wrapRef}
-      className={`relative w-full overflow-hidden rounded-lg border border-slate-800/90 bg-[#060812] ${
-        isFullscreen ? "flex-1 h-full" : compact ? "h-[360px]" : "h-[clamp(380px,56vh,620px)]"
+      data-testid="domain-canvas-stage"
+      data-camera-kind={camera.kind}
+      data-scale-re={scaleInfo.unitsPerPxRe.toPrecision(8)}
+      data-scale-im={scaleInfo.unitsPerPxIm.toPrecision(8)}
+      data-distortion-ratio={scaleInfo.distortionRatio.toFixed(6)}
+      data-inner-width={metrics.width}
+      data-inner-height={metrics.height}
+      className={`relative w-full overflow-hidden rounded-lg border border-slate-800/90 bg-[#080b12] ${
+        isFullscreen
+          ? "flex-1 h-full"
+          : heightClass ?? (compact ? "h-[360px]" : "h-[clamp(360px,54vh,600px)]")
       }`}
     >
       <canvas ref={domainCanvasRef} className="absolute inset-0 w-full h-full block" />
       <canvas
         ref={overlayCanvasRef}
-        className="absolute inset-0 w-full h-full block cursor-crosshair touch-none"
+        tabIndex={0}
+        role="application"
+        aria-label={
+          lang === "pt"
+            ? `Plano complexo ${fnMeta.symbol}. Arraste para mover, arraste o ponto selecionado para mover s, Shift+arraste para enquadrar, duplo clique para fixar, setas e +/- no teclado.`
+            : `Complex plane ${fnMeta.symbol}. Drag to pan, drag selected point to move s, Shift+drag to box-zoom, double-click to pin, arrow and +/- keys.`
+        }
+        className="absolute inset-0 w-full h-full block cursor-crosshair touch-none outline-none focus-visible:ring-1 focus-visible:ring-cyan-400/60"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerUp={(e) => finalizeGesture(e, false)}
+        onPointerCancel={(e) => finalizeGesture(e, true)}
+        onLostPointerCapture={(e) => finalizeGesture(e, true)}
         onPointerLeave={() => {
           hoverSRef.current = null;
+          hoverPxRef.current = null;
           onHoverPoint?.(null);
-          drawOverlays();
+          scheduleRedraw();
         }}
         onDoubleClick={handleDoubleClick}
+        onKeyDown={handleKeyDown}
       />
 
-      {label && (
-        <div className="absolute top-2.5 left-2.5 z-10 px-2.5 py-1 rounded-md bg-slate-950/85 border border-slate-700/70 text-xs font-mono text-cyan-300 pointer-events-none">
-          {label}
-        </div>
-      )}
+      {/* Top-left Status Pills (never cover origin!) */}
+      <div className="absolute top-2.5 left-14 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
+        {label && (
+          <span className="px-2 py-0.5 rounded bg-slate-950/85 border border-slate-700/70 text-[11px] font-mono text-cyan-300">
+            {label}
+          </span>
+        )}
+        <span
+          className={`px-2 py-0.5 rounded text-[10px] font-mono border tabular-nums ${
+            scaleInfo.isConformal
+              ? "bg-slate-950/85 border-teal-500/40 text-teal-300"
+              : "bg-amber-950/90 border-amber-500/60 text-amber-300"
+          }`}
+        >
+          {scaleInfo.isConformal
+            ? "1:1"
+            : `${lang === "pt" ? "Escalas independentes" : "Independent scales"} (${scaleInfo.distortionRatio.toFixed(1)}×)`}
+        </span>
+      </div>
 
       {/* Quick viewport controls */}
       <div className="absolute top-2.5 right-2.5 z-10 flex flex-col gap-1">
         <button
           type="button"
-          onClick={() => zoomByFactor(0.65)}
-          title="Zoom in"
-          className="w-7 h-7 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-sm font-mono flex items-center justify-center cursor-pointer transition"
+          onClick={() => zoomAtCenter(0.72)}
+          title={lang === "pt" ? "Aproximar (+)" : "Zoom in (+)"}
+          className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-sm font-mono flex items-center justify-center cursor-pointer transition"
         >
           +
         </button>
         <button
           type="button"
-          onClick={() => zoomByFactor(1.5)}
-          title="Zoom out"
-          className="w-7 h-7 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-sm font-mono flex items-center justify-center cursor-pointer transition"
+          onClick={() => zoomAtCenter(1.38)}
+          title={lang === "pt" ? "Afastar (−)" : "Zoom out (−)"}
+          className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-sm font-mono flex items-center justify-center cursor-pointer transition"
         >
           −
         </button>
+        {onGoBackView && (
+          <button
+            type="button"
+            disabled={!canGoBackView}
+            onClick={onGoBackView}
+            title={lang === "pt" ? "Vista anterior (Alt+[)" : "Previous view (Alt+[)"}
+            className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 disabled:opacity-35 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+          >
+            ↶
+          </button>
+        )}
+        {onGoForwardView && (
+          <button
+            type="button"
+            disabled={!canGoForwardView}
+            onClick={onGoForwardView}
+            title={lang === "pt" ? "Avançar vista (Alt+])" : "Next view (Alt+])"}
+            className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 disabled:opacity-35 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+          >
+            ↷
+          </button>
+        )}
         {fnMeta.supportsCriticalStripOverlay && (
           <button
             type="button"
             onClick={() => {
-              const imSpan = viewport.imMax - viewport.imMin;
-              const imMid = 0.5 * (viewport.imMin + viewport.imMax);
-              onViewportChange(
-                applyConformal({
-                  reMin: -0.5,
-                  reMax: 1.5,
-                  imMin: imMid - 0.5 * imSpan,
-                  imMax: imMid + 0.5 * imSpan,
-                })
+              const next = createConformalCamera(
+                { re: 0.5, im: camera.center.im },
+                camera.unitsPerPx
               );
+              onCameraChange(next, { pushHistory: true });
             }}
-            title="Center critical strip"
-            className="w-7 h-7 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+            title={lang === "pt" ? "Centrar na linha crítica Re = ½" : "Center on critical line Re = ½"}
+            className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
           >
             ½
+          </button>
+        )}
+        {onFitSelection && (
+          <button
+            type="button"
+            onClick={onFitSelection}
+            title={lang === "pt" ? "Ajustar ao ponto (F)" : "Fit to point (F)"}
+            className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+          >
+            ⌖
+          </button>
+        )}
+        {onToggleCalibrationCircle && (
+          <button
+            type="button"
+            onClick={onToggleCalibrationCircle}
+            aria-pressed={showCalibrationCircle}
+            title={lang === "pt" ? "Círculo de calibração 1:1" : "1:1 calibration circle"}
+            className={`w-7 h-7 rounded-md border text-xs font-mono flex items-center justify-center cursor-pointer transition ${
+              showCalibrationCircle
+                ? "bg-teal-500/20 border-teal-400 text-teal-300"
+                : "bg-slate-950/88 border-slate-700/80 text-slate-200 hover:border-cyan-400"
+            }`}
+          >
+            ◯
           </button>
         )}
         <button
           type="button"
           onClick={handleExportPNG}
-          title="Export PNG"
-          className="w-7 h-7 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+          title={lang === "pt" ? "Exportar PNG" : "Export PNG"}
+          className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
         >
           ⤓
         </button>
@@ -848,12 +1554,39 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
           <button
             type="button"
             onClick={() => setIsFullscreen((f) => !f)}
-            title="Toggle fullscreen"
-            className="w-7 h-7 rounded-md bg-slate-950/85 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
+            title={lang === "pt" ? "Tela cheia (Esc sai)" : "Fullscreen (Esc exits)"}
+            className="w-7 h-7 rounded-md bg-slate-950/88 border border-slate-700/80 text-slate-200 hover:border-cyan-400 hover:text-cyan-300 text-xs font-mono flex items-center justify-center cursor-pointer transition"
           >
             {isFullscreen ? "✕" : "⛶"}
           </button>
         )}
+      </div>
+
+      {/* Explicit wheel zoom / page scroll toggle pill (bottom-right) */}
+      <div className="absolute bottom-8 right-2.5 z-10 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setWheelZoomEnabled((v) => !v)}
+          aria-pressed={wheelZoomEnabled}
+          title={
+            lang === "pt"
+              ? "Alternar roda do mouse entre zoom no plano e rolagem da página"
+              : "Toggle mouse wheel between plane zoom and page scrolling"
+          }
+          className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition ${
+            wheelZoomEnabled
+              ? "bg-slate-950/88 border-slate-700/80 text-slate-300 hover:border-cyan-400"
+              : "bg-amber-950/90 border-amber-500/50 text-amber-300"
+          }`}
+        >
+          {wheelZoomEnabled
+            ? lang === "pt"
+              ? "Roda: Zoom"
+              : "Wheel: Zoom"
+            : lang === "pt"
+            ? "Roda: Rolar página"
+            : "Wheel: Page scroll"}
+        </button>
       </div>
 
       {/* Progress indicator */}
@@ -871,7 +1604,7 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
 
   if (isFullscreen) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#060812]/95 backdrop-blur-md p-4 flex flex-col">
+      <div className="fixed inset-0 z-50 bg-[#060812]/96 backdrop-blur-md p-3 flex flex-col">
         {stageBody}
       </div>
     );

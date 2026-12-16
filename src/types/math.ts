@@ -61,6 +61,7 @@ export interface FunctionPreset {
   subtitle: string;
   viewport: ComplexViewport;
   aspectLock: boolean;
+  focusKind?: "local" | "region";
 }
 
 export interface SingularityInfo {
@@ -104,12 +105,15 @@ export interface PinnedPoint {
   notes?: string;
 }
 
+export type CameraFramingMode = "explore_1to1" | "panorama" | "free";
+
 export type WorkspaceEnv =
   | "observatory"
   | "arithmetic"
   | "primes"
   | "trigonometry"
-  | "research";
+  | "research"
+  | "phases";
 
 export type Language = "pt" | "en";
 

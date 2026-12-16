@@ -23,6 +23,9 @@
    - Preserves interactive unit-circle, arithmetic spiral, and complex-projection divisor-chord networks (with fixed click closure and listener cleanup).
 5. **Research Lab** (`Alt+5`)
    - Reproducible experiment notebook with epistemological tags, state capture & restoration, and JSON / Markdown export, seeded with investigations from `ia.md` and `docs/matemática/INVESTIGACAO_MATEMATICA.md`.
+6. **Arithmetic Phases / Fases Aritméticas** (`Alt+6`)
+   - Synchronized two-plane observatory (1:1 conformal input plane $s = \sigma + it$ with vertical zero panorama + independent output plane for tip-to-tail phasor walks and Euler–Maclaurin asymptotic spirals), adapted from `SyncSavvy/prime-research-lab@54e18260438baa7e57f814c63d62cd28e3c3980f`.
+   - Supports four modes (Partial Dirichlet, Alternating Eta $\eta(s)$, Analytic Continuation $\zeta(s)$ with certified vs. heuristic error separation, and Primes $\Omega=1$ vs. Semiprimes $\Omega=2$ with least-prime-factor cutoff), 3-stop guided trail, multiplicative composite decomposition ($n = 12 = 2^2 \cdot 3$, $\Phi(12)$, divisor pairs, and exact `BigInt` neighbor comparison $12 \to 13$ vs. $20 \to 21$), and bidirectional bridges with Complex Observatory and Arithmetic Geometry.
 
 ## Commands
 
