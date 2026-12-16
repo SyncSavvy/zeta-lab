@@ -35,6 +35,8 @@ const ArithmeticPhaseEnv = React.lazy(() =>
   }))
 );
 
+const PrimeDynamics = React.lazy(() => import("./features/dynamics/PrimeDynamics"));
+
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
   { id: "observatory", icon: "ζ", key: "navObservatory" },
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
@@ -42,12 +44,17 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
+  { id: "dynamics", icon: "𝕋", key: "navDynamics" },
 ];
 
 const WorkspaceShell: React.FC = () => {
   const { env, setEnv, lang, setLang, computeMetrics } = useObservatory();
 
-  // Keyboard navigation Alt+1..6 between mathematical environments (never while typing)
+  useEffect(() => {
+    if (window.location.hash === "#dynamics") setEnv("dynamics");
+  }, [setEnv]);
+
+  // Keyboard navigation Alt+1..7 between mathematical environments (never while typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
@@ -79,7 +86,7 @@ const WorkspaceShell: React.FC = () => {
           <div className="w-7 h-7 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono font-bold text-sm flex items-center justify-center shrink-0">
             ζ
           </div>
-          <div className="min-w-0 hidden sm:block">
+          <div className="min-w-0 hidden sm:block xl:hidden min-[1500px]:block">
             <h1 className="text-xs sm:text-sm font-semibold tracking-tight text-white truncate">
               {tr(lang, "appTitle")}
             </h1>
@@ -101,15 +108,17 @@ const WorkspaceShell: React.FC = () => {
                 key={item.id}
                 type="button"
                 onClick={() => setEnv(item.id)}
+                aria-label={tr(lang, item.key)}
+                aria-pressed={active}
                 title={`${tr(lang, item.key)} (Alt+${idx + 1})`}
-                className={`px-2 xl:px-2.5 py-1 rounded-md text-[11.5px] font-mono whitespace-nowrap flex items-center gap-1 cursor-pointer transition ${
+                className={`px-1.5 sm:px-2 2xl:px-2.5 py-1 rounded-md text-[11.5px] font-mono whitespace-nowrap flex items-center gap-1 cursor-pointer transition ${
                   active
                     ? "bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/35"
                     : "text-slate-400 hover:text-slate-200 border border-transparent"
                 }`}
               >
                 <span className="opacity-85">{item.icon}</span>
-                <span className="hidden lg:inline">{tr(lang, item.key)}</span>
+                <span className="hidden xl:inline">{tr(lang, item.key)}</span>
               </button>
             );
           })}
@@ -156,6 +165,7 @@ const WorkspaceShell: React.FC = () => {
           {env === "primes" && <PrimeObservatoryEnv />}
           {env === "trigonometry" && <TrigSpinMode />}
           {env === "research" && <ResearchLabEnv />}
+          {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}
         </Suspense>
       </main>
