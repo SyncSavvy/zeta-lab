@@ -1,5 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  CameraFramingMode,
   ColorStyle,
   Complex,
   ComplexViewport,
@@ -11,10 +12,22 @@ import type {
   WorkspaceEnv,
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
+import { KNOWN_ZEROS } from "../math/specialFunctions";
+import {
+  type ComplexCameraState,
+  type PlotSurfaceMetrics,
+  convertCameraKind,
+  createConformalCamera,
+  createSurfaceMetrics,
+  fitRegionConformal,
+  fitRegionFree,
+  getCameraViewport,
+} from "../math/complexCamera";
 
 const STORAGE_PREFS_KEY = "rzo_prefs_v1";
 const STORAGE_PINS_KEY = "rzo_pins_v1";
 const STORAGE_EXPERIMENTS_KEY = "rzo_experiments_v1";
+const PREFS_SCHEMA_VERSION = 2;
 
 export interface ObservatoryOverlays {
   strip: boolean;
@@ -24,12 +37,30 @@ export interface ObservatoryOverlays {
   grid: boolean;
 }
 
-const DEFAULT_VIEWPORT: ComplexViewport = {
-  reMin: -3.0,
-  reMax: 4.0,
-  imMin: -24,
-  imMax: 28,
+export interface ReturnOriginSnapshot {
+  fromEnv: WorkspaceEnv;
+  activeFunction: FunctionId;
+  camera: ComplexCameraState;
+  cameraMode: CameraFramingMode;
+  selectedPoint: Complex;
+  selectedNatural: number;
+  selectedPairIndex: number;
+}
+
+/** Default initial region around the first positive zero ρ₁ with full critical strip context. */
+export const DEFAULT_EXPLORE_REGION: ComplexViewport = {
+  reMin: -1.1,
+  reMax: 2.1,
+  imMin: 11.7,
+  imMax: 16.6,
 };
+
+const INITIAL_SURFACE_METRICS = createSurfaceMetrics(1040, 520);
+const DEFAULT_CAMERA: ComplexCameraState = fitRegionConformal(
+  DEFAULT_EXPLORE_REGION,
+  INITIAL_SURFACE_METRICS,
+  1.06
+);
 
 const SEED_EXPERIMENTS: ResearchExperiment[] = [
   {
@@ -96,17 +127,47 @@ const SEED_EXPERIMENTS: ResearchExperiment[] = [
 
 const PIN_PALETTE = ["#57f2c4", "#38bdf8", "#fbbf24", "#fb7185", "#a78bfa", "#b6db00"];
 
+interface StoredPrefs {
+  schemaVersion?: number;
+  lang?: Language;
+  colorStyle?: ColorStyle;
+  resolution?: number;
+  inspectorOpen?: boolean;
+  inspectorWidth?: number;
+  cameraMode?: CameraFramingMode;
+  showCalibrationCircle?: boolean;
+  showPanoramaDock?: boolean;
+}
+
 interface ObservatoryContextValue {
   env: WorkspaceEnv;
   setEnv: (env: WorkspaceEnv) => void;
   lang: Language;
   setLang: (lang: Language) => void;
 
-  // Complex Observatory state
+  // Complex Observatory unified camera & viewport state
   activeFunction: FunctionId;
   setActiveFunction: (id: FunctionId, applyDefaultPreset?: boolean) => void;
   compareFunction: FunctionId | null;
   setCompareFunction: (id: FunctionId | null) => void;
+
+  camera: ComplexCameraState;
+  setCamera: (next: ComplexCameraState, options?: { pushHistory?: boolean }) => void;
+  cameraMode: CameraFramingMode;
+  setCameraMode: (mode: CameraFramingMode) => void;
+  surfaceMetrics: PlotSurfaceMetrics;
+  reportSurfaceMetrics: (metrics: PlotSurfaceMetrics) => void;
+  fitRegion: (region: ComplexViewport, options?: { margin?: number; pushHistory?: boolean }) => void;
+  resetCameraToDefault: () => void;
+  canGoBackView: boolean;
+  canGoForwardView: boolean;
+  goBackView: () => void;
+  goForwardView: () => void;
+  showCalibrationCircle: boolean;
+  setShowCalibrationCircle: (v: boolean) => void;
+  showPanoramaDock: boolean;
+  setShowPanoramaDock: (v: boolean) => void;
+
   viewport: ComplexViewport;
   setViewport: React.Dispatch<React.SetStateAction<ComplexViewport>>;
   aspectLock: boolean;
@@ -137,15 +198,22 @@ interface ObservatoryContextValue {
   removePinnedPoint: (id: string) => void;
   flyToComplex: (re: number, im: number, halfRe?: number, halfIm?: number) => void;
 
-  // Arithmetic Geometry shared state
+  // Arithmetic Geometry & Phases shared state
   selectedNatural: number;
   setSelectedNatural: (n: number) => void;
   selectedPairIndex: number;
   setSelectedPairIndex: (idx: number) => void;
   selectedSharedR: number;
   setSelectedSharedR: (R: number) => void;
+  phasesSelectedN: number;
+  setPhasesSelectedN: (n: number) => void;
 
-  // Cross-environment bridges
+  // Cross-environment bridges & return preservation
+  returnOrigin: ReturnOriginSnapshot | null;
+  openPhasesFromObservatory: () => void;
+  openPhasesFromArithmetic: (n: number) => void;
+  returnToOrigin: () => void;
+  clearReturnOrigin: () => void;
   sendGaussianToObservatory: (d: number, dBar: number, fn?: FunctionId) => void;
   sendNumberToArithmetic: (n: number) => void;
 
@@ -171,39 +239,84 @@ function loadJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const parsed = JSON.parse(raw);
+    return parsed !== null && typeof parsed === "object" ? (parsed as T) : fallback;
   } catch {
     return fallback;
   }
 }
 
+function migrateStoredPrefs(raw: StoredPrefs): Required<StoredPrefs> {
+  const validModes: CameraFramingMode[] = ["explore_1to1", "panorama", "free"];
+  const validLangs: Language[] = ["pt", "en"];
+  const validStyles: ColorStyle[] = ["wegert", "relief", "spectrum", "phase", "magma"];
+  const isNarrow = typeof window !== "undefined" && window.innerWidth < 1024;
+
+  return {
+    schemaVersion: PREFS_SCHEMA_VERSION,
+    lang: raw.lang && validLangs.includes(raw.lang) ? raw.lang : "pt",
+    colorStyle: raw.colorStyle && validStyles.includes(raw.colorStyle) ? raw.colorStyle : "wegert",
+    resolution:
+      typeof raw.resolution === "number" && raw.resolution >= 140 && raw.resolution <= 840
+        ? raw.resolution
+        : 360,
+    inspectorOpen: typeof raw.inspectorOpen === "boolean" ? raw.inspectorOpen : !isNarrow,
+    inspectorWidth:
+      typeof raw.inspectorWidth === "number" && raw.inspectorWidth >= 260 && raw.inspectorWidth <= 540
+        ? raw.inspectorWidth
+        : 348,
+    // Always default new sessions (or pre-v2 stored prefs) to "explore_1to1"
+    cameraMode:
+      raw.schemaVersion === PREFS_SCHEMA_VERSION &&
+      raw.cameraMode &&
+      validModes.includes(raw.cameraMode)
+        ? raw.cameraMode
+        : "explore_1to1",
+    showCalibrationCircle:
+      typeof raw.showCalibrationCircle === "boolean" ? raw.showCalibrationCircle : false,
+    showPanoramaDock:
+      typeof raw.showPanoramaDock === "boolean" ? raw.showPanoramaDock : !isNarrow,
+  };
+}
+
 export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const savedPrefs = useMemo(
-    () =>
-      loadJSON<Partial<{
-        lang: Language;
-        colorStyle: ColorStyle;
-        resolution: number;
-        inspectorOpen: boolean;
-        inspectorWidth: number;
-      }>>(STORAGE_PREFS_KEY, {}),
+    () => migrateStoredPrefs(loadJSON<StoredPrefs>(STORAGE_PREFS_KEY, {})),
     []
   );
 
   const [env, setEnv] = useState<WorkspaceEnv>("observatory");
-  const [lang, setLang] = useState<Language>(savedPrefs.lang ?? "pt");
+  const [lang, setLang] = useState<Language>(savedPrefs.lang);
 
   const [activeFunction, setActiveFunctionState] = useState<FunctionId>("zeta");
   const [compareFunction, setCompareFunction] = useState<FunctionId | null>(null);
-  const [viewport, setViewport] = useState<ComplexViewport>(DEFAULT_VIEWPORT);
-  const [aspectLock, setAspectLock] = useState(false);
+  const [cameraMode, setCameraModeState] = useState<CameraFramingMode>(savedPrefs.cameraMode);
+  const [surfaceMetrics, setSurfaceMetrics] = useState<PlotSurfaceMetrics>(INITIAL_SURFACE_METRICS);
+  const [camera, setCameraState] = useState<ComplexCameraState>(() =>
+    savedPrefs.cameraMode === "free"
+      ? convertCameraKind(DEFAULT_CAMERA, "free")
+      : DEFAULT_CAMERA
+  );
+  const hasFittedInitialSurfaceRef = useRef(false);
+
+  // Bounded view history for Back / Forward navigation
+  const [history, setHistory] = useState<{ stack: ComplexCameraState[]; index: number }>({
+    stack: [DEFAULT_CAMERA],
+    index: 0,
+  });
+
+  const [showCalibrationCircle, setShowCalibrationCircle] = useState<boolean>(
+    savedPrefs.showCalibrationCircle
+  );
+  const [showPanoramaDock, setShowPanoramaDock] = useState<boolean>(savedPrefs.showPanoramaDock);
+
   const [showMirror, setShowMirror] = useState(false);
-  const [colorStyle, setColorStyle] = useState<ColorStyle>(savedPrefs.colorStyle ?? "wegert");
+  const [colorStyle, setColorStyle] = useState<ColorStyle>(savedPrefs.colorStyle);
   const [modContours, setModContours] = useState(true);
   const [phaseRays, setPhaseRays] = useState(true);
   const [reliefLighting, setReliefLighting] = useState(false);
   const [contrast, setContrast] = useState(1.0);
-  const [resolution, setResolution] = useState(savedPrefs.resolution ?? 360);
+  const [resolution, setResolution] = useState(savedPrefs.resolution);
   const [overlays, setOverlays] = useState<ObservatoryOverlays>({
     strip: true,
     zeros: true,
@@ -214,7 +327,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const [selectedPoint, setSelectedPoint] = useState<Complex>({
     re: 0.5,
-    im: 14.13472514173,
+    im: KNOWN_ZEROS[0],
   });
 
   const [pinnedPoints, setPinnedPoints] = useState<PinnedPoint[]>(() =>
@@ -223,18 +336,20 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         id: "pin-rho1",
         label: "ρ₁ (1º zero)",
         color: "#57f2c4",
-        s: { re: 0.5, im: 14.13472514173 },
+        s: { re: 0.5, im: KNOWN_ZEROS[0] },
         functionId: "zeta",
       },
     ])
   );
 
-  const [selectedNatural, setSelectedNaturalState] = useState<number>(10);
+  const [selectedNatural, setSelectedNaturalState] = useState<number>(12);
   const [selectedPairIndex, setSelectedPairIndex] = useState<number>(1);
   const [selectedSharedR, setSelectedSharedR] = useState<number>(50);
+  const [phasesSelectedN, setPhasesSelectedN] = useState<number>(12);
+  const [returnOrigin, setReturnOrigin] = useState<ReturnOriginSnapshot | null>(null);
 
-  const [inspectorOpen, setInspectorOpen] = useState<boolean>(savedPrefs.inspectorOpen ?? true);
-  const [inspectorWidth, setInspectorWidth] = useState<number>(savedPrefs.inspectorWidth ?? 348);
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(savedPrefs.inspectorOpen);
+  const [inspectorWidth, setInspectorWidth] = useState<number>(savedPrefs.inspectorWidth);
 
   const [computeMetrics, setComputeMetrics] = useState<ComputeMetrics>({
     taskName: "Observatory",
@@ -251,17 +366,41 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     loadJSON<ResearchExperiment[]>(STORAGE_EXPERIMENTS_KEY, SEED_EXPERIMENTS)
   );
 
-  // Persist user preferences
+  // Derived geometrically exact viewport from (camera, surfaceMetrics)
+  const viewport = useMemo(
+    () => getCameraViewport(camera, surfaceMetrics),
+    [camera, surfaceMetrics]
+  );
+  const aspectLock = cameraMode !== "free";
+
+  // Persist user preferences safely with versioned schema
   useEffect(() => {
     try {
-      localStorage.setItem(
-        STORAGE_PREFS_KEY,
-        JSON.stringify({ lang, colorStyle, resolution, inspectorOpen, inspectorWidth })
-      );
+      const payload: StoredPrefs = {
+        schemaVersion: PREFS_SCHEMA_VERSION,
+        lang,
+        colorStyle,
+        resolution,
+        inspectorOpen,
+        inspectorWidth,
+        cameraMode,
+        showCalibrationCircle,
+        showPanoramaDock,
+      };
+      localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(payload));
     } catch {
       // ignore storage quota errors
     }
-  }, [lang, colorStyle, resolution, inspectorOpen, inspectorWidth]);
+  }, [
+    lang,
+    colorStyle,
+    resolution,
+    inspectorOpen,
+    inspectorWidth,
+    cameraMode,
+    showCalibrationCircle,
+    showPanoramaDock,
+  ]);
 
   useEffect(() => {
     try {
@@ -279,22 +418,160 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [experiments]);
 
+  const pushCameraHistory = useCallback((cam: ComplexCameraState) => {
+    setHistory((prev) => {
+      const current = prev.stack[prev.index];
+      if (
+        current &&
+        current.kind === cam.kind &&
+        Math.abs(current.center.re - cam.center.re) < 1e-9 &&
+        Math.abs(current.center.im - cam.center.im) < 1e-9 &&
+        Math.abs(current.unitsPerPxRe - cam.unitsPerPxRe) < 1e-9 &&
+        Math.abs(current.unitsPerPxIm - cam.unitsPerPxIm) < 1e-9
+      ) {
+        return prev;
+      }
+      const nextStack = prev.stack.slice(0, prev.index + 1);
+      nextStack.push(cam);
+      if (nextStack.length > 40) nextStack.shift();
+      return { stack: nextStack, index: nextStack.length - 1 };
+    });
+  }, []);
+
+  const setCamera = useCallback(
+    (next: ComplexCameraState, options?: { pushHistory?: boolean }) => {
+      const normalized =
+        cameraMode === "free" ? convertCameraKind(next, "free") : convertCameraKind(next, "conformal");
+      setCameraState(normalized);
+      if (options?.pushHistory !== false) {
+        pushCameraHistory(normalized);
+      }
+    },
+    [cameraMode, pushCameraHistory]
+  );
+
+  const reportSurfaceMetrics = useCallback((metrics: PlotSurfaceMetrics) => {
+    setSurfaceMetrics((prev) => {
+      if (
+        prev.cssWidth === metrics.cssWidth &&
+        prev.cssHeight === metrics.cssHeight &&
+        prev.width === metrics.width &&
+        prev.height === metrics.height
+      ) {
+        return prev;
+      }
+      return metrics;
+    });
+    // On the very first real canvas measurement, fit initial ρ₁ explore region cleanly
+    if (!hasFittedInitialSurfaceRef.current && metrics.width > 40 && metrics.height > 40) {
+      hasFittedInitialSurfaceRef.current = true;
+      const fitted = fitRegionConformal(DEFAULT_EXPLORE_REGION, metrics, 1.06);
+      setCameraState((prev) =>
+        prev.kind === "free" ? convertCameraKind(fitted, "free") : fitted
+      );
+      setHistory({ stack: [fitted], index: 0 });
+    }
+  }, []);
+
+  const fitRegion = useCallback(
+    (region: ComplexViewport, options?: { margin?: number; pushHistory?: boolean }) => {
+      const margin = options?.margin ?? 1.08;
+      const next =
+        cameraMode === "free"
+          ? fitRegionFree(region, surfaceMetrics)
+          : fitRegionConformal(region, surfaceMetrics, margin);
+      setCameraState(next);
+      if (options?.pushHistory !== false) {
+        pushCameraHistory(next);
+      }
+    },
+    [cameraMode, surfaceMetrics, pushCameraHistory]
+  );
+
+  const setCameraMode = useCallback(
+    (mode: CameraFramingMode) => {
+      setCameraModeState(mode);
+      if (mode === "panorama") {
+        setShowPanoramaDock(true);
+      }
+      setCameraState((prev) => {
+        const next = mode === "free" ? convertCameraKind(prev, "free") : convertCameraKind(prev, "conformal");
+        pushCameraHistory(next);
+        return next;
+      });
+    },
+    [pushCameraHistory]
+  );
+
+  const setAspectLock = useCallback(
+    (v: boolean) => {
+      setCameraMode(v ? (cameraMode === "panorama" ? "panorama" : "explore_1to1") : "free");
+    },
+    [cameraMode, setCameraMode]
+  );
+
+  const setViewport: React.Dispatch<React.SetStateAction<ComplexViewport>> = useCallback(
+    (updater) => {
+      const currentVp = getCameraViewport(camera, surfaceMetrics);
+      const target = typeof updater === "function" ? updater(currentVp) : updater;
+      if (target.reMax <= target.reMin + 1e-9 || target.imMax <= target.imMin + 1e-9) return;
+      const next =
+        cameraMode === "free"
+          ? fitRegionFree(target, surfaceMetrics)
+          : fitRegionConformal(target, surfaceMetrics, 1.0);
+      setCameraState(next);
+      pushCameraHistory(next);
+    },
+    [camera, surfaceMetrics, cameraMode, pushCameraHistory]
+  );
+
+  const resetCameraToDefault = useCallback(() => {
+    const fnMeta = FUNCTION_REGISTRY[activeFunction];
+    const preset = fnMeta.presets[0];
+    if (preset) {
+      fitRegion(preset.viewport, { margin: 1.06, pushHistory: true });
+      if (activeFunction === "zeta") {
+        setSelectedPoint({ re: 0.5, im: KNOWN_ZEROS[0] });
+      }
+    }
+  }, [activeFunction, fitRegion]);
+
+  const goBackView = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.index <= 0) return prev;
+      const nextIdx = prev.index - 1;
+      setCameraState(prev.stack[nextIdx]);
+      return { ...prev, index: nextIdx };
+    });
+  }, []);
+
+  const goForwardView = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.index >= prev.stack.length - 1) return prev;
+      const nextIdx = prev.index + 1;
+      setCameraState(prev.stack[nextIdx]);
+      return { ...prev, index: nextIdx };
+    });
+  }, []);
+
   const setSelectedNatural = useCallback((n: number) => {
     const safe = Math.max(1, Math.min(1000000, Math.floor(n)));
     setSelectedNaturalState(safe);
     setSelectedPairIndex(0);
   }, []);
 
-  const setActiveFunction = useCallback((id: FunctionId, applyDefaultPreset = false) => {
-    setActiveFunctionState(id);
-    if (applyDefaultPreset) {
-      const meta = FUNCTION_REGISTRY[id];
-      if (meta.presets.length > 0) {
-        setViewport(meta.presets[0].viewport);
-        setAspectLock(meta.presets[0].aspectLock);
+  const setActiveFunction = useCallback(
+    (id: FunctionId, applyDefaultPreset = false) => {
+      setActiveFunctionState(id);
+      if (applyDefaultPreset) {
+        const meta = FUNCTION_REGISTRY[id];
+        if (meta.presets.length > 0) {
+          fitRegion(meta.presets[0].viewport, { margin: 1.08, pushHistory: true });
+        }
       }
-    }
-  }, []);
+    },
+    [fitRegion]
+  );
 
   const toggleOverlay = useCallback((key: keyof ObservatoryOverlays) => {
     setOverlays((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -330,34 +607,84 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   const flyToComplex = useCallback(
-    (re: number, im: number, halfRe = 0.85, halfIm = 1.1) => {
-      setViewport({
+    (re: number, im: number, halfRe = 1.6, halfIm = 2.4) => {
+      const region: ComplexViewport = {
         reMin: re - halfRe,
         reMax: re + halfRe,
         imMin: im - halfIm,
         imMax: im + halfIm,
-      });
+      };
+      fitRegion(region, { margin: 1.04, pushHistory: true });
       setSelectedPoint({ re, im });
     },
-    []
+    [fitRegion]
   );
+
+  const openPhasesFromObservatory = useCallback(() => {
+    setReturnOrigin({
+      fromEnv: "observatory",
+      activeFunction,
+      camera,
+      cameraMode,
+      selectedPoint: { ...selectedPoint },
+      selectedNatural,
+      selectedPairIndex,
+    });
+    setEnv("phases");
+  }, [activeFunction, camera, cameraMode, selectedPoint, selectedNatural, selectedPairIndex]);
+
+  const openPhasesFromArithmetic = useCallback(
+    (n: number) => {
+      setReturnOrigin({
+        fromEnv: "arithmetic",
+        activeFunction,
+        camera,
+        cameraMode,
+        selectedPoint: { ...selectedPoint },
+        selectedNatural: n,
+        selectedPairIndex,
+      });
+      setPhasesSelectedN(Math.max(1, Math.min(120, Math.floor(n))));
+      setEnv("phases");
+    },
+    [activeFunction, camera, cameraMode, selectedPoint, selectedPairIndex]
+  );
+
+  const returnToOrigin = useCallback(() => {
+    if (!returnOrigin) return;
+    setActiveFunctionState(returnOrigin.activeFunction);
+    setCameraModeState(returnOrigin.cameraMode);
+    setCameraState(returnOrigin.camera);
+    setSelectedPoint(returnOrigin.selectedPoint);
+    setSelectedNaturalState(returnOrigin.selectedNatural);
+    setSelectedPairIndex(returnOrigin.selectedPairIndex);
+    setEnv(returnOrigin.fromEnv);
+    setReturnOrigin(null);
+  }, [returnOrigin]);
+
+  const clearReturnOrigin = useCallback(() => {
+    setReturnOrigin(null);
+  }, []);
 
   const sendGaussianToObservatory = useCallback(
     (d: number, dBar: number, fn?: FunctionId) => {
       if (fn) setActiveFunctionState(fn);
       const half = Math.max(2.5, Math.hypot(d, dBar) * 0.45);
-      setViewport({
-        reMin: d - half,
-        reMax: d + half,
-        imMin: dBar - half,
-        imMax: dBar + half,
-      });
+      fitRegion(
+        {
+          reMin: d - half,
+          reMax: d + half,
+          imMin: dBar - half,
+          imMax: dBar + half,
+        },
+        { margin: 1.08, pushHistory: true }
+      );
       setSelectedPoint({ re: d, im: dBar });
       pinPoint({ re: d, im: dBar }, `z = ${d} + ${dBar}i`);
       setEnv("observatory");
       setInspectorOpen(true);
     },
-    [pinPoint]
+    [fitRegion, pinPoint]
   );
 
   const sendNumberToArithmetic = useCallback(
@@ -406,7 +733,14 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     if (exp.functionId) setActiveFunctionState(exp.functionId);
     if (exp.naturalNumber) setSelectedNaturalState(exp.naturalNumber);
     if (exp.sharedR) setSelectedSharedR(exp.sharedR);
-    const validEnvs: WorkspaceEnv[] = ["observatory", "arithmetic", "primes", "trigonometry", "research"];
+    const validEnvs: WorkspaceEnv[] = [
+      "observatory",
+      "arithmetic",
+      "primes",
+      "trigonometry",
+      "research",
+      "phases",
+    ];
     setEnv(validEnvs.includes(exp.environment) ? exp.environment : "observatory");
   }, []);
 
@@ -419,6 +753,22 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setActiveFunction,
     compareFunction,
     setCompareFunction,
+    camera,
+    setCamera,
+    cameraMode,
+    setCameraMode,
+    surfaceMetrics,
+    reportSurfaceMetrics,
+    fitRegion,
+    resetCameraToDefault,
+    canGoBackView: history.index > 0,
+    canGoForwardView: history.index < history.stack.length - 1,
+    goBackView,
+    goForwardView,
+    showCalibrationCircle,
+    setShowCalibrationCircle,
+    showPanoramaDock,
+    setShowPanoramaDock,
     viewport,
     setViewport,
     aspectLock,
@@ -452,6 +802,13 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setSelectedPairIndex,
     selectedSharedR,
     setSelectedSharedR,
+    phasesSelectedN,
+    setPhasesSelectedN,
+    returnOrigin,
+    openPhasesFromObservatory,
+    openPhasesFromArithmetic,
+    returnToOrigin,
+    clearReturnOrigin,
     sendGaussianToObservatory,
     sendNumberToArithmetic,
     inspectorOpen,

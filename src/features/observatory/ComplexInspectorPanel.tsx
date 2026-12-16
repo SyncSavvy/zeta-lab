@@ -44,6 +44,7 @@ const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 
 export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ hoverPoint }) => {
   const {
+    lang,
     activeFunction,
     compareFunction,
     selectedPoint,
@@ -53,6 +54,7 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
     updatePinnedPoint,
     removePinnedPoint,
     flyToComplex,
+    openPhasesFromObservatory,
   } = useObservatory();
 
   const [useHover, setUseHover] = useState(false);
@@ -184,9 +186,20 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
             onClick={() => pinPoint(selectedPoint)}
             className="px-2 py-0.5 rounded text-[10px] font-mono bg-teal-500/15 text-teal-300 border border-teal-500/40 hover:bg-teal-500/25 cursor-pointer transition"
           >
-            + Fixar
+            {lang === "pt" ? "+ Fixar" : "+ Pin"}
           </button>
         </div>
+      </div>
+
+      <div className="px-3.5 pt-2.5 shrink-0">
+        <button
+          type="button"
+          onClick={openPhasesFromObservatory}
+          className="w-full py-1.5 px-2.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 text-[11px] font-mono font-semibold flex items-center justify-between cursor-pointer transition"
+        >
+          <span>{lang === "pt" ? "Ver fases deste ponto" : "View phases of this point"}</span>
+          <span>→</span>
+        </button>
       </div>
 
       <div className="p-3.5 space-y-3.5 flex-1">
