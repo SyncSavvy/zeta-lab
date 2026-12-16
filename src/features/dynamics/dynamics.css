@@ -1,0 +1,191 @@
+.pd {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background: radial-gradient(ellipse at 30% 0%, #102338, #080d17 65%);
+  color: #ecf4ff;
+  font:
+    14px/1.55 Inter,
+    system-ui,
+    sans-serif;
+}
+.pd-wrap {
+  width: min(1360px, 100%);
+  padding: 18px clamp(10px, 2vw, 32px) 38px;
+  margin: auto;
+}
+.pd h2 {
+  font-size: clamp(22px, 2vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.pd h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.pd small {
+  display: block;
+  font: 11px/1.6 monospace;
+  color: #95b2c9;
+}
+.pd p {
+  color: #adc1d5;
+  font-size: 13px;
+  margin: 9px 0;
+}
+.pd code,
+.pd label {
+  color: #9edafa;
+  font: 13px/1.65 monospace;
+}
+.pd-row,
+.pd-control,
+.pd-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pd-control,
+.pd article {
+  background: #0d1624ed;
+  border: 1px solid #22364b;
+  border-radius: 14px;
+  margin-top: 14px;
+  padding: clamp(12px, 1.3vw, 20px);
+}
+.pd-control label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-control label:has(input) {
+  flex: 1 1 220px;
+}
+.pd input {
+  min-width: 80px;
+  flex: 1;
+  accent-color: #56daba;
+}
+.pd button,
+.pd select {
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid #30506a;
+  border-radius: 7px;
+  background: #132539;
+  color: #c4eaff;
+  font-size: 13px;
+}
+.pd button:hover,
+.pd button[aria-pressed="true"] {
+  background: #12413e;
+  border-color: #51ebc4;
+  color: #79ffdc;
+}
+.pd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 14px;
+}
+.pd-grid > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pd-grid article {
+  flex: 1;
+}
+.pd-clocks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 12px 0;
+}
+.pd-clocks,
+.pd-factor > div:first-child {
+  text-align: center;
+  font: 14px monospace;
+}
+.pd-factor {
+  display: grid;
+  grid-template-columns: 86px 1fr;
+  gap: 14px;
+  align-items: center;
+  border-top: 1px solid #22364b;
+  padding-top: 10px;
+}
+.pd-walk {
+  width: 100%;
+  background: #080f1b;
+  margin: 12px 0;
+  flex: 1;
+  min-height: 220px;
+}
+.pd article:has(.pd-walk) {
+  display: flex;
+  flex-direction: column;
+}
+.pd-stats {
+  margin: 12px 0;
+}
+.pd-stats b {
+  font: 18px monospace;
+}
+.pd progress {
+  width: 100%;
+  height: 6px;
+  accent-color: #51ebc4;
+  margin-bottom: 14px;
+}
+.pd table {
+  width: 100%;
+  text-align: right;
+  font: clamp(10px, 1.15vw, 14px) monospace;
+}
+.pd th,
+.pd td {
+  padding: 8px 2px;
+  border-bottom: 1px solid #203246;
+}
+.pd th:first-child,
+.pd td:first-child {
+  text-align: left;
+}
+.pd summary {
+  margin-top: 14px;
+  color: #86def3;
+  cursor: pointer;
+}
+@media (max-width: 930px) {
+  .pd-grid {
+    display: block;
+  }
+  .pd-clocks {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .pd-clocks {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .pd-clocks svg {
+    max-width: 74px;
+    margin: auto;
+  }
+  .pd-control label:has(input) {
+    flex: 1 1 100%;
+  }
+  .pd-factor {
+    grid-template-columns: 70px 1fr;
+  }
+  .pd-stats b {
+    font-size: 14px;
+  }
+  .pd-control {
+    gap: 12px;
+  }
+  .pd-row {
+    font-size: 12px;
+  }
+}

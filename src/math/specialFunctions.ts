@@ -151,10 +151,13 @@ export function gammaRaw(sr: number, si: number): [number, number] {
 // Euler–Maclaurin Riemann Zeta ζ(s)
 // ---------------------------------------------------------------------------
 
+export function zetaCutoff(t: number) {
+  return Math.max(12, Math.min(600, Math.ceil(0.68 * Math.abs(t)) + 12));
+}
+
 /** Euler–Maclaurin summation valid for Re(s) >= 0, s ≠ 1. */
 export function zetaEM(sr: number, si: number): [number, number] {
-  const absT = Math.abs(si);
-  const N = Math.max(12, Math.min(600, Math.ceil(0.68 * absT) + 12));
+  const N = zetaCutoff(si);
   let sumR = 1;
   let sumI = 0;
 

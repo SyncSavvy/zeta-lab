@@ -113,7 +113,8 @@ export type WorkspaceEnv =
   | "primes"
   | "trigonometry"
   | "research"
-  | "phases";
+  | "phases"
+  | "dynamics";
 
 export type Language = "pt" | "en";
 

@@ -22,7 +22,7 @@ import {
   cScale,
   cSub,
 } from "./complex";
-import { EULER_GAMMA, KNOWN_ZEROS, zetaRaw } from "./specialFunctions";
+import { EULER_GAMMA, KNOWN_ZEROS, zetaCutoff, zetaRaw } from "./specialFunctions";
 import { getCanonicalDivisorPairs, type CanonicalDivisorPair } from "./arithmeticGeometry";
 import { getPrimeFactorCounts } from "./divisor";
 import { checkPrimalityBigInt } from "./numberTheory";
@@ -526,10 +526,11 @@ export function evaluateZetaAnalytic(s: Complex, viewPartialN?: number): ZetaCon
   }
 
   // 3. Deep left half-plane (σ < -6 or σ + 2M + 1 <= 0) or very high |t| > 320:
-  // Delegate to consolidated functional equation ζ(s) = χ(s)ζ(1-s) from specialFunctions.ts
+  // Delegate to zetaRaw (reflection only for negative real parts) from specialFunctions.ts
   // and DO NOT claim a certified DLMF §25.2.9 direct EM bound!
   const denomReal = s.re + 2 * M + 1;
   if (s.re < -6 || denomReal <= 0 || Math.abs(s.im) > 320) {
+    const reflected = s.re < 0;
     const [zr, zi] = zetaRaw(s.re, s.im);
     const zeta = Number.isFinite(zr) && Number.isFinite(zi) ? { re: zr, im: zi } : null;
     const eta = zeta ? cMul(etaDenominator, zeta) : c(NaN, NaN);
@@ -542,18 +543,20 @@ export function evaluateZetaAnalytic(s: Complex, viewPartialN?: number): ZetaCon
       etaDenominatorAbs,
       singularity: "regular",
       singularityNotePt:
+        !reflected ? "Euler–Maclaurin direto com até 600 termos. Sem cota certificada para |t| > 320. A precisão pode cair em grandes alturas." :
         "Semiplano esquerdo profundo ou |t| elevado: avaliado pela equação funcional χ(s)ζ(1−s) do núcleo specialFunctions.ts (cota direta de Euler–Maclaurin DLMF §25.2.9 não certificada aqui).",
       singularityNoteEn:
+        !reflected ? "Direct Euler–Maclaurin with up to 600 terms. No certified bound for |t| > 320. Accuracy can degrade at large heights." :
         "Deep left half-plane or high |t|: evaluated via the functional equation χ(s)ζ(1−s) from specialFunctions.ts (direct Euler–Maclaurin DLMF §25.2.9 bound is not certified here).",
-      evaluationMethod: "functional-equation",
+      evaluationMethod: reflected ? "functional-equation" : "euler-maclaurin",
       poleDistance,
       nearestRemovableT,
       laurentPrincipal: null,
-      emN: 0,
-      emM: 0,
+      emN: reflected ? 0 : zetaCutoff(s.im),
+      emM: reflected ? 0 : 10,
       remainderBoundCertified: false,
-      remainderBoundHypothesisPt: "Hipótese direta DLMF §25.2.9 fora da faixa segura (usada equação funcional).",
-      remainderBoundHypothesisEn: "Direct DLMF §25.2.9 hypothesis outside safe range (functional equation used).",
+      remainderBoundHypothesisPt: "Hipótese direta DLMF §25.2.9 fora da faixa segura.",
+      remainderBoundHypothesisEn: "Direct DLMF §25.2.9 hypothesis outside safe range.",
       analyticRemainderBound: null,
       heuristicRoundingEstimate: zeta ? 16 * Number.EPSILON * Math.max(1, cAbs(zeta)) : Number.POSITIVE_INFINITY,
       partialHead: viewS ?? c(0, 0),
