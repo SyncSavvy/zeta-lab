@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Complex, Language, PinnedPoint } from "../../types/math";
+import { windowZeros, MAX_HEIGHT } from "./phaseCatalog";
 import { KNOWN_ZEROS, zetaRaw } from "../../math/specialFunctions";
 import { REMOVABLE_PERIOD_T } from "../../math/arithmeticPhase";
 import {
@@ -15,6 +16,7 @@ import {
 export type PhaseInputRangeId = "0_52" | "0_148" | "conj_52";
 
 interface PhaseInputPlaneProps {
+  catalog?: readonly number[];
   lang: Language;
   selectedPoint: Complex;
   pinnedPoints: PinnedPoint[];
@@ -31,6 +33,7 @@ const SIGMA_MIN = -2.2;
 const SIGMA_MAX = 2.4;
 
 export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
+  catalog = KNOWN_ZEROS,
   lang,
   selectedPoint,
   pinnedPoints,
@@ -63,12 +66,17 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
     }
 
     if (selectedPoint.im > tMax - 2) {
-      tMax = Math.min(340, Math.ceil((selectedPoint.im + 6) / 10) * 10);
+      tMax = Math.min(MAX_HEIGHT, Math.ceil((selectedPoint.im + 6) / 10) * 10);
     }
     if (selectedPoint.im < tMin + 2) {
-      tMin = Math.max(-340, Math.floor((selectedPoint.im - 6) / 10) * 10);
+      tMin = Math.max(-MAX_HEIGHT, Math.floor((selectedPoint.im - 6) / 10) * 10);
     }
 
+    if (Math.abs(selectedPoint.im) > 148) {
+      const center = Math.round(selectedPoint.im/10)*10;
+      tMin = Math.max(-MAX_HEIGHT-2,center-14);
+      tMax = Math.min(MAX_HEIGHT+2,center+14);
+    }
     const reMin = Math.min(SIGMA_MIN, Math.floor(selectedPoint.re - 0.5));
     const reMax = Math.max(SIGMA_MAX, Math.ceil(selectedPoint.re + 0.5));
     return { reMin, reMax, imMin: tMin, imMax: tMax };
@@ -89,6 +97,8 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
     const cols = 30;
     const rows = 34;
     const cells: { col: number; row: number; fill: string }[] = [];
+    if (Math.max(Math.abs(effectiveBounds.imMin),Math.abs(effectiveBounds.imMax))>150)
+      return {cols,rows,cells};
     for (let r = 0; r < rows; r++) {
       const tv =
         effectiveBounds.imMax -
@@ -111,19 +121,9 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
   }, [effectiveBounds]);
 
   // Catalogued zeros inside current bounds
-  const visibleZeros = useMemo(() => {
-    const out: { signedIdx: number; gamma: number; label: string }[] = [];
-    for (let i = 0; i < KNOWN_ZEROS.length; i++) {
-      const g = KNOWN_ZEROS[i];
-      if (g >= effectiveBounds.imMin && g <= effectiveBounds.imMax) {
-        out.push({ signedIdx: i + 1, gamma: g, label: `ρ${i + 1}` });
-      }
-      if (-g >= effectiveBounds.imMin && -g <= effectiveBounds.imMax) {
-        out.push({ signedIdx: -(i + 1), gamma: -g, label: `ρ̄${i + 1}` });
-      }
-    }
-    return out;
-  }, [effectiveBounds.imMin, effectiveBounds.imMax]);
+  const visibleZeros = useMemo(() =>
+    windowZeros(catalog, effectiveBounds.imMin, effectiveBounds.imMax),
+    [catalog,effectiveBounds.imMin,effectiveBounds.imMax]);
 
   // Removable singularities 1 + i·2πk/ln 2 (k != 0)
   const removablePoints = useMemo(() => {
@@ -540,7 +540,7 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
           : Math.abs(clampedRe - 1.0) < 0.03
           ? 1.0
           : clampedRe;
-      const clampedIm = clamp(raw.im, effectiveBounds.imMin, effectiveBounds.imMax);
+      const clampedIm = clamp(raw.im, Math.max(-MAX_HEIGHT,effectiveBounds.imMin), Math.min(MAX_HEIGHT,effectiveBounds.imMax));
       onSelectPoint({
         re: Number(snappedRe.toFixed(4)),
         im: Number(clampedIm.toFixed(4)),
@@ -610,10 +610,10 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
       onSelectPoint({ re: Number(clamp(selectedPoint.re + stepRe, -12, 12).toFixed(4)), im: selectedPoint.im });
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      onSelectPoint({ re: selectedPoint.re, im: Number(clamp(selectedPoint.im + stepIm, -340, 340).toFixed(4)) });
+      onSelectPoint({ re: selectedPoint.re, im: Number(clamp(selectedPoint.im + stepIm, -MAX_HEIGHT, MAX_HEIGHT).toFixed(4)) });
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      onSelectPoint({ re: selectedPoint.re, im: Number(clamp(selectedPoint.im - stepIm, -340, 340).toFixed(4)) });
+      onSelectPoint({ re: selectedPoint.re, im: Number(clamp(selectedPoint.im - stepIm, -MAX_HEIGHT, MAX_HEIGHT).toFixed(4)) });
     }
   };
 
@@ -655,19 +655,34 @@ export const PhaseInputPlane: React.FC<PhaseInputPlaneProps> = ({
           {lang === "pt" ? "Escalas independentes" : "Independent scales"}
         </span>
         <div className="flex items-center gap-0.5 p-0.5 rounded bg-slate-950/88 border border-slate-800 font-mono text-[9.5px]">
+          <select aria-label={lang==="pt"?"Ir ao zero":"Jump to zero"}
+            className="bg-slate-900 text-cyan-300 rounded px-1 py-0.5 cursor-pointer"
+            value="" onChange={e=>{
+              const k=Number(e.target.value);
+              if(!k) return;
+              setRangeId("0_148");
+              onSelectPoint({re:0.5,im:catalog[k-1]});
+            }}>
+            <option disabled value="">{catalog.length.toLocaleString(lang==="pt"?"pt-BR":"en-US")} zeros</option>
+            {[1,50,51,100,124,186,200,500,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000].filter(k=>k<=catalog.length).map(k=>
+              <option key={k} value={k}>ρ{k} · {catalog[k-1].toFixed(2)}i</option>)}
+          </select>
           {(
             [
               ["0_52", "0..52i"],
-              ["0_148", "50 zeros"],
+
               ["conj_52", "±52i"],
             ] as [PhaseInputRangeId, string][]
           ).map(([id, lbl]) => (
             <button
               key={id}
               type="button"
-              onClick={() => setRangeId(id)}
+              onClick={() => {
+                setRangeId(id);
+                if(Math.abs(selectedPoint.im)>52) onSelectPoint({re:.5, im:catalog[0]});
+              }}
               className={`px-1.5 py-0.5 rounded cursor-pointer transition ${
-                (includeConjugates ? "conj_52" : rangeId) === id
+                Math.abs(selectedPoint.im)<=52 && (includeConjugates ? "conj_52" : rangeId) === id
                   ? "bg-cyan-500/20 text-cyan-300 font-semibold"
                   : "text-slate-400 hover:text-slate-200"
               }`}

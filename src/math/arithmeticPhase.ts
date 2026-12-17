@@ -543,10 +543,10 @@ export function evaluateZetaAnalytic(s: Complex, viewPartialN?: number): ZetaCon
       etaDenominatorAbs,
       singularity: "regular",
       singularityNotePt:
-        !reflected ? "Euler–Maclaurin direto com até 600 termos. Sem cota certificada para |t| > 320. A precisão pode cair em grandes alturas." :
+        !reflected ? "Euler–Maclaurin direto com até 6800 termos. Sem cota certificada para |t| > 320. A precisão pode cair em grandes alturas." :
         "Semiplano esquerdo profundo ou |t| elevado: avaliado pela equação funcional χ(s)ζ(1−s) do núcleo specialFunctions.ts (cota direta de Euler–Maclaurin DLMF §25.2.9 não certificada aqui).",
       singularityNoteEn:
-        !reflected ? "Direct Euler–Maclaurin with up to 600 terms. No certified bound for |t| > 320. Accuracy can degrade at large heights." :
+        !reflected ? "Direct Euler–Maclaurin with up to 6800 terms. No certified bound for |t| > 320. Accuracy can degrade at large heights." :
         "Deep left half-plane or high |t|: evaluated via the functional equation χ(s)ζ(1−s) from specialFunctions.ts (direct Euler–Maclaurin DLMF §25.2.9 bound is not certified here).",
       evaluationMethod: reflected ? "functional-equation" : "euler-maclaurin",
       poleDistance,

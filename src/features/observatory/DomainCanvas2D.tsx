@@ -1,3 +1,4 @@
+import { windowZeros, MAX_HEIGHT } from "../phases/phaseCatalog";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   Complex,
@@ -76,6 +77,7 @@ export interface DomainCanvas2DProps {
   compact?: boolean;
   label?: string;
   heightClass?: string;
+  phaseCatalog?: readonly number[];
   showRemovableEtaMarkers?: boolean;
 }
 
@@ -115,6 +117,7 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   compact = false,
   label,
   heightClass,
+  phaseCatalog,
   showRemovableEtaMarkers = false,
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -171,10 +174,11 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
   const viewport = useMemo(() => getCameraViewport(camera, metrics), [camera, metrics]);
 
   const visibleFeatures = useMemo(() => {
-    const tLo = Math.max(-350, viewport.imMin - 2);
-    const tHi = Math.min(350, viewport.imMax + 2);
-    const rawZeros = fnMeta.supportsZetaZerosOverlay ? findZerosInRange(tLo, tHi) : [];
-    const zeros = rawZeros.map((t) => {
+    const limit = phaseCatalog ? MAX_HEIGHT : 350;
+    const tLo = Math.max(-limit, viewport.imMin - 2);
+    const tHi = Math.min(limit, viewport.imMax + 2);
+    const rawZeros = !phaseCatalog && fnMeta.supportsZetaZerosOverlay ? findZerosInRange(tLo, tHi) : [];
+    const zeros = phaseCatalog && fnMeta.supportsZetaZerosOverlay ? windowZeros(phaseCatalog,tLo,tHi).map(({gamma,signedIdx})=>({t:gamma,isCatalogued:true,signedIdx})) : rawZeros.map((t) => {
       const absT = Math.abs(t);
       const catalogIdx = KNOWN_ZEROS.findIndex((g) => Math.abs(g - absT) < 1e-4);
       const isCatalogued = catalogIdx >= 0;
@@ -183,7 +187,7 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
     });
 
     const gramPts = fnMeta.supportsGramPointsOverlay
-      ? findGramPointsInRange(Math.max(7, viewport.imMin), Math.min(350, viewport.imMax))
+      ? findGramPointsInRange(Math.max(7, viewport.imMin), Math.min(limit, viewport.imMax))
       : [];
 
     const removableEta: { k: number; t: number }[] = [];
@@ -198,7 +202,7 @@ export const DomainCanvas2D: React.FC<DomainCanvas2DProps> = ({
     }
 
     return { zeros, gramPts, removableEta };
-  }, [fnMeta, viewport.imMin, viewport.imMax, showRemovableEtaMarkers, functionId]);
+  }, [phaseCatalog, fnMeta, viewport.imMin, viewport.imMax, showRemovableEtaMarkers, functionId]);
 
   // Initialize & dispose Worker Pool
   useEffect(() => {

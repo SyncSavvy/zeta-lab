@@ -1,10 +1,11 @@
+import { entry, nearest, windowZeros, MAX_HEIGHT, loadHeights } from "./phaseCatalog";
+import { PhaseGeometry } from "./PhaseGeometry";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Complex } from "../../types/math";
 import { useObservatory } from "../../state/ObservatoryContext";
 import { FUNCTION_REGISTRY } from "../../math/functionRegistry";
 import {
   findGramPointsInRange,
-  findZerosInRange,
   hardyZ,
   KNOWN_ZEROS,
   thetaRS,
@@ -248,7 +249,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       lastTs = now;
       setSelectedPoint({
         re: selectedPoint.re,
-        im: selectedPoint.im + dt * 0.6 > 65 ? 0 : Number((selectedPoint.im + dt * 0.6).toFixed(4)),
+        im: selectedPoint.im + dt * 0.6 > MAX_HEIGHT ? 0 : Number((selectedPoint.im + dt * 0.6).toFixed(4)),
       });
       rafId = requestAnimationFrame(tick);
     };
@@ -314,40 +315,40 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     [oscillators]
   );
 
-  // Zero catalog (50 verified zeros + optional conjugates)
-  const zeroEntries = useMemo(() => {
-    const pos = KNOWN_ZEROS.map((gamma, idx) => ({
-      signedIdx: idx + 1,
-      gamma,
-      label: `ρ${idx + 1}`,
-    }));
-    if (!includeConjugates) return pos;
-    const neg = KNOWN_ZEROS.map((gamma, idx) => ({
-      signedIdx: -(idx + 1),
-      gamma: -gamma,
-      label: `ρ̄${idx + 1}`,
-    })).reverse();
-    return [...neg, ...pos];
-  }, [includeConjugates]);
-
-  const nearestZeroPosIdx = useMemo(() => {
-    let bestIdx = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < zeroEntries.length; i++) {
-      const d = Math.abs(zeroEntries[i].gamma - s.im);
-      if (d < bestDist) {
-        bestDist = d;
-        bestIdx = i;
-      }
-    }
-    return bestIdx;
-  }, [zeroEntries, s.im]);
-
-  const activeZeroEntry = zeroEntries[nearestZeroPosIdx];
+  const [catalog, setCatalog] = useState<readonly number[]>(KNOWN_ZEROS);
+  const [failed, setFailed] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadHeights().then(v => { if (alive) setCatalog(v); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, []);
+  // Delay expensive chart sampling while dragging through distant heights.
+  const [previewIndex, preview] = useState<number | null>(null);
+  useEffect(() => {
+    if (previewIndex === null) return;
+    const timer = window.setTimeout(() => {
+      jumpToZeroEntry(entry(catalog,previewIndex));
+      preview(null);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [previewIndex,catalog]);
+  const current = nearest(catalog, s.im, includeConjugates);
+  const activeZeroEntry = entry(catalog, current);
+  const move = (dir: number) => {
+    let k = current + dir;
+    if (current<0 && k>=0) k++;
+    else if (current>0 && k<=0) k--;
+    if (!includeConjugates) k = Math.max(1,k);
+    jumpToZeroEntry(entry(catalog, clamp(k, -catalog.length, catalog.length)));
+  };
+  const sliderMax = Math.abs(s.im)<=55 ? 55 : MAX_HEIGHT;
 
   const jumpToZeroEntry = useCallback(
     (entry: { signedIdx: number; gamma: number; label: string }) => {
       setIsAnimating(false);
+      preview(null);
       const pt = { re: 0.5, im: entry.gamma };
       setSelectedPoint(pt);
       fitInputToPoint(pt, 1.4, 2.2);
@@ -359,23 +360,24 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     e.preventDefault();
     const q = zeroQuery.trim();
     if (!q) return;
-    // Match index like "#3" or "3" (1..50 or -50..-1)
+    setInvalid(false);
     const idxMatch = q.match(/^#?(-?\d+)$/);
     if (idxMatch) {
       const n = parseInt(idxMatch[1], 10);
-      if (n !== 0 && Math.abs(n) <= KNOWN_ZEROS.length) {
-        const gamma = n > 0 ? KNOWN_ZEROS[n - 1] : -KNOWN_ZEROS[-n - 1];
+      if (n !== 0 && Math.abs(n) <= catalog.length) {
+        const gamma = Math.sign(n) * catalog[Math.abs(n)-1];
         if (n < 0) setIncludeConjugates(true);
         jumpToZeroEntry({ signedIdx: n, gamma, label: n > 0 ? `ρ${n}` : `ρ̄${-n}` });
         return;
       }
     }
-    // Otherwise parse as height t
-    const tNum = parseFloat(q.replace(",", "."));
+    if (idxMatch || q.startsWith("#")) return setInvalid(true);
+    const tNum = Number(q.replace(",", "."));
+    if (!Number.isFinite(tNum) || Math.abs(tNum)>MAX_HEIGHT) return setInvalid(true);
     if (Number.isFinite(tNum)) {
       setIsAnimating(false);
       if (tNum < 0) setIncludeConjugates(true);
-      const pt = { re: 0.5, im: clamp(tNum, -340, 340) };
+      const pt = { re: 0.5, im: clamp(tNum, -MAX_HEIGHT, MAX_HEIGHT) };
       setSelectedPoint(pt);
       fitInputToPoint(pt, 1.5, 2.4);
     }
@@ -454,12 +456,13 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     [inputCamera, inputMetrics]
   );
 
+  const chartCenter = Math.round(s.im/8)*8;
   const criticalLineSeries = useMemo(() => {
-    const mid = s.im;
+    const mid = chartCenter;
     const span = critExpanded ? 44 : 26;
-    const tMin = Math.max(-340, mid - 0.5 * span);
-    const tMax = Math.min(340, mid + 0.5 * span);
-    const steps = 320;
+    const tMin = Math.max(-MAX_HEIGHT, mid - 0.5 * span);
+    const tMax = Math.min(MAX_HEIGHT, mid + 0.5 * span);
+    const steps = Math.abs(mid)>1000 ? 160 : 320;
     const ts: number[] = [];
     const absPos: (number | null)[] = [];
     const absNeg: (number | null)[] = [];
@@ -498,7 +501,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
         { id: "im", label: "Im ζ", color: "#a78bfa", xs: ts, ys: imVals, lineWidth: 1.3 }
       );
     }
-    const zeros = findZerosInRange(tMin, tMax);
+    const zeros = windowZeros(catalog,tMin,tMax).map(z=>z.gamma);
     if (zeros.length > 0) {
       series.push({
         id: "z-pts",
@@ -526,7 +529,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       }
     }
     return series;
-  }, [s.im, critExpanded, traceAbs, traceHardyZ, traceReIm, traceGram]);
+  }, [chartCenter, catalog, critExpanded, traceAbs, traceHardyZ, traceReIm, traceGram]);
 
   const inputShading = useMemo(
     () => ({
@@ -580,8 +583,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              const prevIdx = Math.max(0, nearestZeroPosIdx - 1);
-              jumpToZeroEntry(zeroEntries[prevIdx]);
+              move(-1);
             }}
             className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:border-cyan-400 cursor-pointer"
             title={lang === "pt" ? "Zero anterior" : "Previous zero"}
@@ -594,8 +596,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           <button
             type="button"
             onClick={() => {
-              const nextIdx = Math.min(zeroEntries.length - 1, nearestZeroPosIdx + 1);
-              jumpToZeroEntry(zeroEntries[nextIdx]);
+              move(1);
             }}
             className="px-2 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 hover:border-cyan-400 cursor-pointer"
             title={lang === "pt" ? "Próximo zero" : "Next zero"}
@@ -608,7 +609,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           <input
             type="text"
             value={zeroQuery}
-            onChange={(e) => setZeroQuery(e.target.value)}
+            onChange={(e) => { setInvalid(false); setZeroQuery(e.target.value); }}
             placeholder={lang === "pt" ? "#k ou t..." : "#k or t..."}
             aria-label={lang === "pt" ? "Buscar zero por índice ou altura" : "Search zero by index or height"}
             className="w-24 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[11px] text-slate-200 outline-none focus:border-cyan-500"
@@ -619,7 +620,10 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           >
             {lang === "pt" ? "Ir" : "Go"}
           </button>
+          <span className="text-slate-400">#1–{catalog.length}</span>
         </form>
+        {failed && <span role="alert">{lang==="pt"?"Falha ao carregar catálogo extra":"Extra catalog failed to load"}</span>}
+        {invalid && <span role="alert">{lang==="pt"?"Índice ou altura inválida":"Invalid index or height"}</span>}
 
         <div className="flex items-center gap-1">
           <button
@@ -664,15 +668,28 @@ export const ArithmeticPhaseEnv: React.FC = () => {
         </div>
       </div>
 
+      <div className="flex items-center gap-2 text-xs font-mono">
+        <button type="button" className="rounded bg-slate-800 px-2 py-1" onClick={()=>move(-50)}>−50</button>
+        <label className="flex flex-1 min-w-0 items-center gap-2">
+          <span className="text-cyan-300">{lang==="pt"?"Catálogo":"Catalog"}</span>
+          <input type="range" min={1} max={catalog.length} value={Math.abs(previewIndex ?? current)} step={1}
+            className="min-w-0 flex-1 accent-cyan-400"
+            onChange={e=>preview(Math.sign(current)*Number(e.target.value))}/>
+          {previewIndex !== null && <span>#{previewIndex}</span>}
+        </label>
+        <button type="button" className="rounded bg-slate-800 px-2 py-1" onClick={()=>move(50)}>+50</button>
+      </div>
       {/* Input Plane Stage: Scientific Sequence Plane (default, matching Prime Research Lab) OR Conformal 1:1 Wegert Explorer */}
       {inputViewMode === "sequence" ? (
         <PhaseInputPlane
+          catalog={catalog}
           lang={lang}
           selectedPoint={s}
           pinnedPoints={pinnedPoints}
           includeConjugates={includeConjugates}
           chartHoverT={chartHoverT}
           onSelectPoint={(pt) => {
+            preview(null);
             setIsAnimating(false);
             setSelectedPoint(pt);
           }}
@@ -689,6 +706,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
         <div className="flex gap-2 items-stretch min-w-0">
           <div className="flex-1 min-w-0">
             <DomainCanvas2D
+              phaseCatalog={catalog}
               functionId={mode === "eta" ? "eta" : "zeta"}
               camera={inputCamera}
               onCameraChange={updateInputCamera}
@@ -721,7 +739,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
               onToggleCalibrationCircle={() => setShowCalibCircle((v) => !v)}
               showMirror={false}
               shading={inputShading}
-              resolution={280}
+              resolution={Math.abs(s.im)>1000 ? 96 : 280}
               overlays={inputOverlays}
               selectedPoint={s}
               onSelectPoint={(pt) => {
@@ -739,6 +757,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
 
           {!isMobile && (
             <ZeroPanoramaStrip
+              phaseCatalog={catalog}
               lang={lang}
               camera={inputCamera}
               detailedViewport={inputViewport}
@@ -761,7 +780,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400">
         <span className="inline-flex items-center gap-1">
           <span className="text-sky-400">●</span>
-          {lang === "pt" ? "Zeros ρ₁…ρ₅₀ na reta crítica" : "Zeros ρ₁…ρ₅₀ on critical line"}
+          {lang === "pt" ? `Zeros ρ₁…ρ${catalog.length} na reta crítica` : `Zeros ρ₁…ρ${catalog.length} on critical line`}
         </span>
         <span className="inline-flex items-center gap-1">
           <span className="text-rose-400">◎</span>
@@ -848,7 +867,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                 const v = parseFloat(e.target.value);
                 if (Number.isFinite(v)) {
                   setIsAnimating(false);
-                  setSelectedPoint({ re: s.re, im: clamp(v, -340, 340) });
+                  setSelectedPoint({ re: s.re, im: clamp(v, -MAX_HEIGHT, MAX_HEIGHT) });
                 }
               }}
               className="w-24 bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-right text-teal-300 outline-none"
@@ -857,10 +876,10 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           <input
             type="range"
             aria-label="imaginary t"
-            min={includeConjugates ? -55 : 0}
-            max={55}
+            min={includeConjugates || s.im<0 ? -sliderMax : 0}
+            max={sliderMax}
             step={0.01}
-            value={clamp(s.im, includeConjugates ? -55 : 0, 55)}
+            value={clamp(s.im, includeConjugates || s.im<0 ? -sliderMax : 0, sliderMax)}
             onChange={(e) => {
               setIsAnimating(false);
               setSelectedPoint({ re: s.re, im: parseFloat(e.target.value) });
@@ -1431,6 +1450,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           controlsStrip
         )}
 
+        <PhaseGeometry t={s.im} pt={lang==="pt"}/>
         {/* Main Stage: Desktop Draggable Split Two-Plane Stage OR Mobile Synchronized Tabs */}
         {isMobile ? (
           <div className="space-y-3">
@@ -1741,7 +1761,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
               {lang === "pt" ? "Modelo" : "Model"}: {lang === "pt" ? "espiral contínua assintótica" : "continuous asymptotic spiral"}
             </span>
             <span className="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-500/35 text-violet-300">
-              {lang === "pt" ? "Evidência experimental" : "Experimental evidence"}: {lang === "pt" ? "50 zeros catalogados & coerência finita" : "50 catalogued zeros & finite coherence"}
+              {lang === "pt" ? "Evidência experimental" : "Experimental evidence"}: {lang === "pt" ? `${catalog.length} zeros catalogados & coerência finita` : `${catalog.length} catalogued zeros & finite coherence`}
             </span>
           </div>
           <p className="leading-relaxed">

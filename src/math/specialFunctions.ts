@@ -152,7 +152,7 @@ export function gammaRaw(sr: number, si: number): [number, number] {
 // ---------------------------------------------------------------------------
 
 export function zetaCutoff(t: number) {
-  return Math.max(12, Math.min(600, Math.ceil(0.68 * Math.abs(t)) + 12));
+  return Math.max(12, Math.min(6800, Math.ceil(0.68 * Math.abs(t)) + 12));
 }
 
 /** Euler–Maclaurin summation valid for Re(s) >= 0, s ≠ 1. */

@@ -44,7 +44,10 @@ it("distinguishes direct EM from reflection at high t", () => {
   const a = evaluateZetaAnalytic({ re: 0.5, im: 1000 });
   expect(a.evaluationMethod).toBe("euler-maclaurin");
   expect(a.remainderBoundCertified).toBe(false);
-  expect(a.emN).toBe(600);
+  expect(a.emN).toBe(692);
+  // Independent mpmath reference for zeta(0.5 + 1000i).
+  expect(a.zeta?.re).toBeCloseTo(0.356334367194396, 9);
+  expect(a.zeta?.im).toBeCloseTo(0.931997831232994, 9);
   expect(evaluateZetaAnalytic({ re: -0.5, im: 400 }).evaluationMethod).toBe(
     "functional-equation",
   );

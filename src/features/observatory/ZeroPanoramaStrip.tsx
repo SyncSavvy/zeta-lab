@@ -1,3 +1,4 @@
+import { windowZeros, MAX_HEIGHT } from "../phases/phaseCatalog";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Complex, ComplexViewport, Language, PinnedPoint } from "../../types/math";
 import { KNOWN_ZEROS } from "../../math/specialFunctions";
@@ -17,6 +18,7 @@ const REMOVABLE_PERIOD_T = (2 * Math.PI) / Math.LN2;
 
 interface ZeroPanoramaStripProps {
   lang: Language;
+  phaseCatalog?: readonly number[];
   camera: ComplexCameraState;
   detailedViewport: ComplexViewport;
   selectedPoint: Complex;
@@ -48,8 +50,8 @@ const RANGES: Record<
     reMax: 2.5,
     imMin: -4,
     imMax: 148,
-    labelPt: "50 zeros",
-    labelEn: "50 zeros",
+    labelPt: "ρ1–50",
+    labelEn: "ρ1–50",
   },
   conjugates: {
     reMin: -1.5,
@@ -63,6 +65,7 @@ const RANGES: Record<
 
 export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
   lang,
+  phaseCatalog,
   camera,
   detailedViewport,
   selectedPoint,
@@ -97,7 +100,9 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
     didDrag: false,
   });
 
-  const rangeSpec = RANGES[rangeId];
+  const centerT = Math.round(selectedPoint.im/10)*10;
+  const follow = !!phaseCatalog && Math.abs(selectedPoint.im)>148;
+  const rangeSpec = useMemo(()=>follow ? {...RANGES.all50,imMin:centerT-14,imMax:centerT+14}:RANGES[rangeId],[rangeId,follow,centerT]);
 
   const metrics = useMemo(
     () =>
@@ -121,19 +126,9 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
     return { reRuler, imRuler };
   }, [panoCamera, metrics]);
 
-  const visibleZeros = useMemo(() => {
-    const out: { idx: number; gamma: number; label: string }[] = [];
-    for (let i = 0; i < KNOWN_ZEROS.length; i++) {
-      const g = KNOWN_ZEROS[i];
-      if (g >= rangeSpec.imMin && g <= rangeSpec.imMax) {
-        out.push({ idx: i + 1, gamma: g, label: `ρ${i + 1}` });
-      }
-      if (-g >= rangeSpec.imMin && -g <= rangeSpec.imMax) {
-        out.push({ idx: -(i + 1), gamma: -g, label: `ρ̄${i + 1}` });
-      }
-    }
-    return out;
-  }, [rangeSpec]);
+  const visibleZeros = useMemo(() =>
+    windowZeros(phaseCatalog ?? KNOWN_ZEROS,rangeSpec.imMin,rangeSpec.imMax)
+      .map(z=>({...z,idx:z.signedIdx})),[phaseCatalog,rangeSpec]);
 
   const removablePoints = useMemo(() => {
     if (!showRemovableEta) return [];
@@ -429,7 +424,7 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
     (nextCenter: Complex, pushHistory: boolean) => {
       const clampedCenter: Complex = {
         re: clamp(nextCenter.re, -30, 30),
-        im: clamp(nextCenter.im, -340, 340),
+        im: clamp(nextCenter.im, phaseCatalog ? -MAX_HEIGHT : -340, phaseCatalog ? MAX_HEIGHT : 340),
       };
       const nextCam =
         camera.kind === "conformal"
@@ -437,7 +432,7 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
           : createFreeCamera(clampedCenter, camera.unitsPerPxRe, camera.unitsPerPxIm);
       onCameraChange(nextCam, pushHistory);
     },
-    [camera, onCameraChange]
+    [camera, onCameraChange, phaseCatalog]
   );
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -579,9 +574,9 @@ export const ZeroPanoramaStrip: React.FC<ZeroPanoramaStripProps> = ({
             <button
               key={id}
               type="button"
-              onClick={() => setRangeId(id)}
+              onClick={() => {setRangeId(id); if(follow) {const pt={re:.5,im:KNOWN_ZEROS[0]}; onSelectPoint(pt); onJumpToPoint?.(pt);}}}
               className={`flex-1 px-1 py-0.5 rounded cursor-pointer transition ${
-                rangeId === id
+                !follow && rangeId === id
                   ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/35"
                   : "text-slate-400 hover:text-slate-200 border border-transparent"
               }`}
