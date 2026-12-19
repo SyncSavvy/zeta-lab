@@ -9,6 +9,7 @@ import {
   formatFractionBigInt,
   formatFractionLatex,
 } from "../../math/arithmeticTransformations";
+import { getHyperbolicGeometryAnalysis } from "../../math/unifiedArithmeticGeometry";
 import { MathView } from "../../components/MathView";
 import type { TrianglePoint2D } from "./DivisorGeometry2D";
 
@@ -20,7 +21,7 @@ interface HyperbolicLogViewProps {
   onSelectNatural: (k: number) => void;
 }
 
-type HypTab = "log_plane" | "cosh_sech" | "equilibrium";
+type HypTab = "dual_hyperbolas" | "log_plane" | "cosh_sech" | "equilibrium";
 
 export const HyperbolicLogView: React.FC<HyperbolicLogViewProps> = ({
   n,
@@ -33,8 +34,9 @@ export const HyperbolicLogView: React.FC<HyperbolicLogViewProps> = ({
   const activePair: CanonicalDivisorPair | undefined =
     pairs[selectedPairIndex] ?? pairs[0];
   const eqInfo = useMemo(() => computeMultiplicativeEquilibrium(n), [n]);
+  const hypAnalysis = useMemo(() => getHyperbolicGeometryAnalysis(n, pairs), [n, pairs]);
 
-  const [subTab, setSubTab] = useState<HypTab>("log_plane");
+  const [subTab, setSubTab] = useState<HypTab>("dual_hyperbolas");
   const [rangeStart, setRangeStart] = useState(2);
   const [rangeEnd, setRangeEnd] = useState(120);
   const [hoveredPair, setHoveredPair] = useState<CanonicalDivisorPair | null>(null);
@@ -62,13 +64,14 @@ export const HyperbolicLogView: React.FC<HyperbolicLogViewProps> = ({
             Geometria Hiperbólica, Logarítmica & Equilíbrio
           </span>
           <span className="text-[10.5px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
-            t = ln(b/a)
+            t = ½ ln(b/a) · c² − r² = {n}
           </span>
         </div>
 
-        <div className="flex items-center p-0.5 rounded bg-slate-950 border border-slate-800 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center p-0.5 rounded bg-slate-950 border border-slate-800 text-[11px] font-mono">
           {(
             [
+              ["dual_hyperbolas", "Hipérboles (a,b) & (c,r)"],
               ["log_plane", "Plano (ln a, ln b)"],
               ["cosh_sech", "cosh(t) & E(t)"],
               ["equilibrium", "Equilíbrio E(n)"],
@@ -89,6 +92,293 @@ export const HyperbolicLogView: React.FC<HyperbolicLogViewProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Sub-view 0: Synchronized Factor Hyperbola xy = n vs Center-Radius Hyperbola c^2 - r^2 = n */}
+      {subTab === "dual_hyperbolas" && (
+        <div data-testid="hyperbolic-dual-view" className="p-3 bg-[#060919] space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Left: Factor Hyperbola xy = n in (a, b) coordinates */}
+            <div className="bg-[#0a0f1d] border border-slate-800/80 rounded-lg p-2.5">
+              <div className="flex items-center justify-between text-[10.5px] font-mono px-1 pb-1.5">
+                <span className="text-teal-300 font-semibold">1. Hipérbole dos Fatores: xy = {n}</span>
+                <span className="text-slate-400">Coordenadas (a, b)</span>
+              </div>
+              <svg viewBox="0 0 320 250" className="w-full h-56 block">
+                <rect width={320} height={250} fill="#060919" />
+                {(() => {
+                  const padL = 36;
+                  const padR = 16;
+                  const padT = 16;
+                  const padB = 30;
+                  const pW = 320 - padL - padR;
+                  const pH = 250 - padT - padB;
+                  const maxCoord = Math.max(n * 1.12, Math.sqrt(n) * 2.2, 3);
+                  const sx = (v: number) => padL + (v / maxCoord) * pW;
+                  const sy = (v: number) => padT + pH - (v / maxCoord) * pH;
+                  const sqrtN = Math.sqrt(n);
+
+                  // Asymptotes x=0, y=0 + curve xy=n
+                  let curveD = "";
+                  const xStart = Math.max(n / maxCoord, 0.05);
+                  for (let i = 0; i <= 90; i++) {
+                    const x = xStart * Math.pow(maxCoord / xStart, i / 90);
+                    const y = n / x;
+                    if (y > maxCoord * 1.05) continue;
+                    curveD += (curveD === "" ? "M " : " L ") + `${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`;
+                  }
+
+                  return (
+                    <>
+                      {/* Asymptotes */}
+                      <line x1={padL} y1={padT + pH} x2={padL + pW} y2={padT + pH} stroke="rgba(148,163,184,0.5)" strokeWidth={1.2} />
+                      <line x1={padL} y1={padT} x2={padL} y2={padT + pH} stroke="rgba(148,163,184,0.5)" strokeWidth={1.2} />
+                      {/* Symmetry line a = b */}
+                      <line x1={sx(0)} y1={sy(0)} x2={sx(maxCoord)} y2={sy(maxCoord)} stroke="rgba(163,230,53,0.35)" strokeDasharray="4 4" />
+                      {/* Factor hyperbola */}
+                      <path d={curveD} fill="none" stroke="#2dd4bf" strokeWidth={2} />
+                      {/* Vertex (√n, √n) */}
+                      <circle cx={sx(sqrtN)} cy={sy(sqrtN)} r={4.5} fill="none" stroke="#a3e635" strokeWidth={1.6} />
+                      <text x={sx(sqrtN) + 6} y={sy(sqrtN) - 5} fill="#bef264" fontSize="8.8" fontFamily="'JetBrains Mono', monospace">
+                        (√{n}, √{n})
+                      </text>
+                      {/* Divisor pairs */}
+                      {pairs.map((p) => {
+                        const isSel = activePair?.index === p.index;
+                        const col = p.isPythagorean ? "#fde047" : p.color;
+                        return (
+                          <g key={`fh-${p.d}-${p.dBar}`}>
+                            {p.d !== p.dBar && (
+                              <circle
+                                cx={sx(p.dBar)}
+                                cy={sy(p.d)}
+                                r={isSel ? 4.2 : 3}
+                                fill={col}
+                                opacity={0.5}
+                                className="cursor-pointer"
+                                onClick={() => {
+                                  onSelectPairIndex(p.index);
+                                  onTrianglePointChange({ x: p.dBar, y: p.d });
+                                }}
+                              />
+                            )}
+                            <circle
+                              cx={sx(p.d)}
+                              cy={sy(p.dBar)}
+                              r={isSel ? 5.8 : 4.2}
+                              fill={col}
+                              stroke={isSel ? "#ffffff" : "#060919"}
+                              strokeWidth={isSel ? 1.6 : 1}
+                              className="cursor-pointer"
+                              onClick={() => {
+                                onSelectPairIndex(p.index);
+                                onTrianglePointChange({ x: p.d, y: p.dBar });
+                              }}
+                            />
+                            {isSel && (
+                              <text
+                                x={Math.min(padL + pW - 44, sx(p.d) + 8)}
+                                y={Math.max(padT + 12, sy(p.dBar) - 6)}
+                                fill="#f8fafc"
+                                fontSize="9.5"
+                                fontWeight="700"
+                                fontFamily="'JetBrains Mono', monospace"
+                                style={{ paintOrder: "stroke fill", stroke: "#060919", strokeWidth: "3px" }}
+                              >
+                                ({p.d}, {p.dBar})
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                      <text x={padL + pW} y={padT + pH + 20} textAnchor="end" fill="#94a3b8" fontSize="9.5" fontFamily="'JetBrains Mono', monospace">
+                        a (assíntota b=0)
+                      </text>
+                      <text x={padL + 6} y={padT + 9} fill="#94a3b8" fontSize="9.5" fontFamily="'JetBrains Mono', monospace">
+                        b (assíntota a=0)
+                      </text>
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+
+            {/* Right: Center-Radius Hyperbola c^2 - r^2 = n in (c, r) coordinates */}
+            <div className="bg-[#0a0f1d] border border-slate-800/80 rounded-lg p-2.5">
+              <div className="flex items-center justify-between text-[10.5px] font-mono px-1 pb-1.5">
+                <span className="text-sky-300 font-semibold">2. Hipérbole (c, r): c² − r² = {n}</span>
+                <span className="text-slate-400">Coordenadas (c, r)</span>
+              </div>
+              <svg viewBox="0 0 320 250" className="w-full h-56 block">
+                <rect width={320} height={250} fill="#060919" />
+                {(() => {
+                  const padL = 22;
+                  const padR = 16;
+                  const padT = 16;
+                  const padB = 30;
+                  const pW = 320 - padL - padR;
+                  const pH = 250 - padT - padB;
+                  const sqrtN = Math.sqrt(n);
+                  const focusX = Math.sqrt(2 * n);
+                  const maxC = Math.max(
+                    ...hypAnalysis.family.circles.map((it) => it.c),
+                    focusX * 1.25,
+                    2.5
+                  ) * 1.12;
+                  // 1:1 proportional mapping centered vertically at r = 0, showing both ±foci!
+                  const cMin = -Math.max(focusX * 1.15, maxC * 0.42);
+                  const cMax = maxC;
+                  const spanC = cMax - cMin;
+                  const rSpan = (pH / pW) * spanC;
+                  const sx = (cVal: number) => padL + ((cVal - cMin) / spanC) * pW;
+                  const sy = (rVal: number) => padT + pH * 0.5 - (rVal / rSpan) * pH;
+
+                  // Right branch (c = √n cosh t, r = √n sinh t) and left branch (-√n cosh t, √n sinh t)
+                  const tMax = Math.acosh(Math.max(1.01, cMax / Math.max(sqrtN, 1e-6)));
+                  let posBranch = "";
+                  let negBranch = "";
+                  for (let i = -45; i <= 45; i++) {
+                    const tv = (tMax * i) / 45;
+                    const cP = sqrtN * Math.cosh(tv);
+                    const rP = sqrtN * Math.sinh(tv);
+                    if (Math.abs(rP) <= rSpan * 0.52) {
+                      posBranch += (posBranch === "" ? "M " : " L ") + `${sx(cP).toFixed(1)} ${sy(rP).toFixed(1)}`;
+                      if (-cP >= cMin) {
+                        negBranch += (negBranch === "" ? "M " : " L ") + `${sx(-cP).toFixed(1)} ${sy(rP).toFixed(1)}`;
+                      }
+                    }
+                  }
+
+                  return (
+                    <>
+                      {/* Axes c and r */}
+                      <line x1={padL} y1={sy(0)} x2={padL + pW} y2={sy(0)} stroke="rgba(148,163,184,0.45)" strokeWidth={1.1} />
+                      <line x1={sx(0)} y1={padT} x2={sx(0)} y2={padT + pH} stroke="rgba(148,163,184,0.45)" strokeWidth={1.1} />
+                      {/* Asymptotes r = ±c */}
+                      <line x1={sx(cMin)} y1={sy(cMin)} x2={sx(cMax)} y2={sy(cMax)} stroke="rgba(251,191,36,0.38)" strokeDasharray="4 4" />
+                      <line x1={sx(cMin)} y1={sy(-cMin)} x2={sx(cMax)} y2={sy(-cMax)} stroke="rgba(251,191,36,0.38)" strokeDasharray="4 4" />
+                      {/* Hyperbola branches */}
+                      {negBranch && <path d={negBranch} fill="none" stroke="#38bdf8" strokeWidth={1.4} opacity={0.45} />}
+                      {posBranch && <path d={posBranch} fill="none" stroke="#38bdf8" strokeWidth={2.1} />}
+                      {/* Vertex (√n, 0) */}
+                      <circle cx={sx(sqrtN)} cy={sy(0)} r={4.5} fill="#a3e635" stroke="#060919" strokeWidth={1.2} />
+                      <text x={sx(sqrtN)} y={sy(0) + 15} textAnchor="middle" fill="#bef264" fontSize="8.5" fontFamily="'JetBrains Mono', monospace">
+                        V(√{n})
+                      </text>
+                      {/* Foci (±√(2n), 0) */}
+                      {[-focusX, focusX].map((fx, idx) => (
+                        <g key={`foc-${idx}`}>
+                          <polygon
+                            points={`${sx(fx)},${sy(0) - 4.5} ${sx(fx) + 4.5},${sy(0)} ${sx(fx)},${sy(0) + 4.5} ${sx(fx) - 4.5},${sy(0)}`}
+                            fill="#fb7185"
+                            stroke="#060919"
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={sx(fx)}
+                            y={sy(0) - 8}
+                            textAnchor="middle"
+                            fill="#fda4af"
+                            fontSize="8.2"
+                            fontFamily="'JetBrains Mono', monospace"
+                          >
+                            {fx > 0 ? "+√2n" : "−√2n"}
+                          </text>
+                        </g>
+                      ))}
+                      {/* Canonical divisor pairs (c, r) = (√n cosh t, √n sinh t) */}
+                      {hypAnalysis.family.circles.map((oc) => {
+                        const isSel = activePair?.index === oc.pairIndex;
+                        const col = oc.isPythagorean ? "#fde047" : oc.color;
+                        return (
+                          <g key={`cr-${oc.a}-${oc.b}`}>
+                            <circle
+                              cx={sx(oc.c)}
+                              cy={sy(oc.r)}
+                              r={isSel ? 5.8 : 4.2}
+                              fill={col}
+                              stroke={isSel ? "#ffffff" : "#060919"}
+                              strokeWidth={isSel ? 1.6 : 1}
+                              className="cursor-pointer"
+                              onClick={() => {
+                                onSelectPairIndex(oc.pairIndex);
+                                onTrianglePointChange({ x: oc.a, y: oc.b });
+                              }}
+                            />
+                            {isSel && (
+                              <text
+                                x={Math.min(padL + pW - 60, sx(oc.c) + 7)}
+                                y={Math.max(padT + 14, sy(oc.r) - 7)}
+                                fill="#f8fafc"
+                                fontSize="9.2"
+                                fontWeight="700"
+                                fontFamily="'JetBrains Mono', monospace"
+                                style={{ paintOrder: "stroke fill", stroke: "#060919", strokeWidth: "3px" }}
+                              >
+                                ({oc.c}, {oc.r})
+                              </text>
+                            )}
+                          </g>
+                        );
+                      })}
+                      <text x={padL + pW} y={padT + pH + 20} textAnchor="end" fill="#94a3b8" fontSize="9" fontFamily="'JetBrains Mono', monospace">
+                        c = √n cosh(t) · assíntotas r = ±c
+                      </text>
+                    </>
+                  );
+                })()}
+              </svg>
+            </div>
+          </div>
+
+          {/* Rigorous Center Comparison Card (never presuming mathematical equivalence!) */}
+          <div className="bg-slate-950/75 border border-slate-800 rounded-lg p-3 space-y-2 text-xs font-mono">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">
+                Investigação dos Centros & Marcos de c² − r² = {n} (objetos distintos)
+              </span>
+              {activePair && (
+                <span className="text-[11px] text-cyan-300">
+                  Par ({activePair.d}, {activePair.dBar}): c = {(activePair.d + activePair.dBar) / 2}, r ={" "}
+                  {(activePair.dBar - activePair.d) / 2}, t = {(0.5 * Math.log(activePair.dBar / activePair.d)).toFixed(4)}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[11px]">
+              <div className="bg-[#0b1120] border border-slate-800 rounded p-2">
+                <div className="text-[10px] text-slate-400">Vértice (√n, 0)</div>
+                <div className="text-lime-300 font-bold">{hypAnalysis.centerComparison.vertexSqrtN.toFixed(4)}</div>
+                <div className="text-[9.5px] text-slate-500">
+                  {hypAnalysis.centerComparison.vertexAttainedByIntegerPair ? "Atingido (quadrado)" : "Não inteiro"}
+                </div>
+              </div>
+              <div className="bg-[#0b1120] border border-slate-800 rounded p-2">
+                <div className="text-[10px] text-slate-400">Focos (±√2n, 0)</div>
+                <div className="text-rose-300 font-bold">±{hypAnalysis.centerComparison.focusSqrt2N.toFixed(4)}</div>
+                <div className="text-[9.5px] text-slate-500">Nunca inteiro (b/a=3+2√2)</div>
+              </div>
+              <div className="bg-[#0b1120] border border-slate-800 rounded p-2">
+                <div className="text-[10px] text-slate-400">Média dos centros c̄</div>
+                <div className="text-cyan-300 font-bold">{hypAnalysis.centerComparison.meanCenterC.toFixed(4)}</div>
+                <div className="text-[9.5px] text-slate-500">Média de (a+b)/2 ≥ √n</div>
+              </div>
+              <div className="bg-[#0b1120] border border-slate-800 rounded p-2">
+                <div className="text-[10px] text-slate-400">Centro log ½ ln(n)</div>
+                <div className="text-emerald-300 font-bold">{hypAnalysis.centerComparison.lnCenter.toFixed(4)}</div>
+                <div className="text-[9.5px] text-slate-500">exp(½ ln n) = √n</div>
+              </div>
+              <div className="bg-[#0b1120] border border-slate-800 rounded p-2">
+                <div className="text-[10px] text-slate-400">Diagonais h = c₁+c₂</div>
+                <div className="text-amber-300 font-bold">
+                  {hypAnalysis.centerComparison.diagonalCenterMinH !== null
+                    ? `${hypAnalysis.centerComparison.diagonalCenterMinH}…${hypAnalysis.centerComparison.diagonalCenterMaxH}`
+                    : "—"}
+                </div>
+                <div className="text-[9.5px] text-slate-500">Sempre ≥ 2√n &gt; √(2n)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sub-view 1: Logarithmic Plane (ln a, ln b) where ab = n becomes ln a + ln b = ln n */}
       {subTab === "log_plane" && (

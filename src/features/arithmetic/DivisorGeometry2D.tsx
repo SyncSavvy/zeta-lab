@@ -5,6 +5,7 @@ import {
   getCanonicalDivisorPairs,
   type CanonicalDivisorPair,
 } from "../../math/arithmeticGeometry";
+import { getOrthogonalCircleFamily } from "../../math/unifiedArithmeticGeometry";
 
 export type TriangleConstraintMode = "free" | "circle" | "hyperbola";
 
@@ -59,6 +60,11 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
 
   // Layer visibility toggles
   const [showDiagonals, setShowDiagonals] = useState(false);
+  const [showOrthogonal, setShowOrthogonal] = useState(false);
+  const orthFamily = useMemo(
+    () => (showOrthogonal ? getOrthogonalCircleFamily(n, pairs) : null),
+    [showOrthogonal, n, pairs]
+  );
   const [first, setFirst] = useState(0);
   const [second, setSecond] = useState(1);
   const [allDiagonals, setAllDiagonals] = useState(true);
@@ -441,6 +447,19 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
               : "bg-slate-900/70 border-slate-800 text-rose-300"}`}>
             Diagonais
           </button>
+          <button
+            type="button"
+            aria-pressed={showOrthogonal}
+            onClick={() => setShowOrthogonal((v) => !v)}
+            title="Sobrepor família ortogonal (x−c)²+y²=r² e círculo de referência x²+y²=n"
+            className={`px-1.5 py-0.5 rounded border cursor-pointer ${
+              showOrthogonal
+                ? "bg-teal-500/20 border-teal-400/60 text-teal-200"
+                : "bg-slate-900/70 border-slate-800 text-teal-300"
+            }`}
+          >
+            Ort. (c,r)
+          </button>
           <MiniToggle active={showHyperbola} onClick={() => setShowHyperbola((v) => !v)} label="xy=n" />
           <MiniToggle active={showTriangle} onClick={() => setShowTriangle((v) => !v)} label="Tri." />
           <MiniToggle active={showRectangle} onClick={() => setShowRectangle((v) => !v)} label="Ret." />
@@ -768,6 +787,65 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                     stroke="#ff7589" strokeWidth="1.4" fill="none" />
                 )
               )}
+            </g>
+          )}
+
+          {/* Optional Orthogonal Circle Family Layer: x²+y²=n and (x-c)²+y²=r² */}
+          {showOrthogonal && orthFamily && (
+            <g pointerEvents="none">
+              <circle
+                cx={screenX(0)}
+                cy={screenY(0)}
+                r={orthFamily.referenceRadius * scale}
+                fill="rgba(45, 212, 191, 0.04)"
+                stroke="#2dd4bf"
+                strokeWidth={1.7}
+                strokeDasharray="5 4"
+                opacity={0.85}
+              />
+              {orthFamily.circles.map((oc) => {
+                const isSel = activePair?.index === oc.pairIndex;
+                if (oc.isDegenerate) {
+                  return (
+                    <circle
+                      key={`ort-deg-${oc.a}`}
+                      cx={screenX(oc.c)}
+                      cy={screenY(0)}
+                      r={isSel ? 6 : 4.5}
+                      fill="rgba(163, 230, 53, 0.3)"
+                      stroke="#a3e635"
+                      strokeWidth={1.6}
+                    />
+                  );
+                }
+                return (
+                  <g key={`ort-${oc.a}-${oc.b}`}>
+                    <circle
+                      cx={screenX(oc.c)}
+                      cy={screenY(0)}
+                      r={oc.r * scale}
+                      fill="none"
+                      stroke={isSel ? "#2dd4bf" : "#38bdf8"}
+                      strokeWidth={isSel ? 2.1 : 1.15}
+                      strokeDasharray={isSel ? undefined : "4 3"}
+                      opacity={isSel ? 0.95 : 0.45}
+                    />
+                    <circle cx={screenX(oc.c)} cy={screenY(0)} r={isSel ? 3.5 : 2.2} fill="#2dd4bf" />
+                    {isSel &&
+                      oc.intersections.map(([ix, iy], idx) => (
+                        <circle
+                          key={`ort-int-${idx}`}
+                          cx={screenX(ix)}
+                          cy={screenY(iy)}
+                          r={4}
+                          fill="#fbbf24"
+                          stroke="#060919"
+                          strokeWidth={1.2}
+                        />
+                      ))}
+                  </g>
+                );
+              })}
             </g>
           )}
 

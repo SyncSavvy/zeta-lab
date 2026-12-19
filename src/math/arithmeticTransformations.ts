@@ -13,9 +13,12 @@ import { getParesDivisores } from "./divisor";
 
 export type ArithmeticRepresentation =
   | "euclidean"
+  | "orthogonal_family"
+  | "hyperbolic"
+  | "multiplicative"
+  | "matrices"
   | "trigonometric"
-  | "gaussian"
-  | "hyperbolic";
+  | "gaussian";
 
 export interface ExactFractionBigInt {
   num: bigint;

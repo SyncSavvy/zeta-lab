@@ -1,5 +1,15 @@
 # Changelog — Riemann Zeta Observatory
 
+## [3.2.0] — 2026-12-19
+### Added
+- **Unified Euclidean, Hyperbolic & Multiplicative Geometry (`src/math/unifiedArithmeticGeometry.ts`):**
+  - **Orthogonal Circle Family (`OrthogonalCircleFamilyView.tsx` + optional `Ort. (c,r)` layer in `DivisorGeometry2D.tsx`):** $(x-c)^2+y^2=r^2$ with $c=(a+b)/2$, $r=(b-a)/2$, exact `BigInt` check $(2c)^2-(2r)^2=4n$, reference circle $x^2+y^2=n$, orthogonal $90^\circ$ intersections $(n/c, \pm\sqrt{n}\,r/c)$, explicit degenerate treatment when $a=b$, per-layer opacity/visibility controls, 1:1 zoom/pan/fullscreen, and geometric inversion $d \leftrightarrow n/d$ animation.
+  - **Synchronized Hyperbolic Geometry (`HyperbolicLogView.tsx`):** Side-by-side factor hyperbola $xy=n$ in $(a,b)$ and center–radius hyperbola $c^2-r^2=n$ in $(c,r)$ with vertex $(\sqrt{n},0)$, foci $(\pm\sqrt{2n},0)$, asymptotes $r=\pm c$, parameterization $c=\sqrt{n}\cosh t, r=\sqrt{n}\sinh t$, and rigorous quantitative comparison against existing diagonal-circle centers $h = c_1+c_2$ and logarithmic centers $\frac{1}{2}\ln n$.
+  - **Multiplicative Space $\Phi(n)$, Geometric Operations & Scientific Bridge (`MultiplicativeSpaceView.tsx`):** Interactive 2D/3D divisibility box, dynamic prime axes with explicit omitted-factor warnings, bidirectional `BigInt` exponent editor, $n-1/n/n+1$ navigation with animated coordinate reorganization, experimental discrete 4th-axis slice control, geometric operations ($+$, $-$, scalar $\cdot$, $\min=\gcd$, $\max=\operatorname{lcm}$, partial order $\mid$, $\Omega, \omega, \tau$), and live verification of $t_d = \sum_p (\alpha_p/2 - \beta_p)\ln p$ and $\sum_{d\mid n} e^{z t_d} = n^{-z/2}\sigma_z(n)$.
+  - **Virtualized Arithmetic Matrices (`ArithmeticMatrixView.tsx`):** Interactive heatmap $M[n,p] = v_p(n)$ and difference matrix $\Delta M[n,p] = M[n+1,p] - M[n,p]$ with sticky headers, row virtualization, configurable interval & prime columns, trait filters, consecutive comparison, explicit omitted-factor flags (`+p`), and CSV/JSON export.
+  - **Quick-Access Navigation:** Preserves `Plano e 3D` and `Raios` as primary Euclidean views while adding direct quick-access switches for `Família (c,r)`, `Hipérboles`, `Espaço Φ(n)`, `Matrizes`, and synchronized `Comparar vistas`.
+  - **Validation:** Added `src/math/__tests__/unifiedArithmeticGeometry.test.ts` (6 tests, totaling 53/53 Vitest tests) and desktop/mobile Playwright QA (17/17 assertions, 0 errors, 0 overflow).
+
 ## [3.1.0] — 2026-12-16
 ### Added
 - **Unified Complex Camera (`src/math/complexCamera.ts`):** Single world ↔ screen transform shared by domain maps, axes/ticks, overlays, box zoom, pointer pan, anchor-preserving wheel zoom (`deltaMode` normalized), two-finger pinch, and calibration circles.
