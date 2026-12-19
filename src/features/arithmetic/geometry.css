@@ -248,3 +248,57 @@
   .geo-mobile-examples button:last-child { display: none; }
   .rx-tools .geo-switch button { padding: 0 8px; }
 }
+
+/* All properties are independent. Filled dots and text weight both indicate a match. */
+.number-indicators {
+  position: sticky; top: 0; z-index: 2; background: #0e1725; border: 1px solid var(--line);
+  border-radius: 10px; margin: 0 0 12px; font-size: 13px; color: #a2b2c8;
+}
+.number-flags {
+  display: flex; align-items: center; justify-content: center;
+  gap: clamp(5px, 1.6cqw, 28px); padding: 4px 10px;
+}
+.number-flags b { font: 500 13px var(--mono); color: #edf5ff; white-space: nowrap; }
+.number-flags button {
+  display: inline-flex; gap: 8px; align-items: center; padding: 0 8px; min-height: 34px;
+  border-radius: 6px; white-space: nowrap; font-weight: 400;
+}
+.number-flags button:hover, .number-flags button[aria-expanded=true] { background: #213145; color: #fff; }
+.number-flags i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #6a7a92; flex: none; }
+.number-flags [data-match=true] i {
+  background: currentColor; border-color: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 12%, transparent);
+}
+.number-flags [data-match=true] { font-weight: 600; color: #f3f8ff; }
+.number-reason:not([hidden]) {
+  display: flex; justify-content: space-between; align-items: center; gap: 14px; border-top: 1px solid #29374a;
+  padding: 5px 10px 5px 15px; line-height: 1.55; color: #d0deee; overflow-wrap: anywhere;
+  max-height: 24dvh; overflow: auto;
+}
+.number-reason strong { color: #eaf8ff; }
+.number-indicators:has(.number-reason:not([hidden])) { position: relative; }
+.rx:not(.rx-expanded) .rx-stage { top: 56px; }
+.rx:not(.rx-expanded) .rx-plot { height: clamp(375px, 100dvh - 394px, 830px); }
+@container (max-width: 1080px) {
+  .number-flags { justify-content: space-evenly; gap: 2px; padding-inline: 4px; font-size: 12px; }
+  .number-flags button { padding-inline: 3px; gap: 6px; }
+}
+@container (max-width: 795px) {
+  .number-flags { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); padding: 4px; gap: 0; }
+  .number-flags b, .number-flags button { padding-inline: 4px; justify-content: flex-start; }
+  .number-flags b { font-size: 12px; }
+  .number-flags button { min-height: 34px; }
+}
+@container (max-width: 830px) {
+  .rx:not(.rx-expanded) .rx-plot { height: clamp(300px, 88cqw, 510px); }
+}
+@container (max-width: 425px) {
+  .number-flags { font-size: clamp(10px, 3cqw, 12px); padding: 3px; }
+  .number-flags button, .number-flags b { padding-inline: 2px; gap: 5px; }
+  .number-flags b { font-size: clamp(10px, 2.9cqw, 12px); }
+  .number-flags i { width: 9px; height: 9px; }
+}
+@container (max-width: 365px) {
+  .number-flags b { letter-spacing: -.06em; }
+  .number-flags button { gap: 4px; }
+}

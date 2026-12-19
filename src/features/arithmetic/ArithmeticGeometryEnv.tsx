@@ -3,17 +3,14 @@ import { useObservatory } from "../../state/ObservatoryContext";
 import {
   formatSqrtLatex,
   getDivisores,
-  getInterprimeInfo,
   getParesDivisores,
-  getTwinPrimeInfo,
-  isCubic,
-  isSquare,
   simplifySqrt,
 } from "../../math/divisor";
-import { eulerTotient, isPrime } from "../../math/engine";
+import { getNumberTraits } from "../../math/numberTraits";
+import { NumberIndicators } from "./NumberIndicators";
+import { eulerTotient } from "../../math/engine";
 import {
   getCanonicalDivisorPairs,
-  getPythagoreanDivisorTriples,
 } from "../../math/arithmeticGeometry";
 import {
   formatFractionBigInt,
@@ -56,7 +53,10 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
-  const [radii, setRadii] = useState(true);
+  // Open the original plane by default; only an explicit #raios link opts in.
+  const [radii, setRadii] = useState(() =>
+    typeof window !== "undefined" && window.location.hash.split("?")[0] === "#raios"
+  );
   const en = lang === "en";
   const tabs: [ArithTab, string][] = [
     ["geometry2d", en ? "2D geometry" : "Geometria 2D"],
@@ -67,15 +67,23 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     ["von_neumann", en ? "Ordinals (Von Neumann)" : "Ordinais (Von Neumann)"],
   ];
   useEffect(() => {
-    const openRadii = () => {
-      if (window.location.hash.split("?")[0] === "#raios") {
+    const openGeometry = () => {
+      const section = window.location.hash.split("?")[0];
+      if (section === "#raios" || section === "#plano") {
         setActiveTab("geometry2d");
-        setRadii(true);
+        setRadii(section === "#raios");
       }
     };
-    window.addEventListener("hashchange", openRadii);
-    return () => window.removeEventListener("hashchange", openRadii);
+    window.addEventListener("hashchange", openGeometry);
+    return () => window.removeEventListener("hashchange", openGeometry);
   }, []);
+  useEffect(() => {
+    const section = window.location.hash.split("?")[0];
+    if (section === "#raios" || section === "#plano") {
+      const hash = `#${radii ? "raios" : "plano"}?n=${n}`;
+      if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
+    }
+  }, [n, radii]);
   useEffect(() => {
     if (!browserOpen) return;
     const close = (event: KeyboardEvent) => {
@@ -140,21 +148,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
 
   const totient = useMemo(() => eulerTotient(n), [n]);
   const sigma1 = useMemo(() => divisores.reduce((s, d) => s + d, 0), [divisores]);
-  const prime = useMemo(() => isPrime(n), [n]);
-  const square = useMemo(() => isSquare(n), [n]);
-  const cubic = useMemo(() => isCubic(n), [n]);
-  const interprime = useMemo(() => getInterprimeInfo(n), [n]);
-  const twinInfo = useMemo(() => getTwinPrimeInfo(n), [n]);
-
-  const classification = useMemo(() => {
-    if (n === 1) return en ? "Unit" : "Unidade";
-    if (prime) return en ? "Prime" : "Número primo";
-    if (square && cubic) return en ? "Sixth power" : "6ª potência";
-    if (square) return en ? "Perfect square" : "Quadrado perfeito";
-    if (cubic) return en ? "Perfect cube" : "Cubo perfeito";
-    if (interprime.isInterprime) return en ? "Interprime" : "Interprimo";
-    return en ? "Composite" : "Número composto";
-  }, [n, prime, square, cubic, interprime.isInterprime, en]);
+  const traits = useMemo(() => getNumberTraits(n), [n]);
+  const { interprime, twinInfo } = traits;
+  const indicators = <NumberIndicators traits={traits} en={en} />;
 
   // Fast list for left number browser (1..1000) with rich arithmetic classification
   const browserItems = useMemo(() => {
@@ -172,12 +168,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     const q = search.trim();
     for (let k = 1; k <= 1000; k++) {
       if (q && !String(k).includes(q)) continue;
-      const isP = isPrime(k);
-      const isSq = isSquare(k);
-      const isCb = isCubic(k);
-      const isInter = !isP && getInterprimeInfo(k).isInterprime;
-      const isTwin = isP && getTwinPrimeInfo(k).isTwinPrime;
-      const pythCount = getPythagoreanDivisorTriples(k).length;
+      const { flags, triples } = getNumberTraits(k);
+      const { prime: isP, square: isSq, cubic: isCb, interprime: isInter, twin: isTwin } = flags;
+      const pythCount = triples.length;
       if (filter === "primes" && !isP) continue;
       if (filter === "squares" && !isSq) continue;
       if (filter === "cubes" && !isCb) continue;
@@ -407,7 +400,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
               <span>φ(n) <b>{totient}</b></span>
               <span>σ₁(n) <b>{sigma1}</b></span>
             </div>
-            <p>{classification} · D({n}) = {"{"}{divisores.join(", ")}{"}"}</p>
+            <p>{n === 1 && (en ? "Unit · " : "Unidade · ")}D({n}) = {"{"}{divisores.join(", ")}{"}"}</p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -451,6 +444,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             </select>
           </label>
           <div className="geo-body">
+            {activeTab !== "geometry2d" && indicators}
             {activeTab === "geometry2d" && (() => {
               const repOptions: { id: ArithmeticRepresentation; label: string; short: string }[] = [
                 { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: "Euclidiana" },
@@ -741,11 +735,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     </label>
                     {arithmeticRep === "euclidean" && !isComparing && (
                       <div className="geo-switch">
-                        <button type="button" aria-pressed={radii} onClick={() => setRadii(true)}>{en ? "Radii" : "Raios"}</button>
                         <button type="button" aria-pressed={!radii} onClick={() => setRadii(false)}>{en ? "Plane & 3D" : "Plano e 3D"}</button>
+                        <button type="button" aria-pressed={radii} onClick={() => setRadii(true)}>{en ? "Radii" : "Raios"}</button>
                       </div>
                     )}
-                    {arithmeticRep === "euclidean" && radii && !isComparing && <div className="geo-presets geo-mobile-examples">
+                    {arithmeticRep === "euclidean" && !isComparing && <div className="geo-presets geo-mobile-examples">
                       {[10, 16, 60].map(k =>
                         <button key={k} type="button" aria-pressed={n === k} onClick={() => setSelectedNatural(k)}>{k}</button>
                       )}
@@ -765,6 +759,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       </select>}
                     </div>
                   </div>
+                  {indicators}
                   {arithmeticRep === "euclidean" && radii && !isComparing ? (
                     <RadiusExplorer n={n} pairs={canonicalPairs} selectNatural={setSelectedNatural} en={en} />
                   ) : isComparing ? (
