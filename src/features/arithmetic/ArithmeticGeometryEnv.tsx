@@ -30,6 +30,9 @@ import { RiemannZetaCard } from "../../components/RiemannZetaCard";
 import { SolutionsCards } from "../../components/SolutionsCards";
 import { PrimeFactorTree } from "../../components/PrimeFactorTree";
 import { VonNeumannMode } from "../../components/VonNeumannMode";
+import { Icon, NaturalInput, Tool } from "./GeometryControls";
+import { RadiusExplorer } from "./RadiusExplorer";
+import "./geometry.css";
 import { MathView } from "../../components/MathView";
 
 type ArithTab = "geometry2d" | "trigonometry" | "zeta" | "shared" | "complete" | "von_neumann";
@@ -51,9 +54,36 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   } = useObservatory();
 
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
-  const [browserOpen, setBrowserOpen] = useState(
-    () => typeof window === "undefined" || window.innerWidth >= 768
-  );
+  const [browserOpen, setBrowserOpen] = useState(false);
+  const [properties, setProperties] = useState(false);
+  const [radii, setRadii] = useState(true);
+  const en = lang === "en";
+  const tabs: [ArithTab, string][] = [
+    ["geometry2d", en ? "2D geometry" : "Geometria 2D"],
+    ["trigonometry", en ? "Trigonometry" : "Trigonometria"],
+    ["zeta", "Zeta"],
+    ["shared", en ? "Shared circles" : "Circunferências compartilhadas"],
+    ["complete", en ? "Full view" : "Visão completa"],
+    ["von_neumann", en ? "Ordinals (Von Neumann)" : "Ordinais (Von Neumann)"],
+  ];
+  useEffect(() => {
+    const openRadii = () => {
+      if (window.location.hash.split("?")[0] === "#raios") {
+        setActiveTab("geometry2d");
+        setRadii(true);
+      }
+    };
+    window.addEventListener("hashchange", openRadii);
+    return () => window.removeEventListener("hashchange", openRadii);
+  }, []);
+  useEffect(() => {
+    if (!browserOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setBrowserOpen(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [browserOpen]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterType>("all");
   const [visibleLimit, setVisibleLimit] = useState(120);
@@ -117,17 +147,18 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const twinInfo = useMemo(() => getTwinPrimeInfo(n), [n]);
 
   const classification = useMemo(() => {
-    if (n === 1) return "Unidade";
-    if (prime) return "Número primo";
-    if (square && cubic) return "6ª potência";
-    if (square) return "Quadrado perfeito";
-    if (cubic) return "Cubo perfeito";
-    if (interprime.isInterprime) return "Interprimo";
-    return "Número composto";
-  }, [n, prime, square, cubic, interprime.isInterprime]);
+    if (n === 1) return en ? "Unit" : "Unidade";
+    if (prime) return en ? "Prime" : "Número primo";
+    if (square && cubic) return en ? "Sixth power" : "6ª potência";
+    if (square) return en ? "Perfect square" : "Quadrado perfeito";
+    if (cubic) return en ? "Perfect cube" : "Cubo perfeito";
+    if (interprime.isInterprime) return en ? "Interprime" : "Interprimo";
+    return en ? "Composite" : "Número composto";
+  }, [n, prime, square, cubic, interprime.isInterprime, en]);
 
   // Fast list for left number browser (1..1000) with rich arithmetic classification
   const browserItems = useMemo(() => {
+    if (!browserOpen) return [];
     const out: {
       num: number;
       tau: number;
@@ -157,13 +188,14 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       if (out.length >= visibleLimit) break;
     }
     return out;
-  }, [search, filter, visibleLimit]);
+  }, [browserOpen, search, filter, visibleLimit]);
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#080a10] text-slate-100">
+    <div className="geo-env flex-1 min-w-0 flex overflow-hidden bg-[#080a10] text-slate-100">
+      {browserOpen && <button type="button" className="geo-scrim" aria-label="Fechar lista" onClick={() => setBrowserOpen(false)} />}
       {/* Collapsible Left Natural Number Browser */}
       {browserOpen && (
-        <aside className="w-60 shrink-0 bg-[#0d1018] border-r border-slate-800/90 flex flex-col overflow-hidden">
+        <aside className="geo-browser w-60 shrink-0 bg-[#0d1018] border-r border-slate-800/90 flex flex-col overflow-hidden">
           <div className="p-3 border-b border-slate-800/80 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -172,10 +204,10 @@ export const ArithmeticGeometryEnv: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setBrowserOpen(false)}
-                className="text-slate-500 hover:text-slate-200 text-xs cursor-pointer"
+                className="text-slate-300 p-2 hover:text-white cursor-pointer"
                 title="Recolher lista"
               >
-                ◧
+                <Icon name="close" />
               </button>
             </div>
             <input
@@ -299,7 +331,10 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 <button
                   key={item.num}
                   type="button"
-                  onClick={() => setSelectedNatural(item.num)}
+                  onClick={() => {
+                    setSelectedNatural(item.num);
+                    if (window.innerWidth < 1120) setBrowserOpen(false);
+                  }}
                   className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md border border-l-[3px] cursor-pointer transition ${
                     isSelected
                       ? "bg-cyan-500/25 text-white border-cyan-400 border-l-cyan-300 font-bold shadow-[0_0_12px_rgba(34,211,238,0.22)]"
@@ -344,51 +379,35 @@ export const ArithmeticGeometryEnv: React.FC = () => {
         </aside>
       )}
 
-      {/* Main Content Workspace (Faithful to Reference Layout) */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-        <div className="max-w-6xl mx-auto bg-[#0c0f17] border border-slate-800/80 rounded-2xl overflow-hidden flex flex-col">
-          {/* Reference Header */}
-          <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/70">
-            <div className="flex items-center gap-3">
-              {!browserOpen && (
-                <button
-                  type="button"
-                  onClick={() => setBrowserOpen(true)}
-                  className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:border-cyan-500 text-xs cursor-pointer"
-                  title="Mostrar lista de naturais"
-                >
-                  ☰
-                </button>
+      <div className="geo-scroll">
+        <div className="geo-layout">
+          <div className="geo-head">
+            <Tool icon="list" label={en ? "Natural numbers" : "Lista de naturais"}
+              pressed={browserOpen} onClick={() => setBrowserOpen(!browserOpen)} />
+            <NaturalInput key={n} n={n} select={setSelectedNatural} en={en} />
+            <div className="geo-presets">
+              {[10, 16, 60, 360].map(k =>
+                <button key={k} type="button" aria-pressed={n === k} onClick={() => setSelectedNatural(k)}>{k}</button>
               )}
-              <div className="w-9 h-9 rounded-lg bg-cyan-500/20 border border-cyan-500/35 text-cyan-300 font-mono font-bold text-base flex items-center justify-center">
-                n
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-semibold text-white font-mono">n = {n}</h2>
-                  <div className="flex items-center gap-1 ml-1">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedNatural(Math.max(1, n - 1))}
-                      className="w-6 h-6 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs cursor-pointer"
-                      title="Anterior"
-                    >
-                      −
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedNatural(n + 1)}
-                      className="w-6 h-6 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs cursor-pointer"
-                      title="Próximo"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <p className="text-xs text-slate-400">Explorador de propriedades numéricas</p>
-              </div>
             </div>
-
+            <div className="geo-stats">
+              <span>{en ? "Divisors" : "Divisores"} <b>{divisores.length}</b></span>
+              <span>{en ? "Pairs" : "Pares"} <b>{pares.length}</b></span>
+              <span>φ(n) <b>{totient}</b></span>
+              <span>σ₁(n) <b>{sigma1}</b></span>
+            </div>
+            <button type="button" className="geo-more" aria-expanded={properties} onClick={() => setProperties(!properties)}>
+              {en ? "Properties" : "Propriedades"} <Icon name="down" size={14} />
+            </button>
+          </div>
+          {properties && <div className="geo-properties">
+            <div className="geo-stats">
+              <span>{en ? "Divisors" : "Divisores"} <b>{divisores.length}</b></span>
+              <span>{en ? "Pairs" : "Pares"} <b>{pares.length}</b></span>
+              <span>φ(n) <b>{totient}</b></span>
+              <span>σ₁(n) <b>{sigma1}</b></span>
+            </div>
+            <p>{classification} · D({n}) = {"{"}{divisores.join(", ")}{"}"}</p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -415,51 +434,29 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 </button>
               )}
             </div>
-          </div>
-
-          {/* 4-Column KPI Strip (Reference Layout) */}
-          <div className="px-5 pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <KpiCard label="Divisores" value={divisores.length} />
-            <KpiCard label="Pares" value={pares.length} />
-            <KpiCard label="φ(n)" value={totient} />
-            <KpiCard label="σ₁(n)" value={sigma1} />
-          </div>
-
-          {/* Clean Minimal Text Tabs (Reference Layout) */}
-          <div className="px-5 pt-4 pb-3 border-b border-slate-800/60 flex flex-wrap items-center gap-5 text-sm">
-            {(
-              [
-                ["geometry2d", "Geometria 2D"],
-                ["trigonometry", "Trigonometria"],
-                ["zeta", "Zeta"],
-                ["shared", "Circunferências compartilhadas"],
-                ["complete", "Visão completa"],
-                ["von_neumann", "Ordinais (Von Neumann)"],
-              ] as [ArithTab, string][]
-            ).map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveTab(tab)}
-                className={`pb-1 cursor-pointer transition font-medium ${
-                  activeTab === tab
-                    ? "text-cyan-300 border-b-2 border-cyan-400"
-                    : "text-slate-400 hover:text-slate-200 border-b-2 border-transparent"
-                }`}
-              >
+          </div>}
+          <nav className="geo-tabs" aria-label={en ? "Arithmetic views" : "Vistas aritméticas"}>
+            {tabs.map(([tab, label]) => (
+              <button key={tab} type="button" onClick={() => setActiveTab(tab)} aria-pressed={activeTab === tab}>
                 {label}
               </button>
             ))}
-          </div>
-
-          {/* Active Tab Body */}
-          <div className="p-5 space-y-5">
+          </nav>
+          <label className="geo-mobile-nav">
+            <span>{tabs.find(([key]) => key === activeTab)?.[1]}</span>
+            <Icon name="down" size={14} />
+            <select value={activeTab} aria-label={en ? "Arithmetic views" : "Vistas aritméticas"}
+              onChange={e => setActiveTab(e.target.value as ArithTab)}>
+              {tabs.map(([tab, label]) => <option key={tab} value={tab}>{label}</option>)}
+            </select>
+          </label>
+          <div className="geo-body">
             {activeTab === "geometry2d" && (() => {
               const repOptions: { id: ArithmeticRepresentation; label: string; short: string }[] = [
-                { id: "euclidean", label: "Geometria Euclidiana", short: "Euclidiana" },
-                { id: "trigonometric", label: "Círculo Trigonométrico", short: "Círculo S¹" },
-                { id: "gaussian", label: "Projeção Gaussiana", short: "Gaussiana z²" },
-                { id: "hyperbolic", label: "Hiperbólica & Logarítmica", short: "Hiperbólica/Log" },
+                { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: "Euclidiana" },
+                { id: "trigonometric", label: en ? "Unit circle" : "Círculo trigonométrico", short: "Círculo S¹" },
+                { id: "gaussian", label: en ? "Gaussian projection" : "Projeção gaussiana", short: "Gaussiana z²" },
+                { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: "Hiperbólica/Log" },
               ];
 
               const renderRepresentation = (rep: ArithmeticRepresentation) => {
@@ -728,80 +725,49 @@ export const ArithmeticGeometryEnv: React.FC = () => {
 
               return (
                 <div className="space-y-4">
-                  {/* Internal Representation Selector + Synchronized Dual-View Comparison Controls */}
-                  <div className="bg-[#0e121b] border border-slate-800/90 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-                      <span className="text-[10.5px] uppercase tracking-wider text-slate-400 mr-1">
-                        Representação:
-                      </span>
-                      {repOptions.map((opt) => {
-                        const active = arithmeticRep === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              setArithmeticRep(opt.id);
-                              if (arithmeticCompareRep === opt.id) {
-                                const fallback = repOptions.find((r) => r.id !== opt.id)?.id ?? "trigonometric";
-                                setArithmeticCompareRep(fallback);
-                              }
-                            }}
-                            className={`px-2.5 py-1 rounded-md border cursor-pointer transition ${
-                              active
-                                ? "bg-cyan-500/20 text-cyan-200 border-cyan-400/60 font-semibold"
-                                : "bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (isComparing) {
-                            setArithmeticCompareRep(null);
-                          } else {
-                            const nextSec =
-                              repOptions.find((r) => r.id !== arithmeticRep)?.id ?? "trigonometric";
-                            setArithmeticCompareRep(nextSec);
-                          }
-                        }}
-                        className={`px-2.5 py-1 rounded-md border cursor-pointer transition ${
-                          isComparing
-                            ? "bg-teal-500/20 text-teal-200 border-teal-400/60 font-semibold"
-                            : "bg-slate-950 text-slate-300 border-slate-700 hover:border-cyan-500"
-                        }`}
-                      >
-                        {isComparing ? "◫ Comparação Ativa" : "◫ Comparar 2 vistas"}
-                      </button>
-
-                      {isComparing && (
-                        <select
-                          value={arithmeticCompareRep}
-                          onChange={(e) =>
-                            setArithmeticCompareRep(e.target.value as ArithmeticRepresentation)
-                          }
-                          className="bg-slate-950 border border-slate-700 rounded-md px-2 py-1 text-xs text-teal-200 outline-none focus:border-teal-400 cursor-pointer"
-                          aria-label="Segunda representação para comparação"
-                        >
-                          {repOptions
-                            .filter((o) => o.id !== arithmeticRep)
-                            .map((o) => (
-                              <option key={o.id} value={o.id}>
-                                + {o.label}
-                              </option>
-                            ))}
-                        </select>
+                  <div className="geo-rep">
+                    <label className="geo-picker">
+                      <Icon name="plot" size={22} />
+                      <span>{repOptions.find(o => o.id === arithmeticRep)?.label}</span>
+                      <Icon name="down" />
+                      <select aria-label={en ? "Representation" : "Representação"} value={arithmeticRep}
+                        onChange={e => {
+                          const rep = e.target.value as ArithmeticRepresentation;
+                          if (arithmeticCompareRep === rep) setArithmeticCompareRep(arithmeticRep);
+                          setArithmeticRep(rep);
+                        }}>
+                        {repOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                      </select>
+                    </label>
+                    {arithmeticRep === "euclidean" && !isComparing && (
+                      <div className="geo-switch">
+                        <button type="button" aria-pressed={radii} onClick={() => setRadii(true)}>{en ? "Radii" : "Raios"}</button>
+                        <button type="button" aria-pressed={!radii} onClick={() => setRadii(false)}>{en ? "Plane & 3D" : "Plano e 3D"}</button>
+                      </div>
+                    )}
+                    {arithmeticRep === "euclidean" && radii && !isComparing && <div className="geo-presets geo-mobile-examples">
+                      {[10, 16, 60].map(k =>
+                        <button key={k} type="button" aria-pressed={n === k} onClick={() => setSelectedNatural(k)}>{k}</button>
                       )}
+                    </div>}
+                    <div className="geo-compare">
+                      <Tool icon="compare" label={en ? "Compare two views" : "Comparar duas vistas"}
+                        pressed={isComparing} onClick={() => setArithmeticCompareRep(isComparing ? null :
+                          (arithmeticRep === "euclidean" ? "trigonometric" : "euclidean"))}>
+                        <span>{en ? "Compare views" : "Comparar vistas"}</span>
+                      </Tool>
+                      {isComparing && <select value={arithmeticCompareRep}
+                        onChange={e => setArithmeticCompareRep(e.target.value as ArithmeticRepresentation)}
+                        aria-label={en ? "Second view" : "Segunda representação para comparação"}>
+                        {repOptions.filter(o => o.id !== arithmeticRep).map(o =>
+                          <option key={o.id} value={o.id}>{o.label}</option>
+                        )}
+                      </select>}
                     </div>
                   </div>
-
-                  {isComparing ? (
+                  {arithmeticRep === "euclidean" && radii && !isComparing ? (
+                    <RadiusExplorer n={n} pairs={canonicalPairs} selectNatural={setSelectedNatural} en={en} />
+                  ) : isComparing ? (
                     /* Synchronized Dual Comparison Layout: Two Representations Side by Side + Inspector Below */
                     <div className="space-y-4">
                       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
@@ -899,30 +865,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             {activeTab === "von_neumann" && <VonNeumannMode />}
           </div>
 
-          {/* Clean Reference Footer */}
-          <div className="px-5 py-3 border-t border-slate-800/70 bg-[#0a0d14] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-            <span className="text-slate-400 truncate max-w-2xl">
-              D({n}) = {"{"}
-              {divisores.slice(0, 24).join(", ")}
-              {divisores.length > 24 ? ", …" : ""}
-              {"}"}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/35">
-              {classification}
-            </span>
-          </div>
         </div>
       </div>
     </div>
   );
 };
-
-const KpiCard: React.FC<{ label: string; value: number }> = ({ label, value }) => (
-  <div className="bg-[#111520] border border-slate-800/80 rounded-xl px-4 py-3">
-    <div className="text-xs text-slate-400">{label}</div>
-    <div className="text-xl font-semibold font-mono text-cyan-400 mt-1">{value}</div>
-  </div>
-);
 
 const MetricRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="flex items-center justify-between gap-2">

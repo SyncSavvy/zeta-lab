@@ -297,11 +297,11 @@ export function getIntegerPoints(r2: number): [number, number][] {
   const limit = Math.floor(Math.sqrt(r2));
 
   for (let x = -limit; x <= limit; x++) {
-    for (let y = -limit; y <= limit; y++) {
-      if (x * x + y * y === r2) {
-        points.push([x, y]);
-      }
-    }
+    // Only two y values are possible per x. Preserve the previous (x,y) order.
+    const y = Math.sqrt(r2 - x * x);
+    if (!Number.isInteger(y)) continue;
+    if (y > 0) points.push([x, -y]);
+    points.push([x, y]);
   }
 
   return points;

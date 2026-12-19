@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { circleBounds, diagonalCircles } from "../../math/diagonalCircles";
 import { formatSqrt, getIntegerPoints } from "../../math/divisor";
 import {
   getCanonicalDivisorPairs,
@@ -61,17 +62,10 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
   const [first, setFirst] = useState(0);
   const [second, setSecond] = useState(1);
   const [allDiagonals, setAllDiagonals] = useState(true);
-  // On xy=n the circle equation factors as (x+y-a.sum)(x+y-b.sum)=0.
-  const family = useMemo(() => {
-    if (!showDiagonals) return [];
-    return pairs.flatMap((a, i) => pairs.slice(i + 1).map((b) => {
-      const h = (a.sum + b.sum) / 2;
-      const r2 = (a.sum ** 2 + b.sum ** 2) / 2 - 2 * n;
-      return { a, b, h, r2, r: Math.sqrt(r2) };
-    }));
-  }, [showDiagonals, pairs, n]);
+  const family = useMemo(() => showDiagonals ? diagonalCircles(pairs) : [], [showDiagonals, pairs]);
   const chosen = family.find(({ a, b }) => a.index === first && b.index === second) ?? family[0];
-  const extent = useMemo(() => family.reduce((max, c) => Math.max(max, c.h + c.r), 0), [family]);
+  const bounds = useMemo(() => circleBounds(allDiagonals || !chosen ? family : [chosen]),
+    [allDiagonals, chosen, family]);
   // One SVG path keeps large families cheap to pan and export.
   const arcs = useMemo(() => family.map(({ h, r }) =>
     `M${h-r} ${h}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`
@@ -112,10 +106,11 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
   }, [n]);
 
   const fitView = useCallback(() => {
-    const side = allDiagonals ? extent : chosen ? chosen.h + chosen.r : 0;
+    const side = chosen ? bounds.hi - bounds.lo : 0;
+    const mid = chosen ? (bounds.lo + bounds.hi) / 2 : 0;
     setZoom(side ? height / (1.14 * side * baseScale) : 1);
-    setPan({ x: side / 2, y: side / 2 });
-  }, [allDiagonals, chosen, extent, baseScale]);
+    setPan({ x: mid, y: mid });
+  }, [bounds, chosen, baseScale]);
   useEffect(fitView, [fitView]);
 
   const scale = baseScale * zoom;
@@ -131,8 +126,9 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
       e.stopPropagation();
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const mx = ((e.clientX - rect.left) / rect.width) * width;
-      const my = ((e.clientY - rect.top) / rect.height) * height;
+      const ratio = Math.min(rect.width / width, rect.height / height);
+      const mx = cx + (e.clientX - rect.left - rect.width / 2) / ratio;
+      const my = cy + (e.clientY - rect.top - rect.height / 2) / ratio;
       const { zoom: cz, pan: cp, baseScale: bs } = stateRef.current;
       const cs = bs * cz;
       const wx = cp.x + (mx - cx) / cs;
@@ -535,8 +531,10 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
               return;
             }
             if (!panDragRef.current.active) return;
-            const dx = e.clientX - panDragRef.current.sx;
-            const dy = e.clientY - panDragRef.current.sy;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.min(rect.width / width, rect.height / height);
+            const dx = (e.clientX - panDragRef.current.sx) / ratio;
+            const dy = (e.clientY - panDragRef.current.sy) / ratio;
             setPan({
               x: panDragRef.current.px - dx / scale,
               y: panDragRef.current.py + dy / scale,
@@ -751,7 +749,7 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
 
           {chosen && (
             <g pointerEvents="none" data-family="diagonal">
-              <line x1={screenX(0)} y1={screenY(0)} x2={screenX(extent)} y2={screenY(extent)}
+              <line x1={screenX(bounds.lo)} y1={screenY(bounds.lo)} x2={screenX(bounds.hi)} y2={screenY(bounds.hi)}
                 stroke="#fda4af" strokeDasharray="5 5" opacity="0.5" />
               {allDiagonals && family.length > 1 && (
                 <path d={arcs} transform={`translate(${screenX(0)} ${screenY(0)}) scale(${scale} ${-scale})`}

@@ -48,11 +48,24 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
 ];
 
 const WorkspaceShell: React.FC = () => {
-  const { env, setEnv, lang, setLang, computeMetrics } = useObservatory();
+  const { env, setEnv, lang, setLang, computeMetrics, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep } = useObservatory();
 
   useEffect(() => {
-    if (window.location.hash === "#dynamics") setEnv("dynamics");
-  }, [setEnv]);
+    const openLink = () => {
+      const [section, query] = window.location.hash.split("?");
+      if (section === "#dynamics") setEnv("dynamics");
+      if (section === "#raios") {
+        const n = Number(new URLSearchParams(query).get("n"));
+        setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
+        setArithmeticRep("euclidean");
+        setArithmeticCompareRep(null);
+        setEnv("arithmetic");
+      }
+    };
+    openLink();
+    window.addEventListener("hashchange", openLink);
+    return () => window.removeEventListener("hashchange", openLink);
+  }, [setEnv, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep]);
 
   // Keyboard navigation Alt+1..7 between mathematical environments (never while typing)
   useEffect(() => {
@@ -79,7 +92,7 @@ const WorkspaceShell: React.FC = () => {
   }, [setEnv]);
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#080a10] text-slate-100 overflow-hidden font-sans">
+    <div className="h-dvh w-screen flex flex-col bg-[#080a10] text-slate-100 overflow-hidden font-sans">
       {/* Compact Scientific Top Bar */}
       <header className="h-12 px-2.5 sm:px-3.5 bg-[#0b0e16] border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0 z-30">
         <div className="flex items-center gap-2 min-w-0">
@@ -171,7 +184,7 @@ const WorkspaceShell: React.FC = () => {
       </main>
 
       {/* Discreet Computational Telemetry Bar (ETAPA 11.5) */}
-      <footer className="h-6 px-3.5 bg-[#0a0d14] border-t border-slate-800/80 flex items-center justify-between gap-4 text-[10.5px] font-mono text-slate-500 shrink-0 overflow-hidden">
+      {env !== "arithmetic" && <footer className="h-6 px-3.5 bg-[#0a0d14] border-t border-slate-800/80 flex items-center justify-between gap-4 text-[10.5px] font-mono text-slate-500 shrink-0 overflow-hidden">
         <div className="flex items-center gap-3 truncate">
           <span className="inline-flex items-center gap-1.5 text-slate-300">
             <span
@@ -200,7 +213,7 @@ const WorkspaceShell: React.FC = () => {
           <span className="hidden md:inline truncate max-w-sm">{computeMetrics.method}</span>
           <span className="text-slate-400">{computeMetrics.precisionNote}</span>
         </div>
-      </footer>
+      </footer>}
     </div>
   );
 };
