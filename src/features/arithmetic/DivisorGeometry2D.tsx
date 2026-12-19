@@ -57,6 +57,26 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
   } | null>(null);
 
   // Layer visibility toggles
+  const [showDiagonals, setShowDiagonals] = useState(false);
+  const [first, setFirst] = useState(0);
+  const [second, setSecond] = useState(1);
+  const [allDiagonals, setAllDiagonals] = useState(true);
+  // On xy=n the circle equation factors as (x+y-a.sum)(x+y-b.sum)=0.
+  const family = useMemo(() => {
+    if (!showDiagonals) return [];
+    return pairs.flatMap((a, i) => pairs.slice(i + 1).map((b) => {
+      const h = (a.sum + b.sum) / 2;
+      const r2 = (a.sum ** 2 + b.sum ** 2) / 2 - 2 * n;
+      return { a, b, h, r2, r: Math.sqrt(r2) };
+    }));
+  }, [showDiagonals, pairs, n]);
+  const chosen = family.find(({ a, b }) => a.index === first && b.index === second) ?? family[0];
+  const extent = useMemo(() => family.reduce((max, c) => Math.max(max, c.h + c.r), 0), [family]);
+  // One SVG path keeps large families cheap to pan and export.
+  const arcs = useMemo(() => family.map(({ h, r }) =>
+    `M${h-r} ${h}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`
+  ).join(" "), [family]);
+
   const [showCircles, setShowCircles] = useState(true);
   const [showHyperbola, setShowHyperbola] = useState(true);
   const [showTriangle, setShowTriangle] = useState(true);
@@ -86,9 +106,17 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
   };
 
   useEffect(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
+    setFirst(0);
+    setSecond(1);
+    setAllDiagonals(true);
   }, [n]);
+
+  const fitView = useCallback(() => {
+    const side = allDiagonals ? extent : chosen ? chosen.h + chosen.r : 0;
+    setZoom(side ? height / (1.14 * side * baseScale) : 1);
+    setPan({ x: side / 2, y: side / 2 });
+  }, [allDiagonals, chosen, extent, baseScale]);
+  useEffect(fitView, [fitView]);
 
   const scale = baseScale * zoom;
   const screenX = useCallback((x: number) => cx + (x - pan.x) * scale, [cx, pan.x, scale]);
@@ -409,8 +437,14 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1 text-[11px] font-mono">
+        <div className="flex flex-wrap items-center gap-1 text-[11px] font-mono">
           <MiniToggle active={showCircles} onClick={() => setShowCircles((v) => !v)} label="Circ." />
+          <button type="button" aria-pressed={showDiagonals} onClick={() => setShowDiagonals(v => !v)}
+            className={`px-1.5 py-0.5 rounded border cursor-pointer ${showDiagonals
+              ? "bg-rose-500/20 border-rose-400/60 text-rose-200"
+              : "bg-slate-900/70 border-slate-800 text-rose-300"}`}>
+            Diagonais
+          </button>
           <MiniToggle active={showHyperbola} onClick={() => setShowHyperbola((v) => !v)} label="xy=n" />
           <MiniToggle active={showTriangle} onClick={() => setShowTriangle((v) => !v)} label="Tri." />
           <MiniToggle active={showRectangle} onClick={() => setShowRectangle((v) => !v)} label="Ret." />
@@ -434,6 +468,39 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
           </button>
         </div>
       </div>
+
+      {showDiagonals && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-rose-950/15 text-xs text-rose-200 border-b border-rose-400/20">
+          {!chosen ? <span>Sem circunferências diagonais. São necessários dois pares de fatores distintos.</span> : (
+            <>
+              <strong>{family.length} {family.length === 1 ? "circunferência" : "circunferências"}</strong>
+              {family.length > 1 && (
+                <label className="flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" checked={allDiagonals} className="accent-rose-400"
+                    onChange={e => setAllDiagonals(e.target.checked)} />
+                  Mostrar todas
+                </label>
+              )}
+              {[chosen.a, chosen.b].map((pair, i) => (
+                <select key={i} aria-label={i ? "Segundo par" : "Primeiro par"} value={pair.index}
+                  className="rounded bg-slate-950 px-1 py-1 border border-rose-400/30 font-mono"
+                  onChange={e => {
+                    const next = Number(e.target.value);
+                    const other = i ? chosen.a.index : chosen.b.index;
+                    setFirst(Math.min(next, other));
+                    setSecond(Math.max(next, other));
+                  }}>
+                  {pairs.map(p => <option key={p.index} value={p.index}
+                    disabled={p.index === (i ? chosen.a.index : chosen.b.index)}>
+                    {p.d} × {p.dBar}
+                  </option>)}
+                </select>
+              ))}
+              <span className="font-mono">C = ({chosen.h}, {chosen.h}) · r = √{chosen.r2}</span>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Deep midnight SVG canvas */}
       <div
@@ -679,6 +746,30 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
                     )}
                 </g>
               ))}
+            </g>
+          )}
+
+          {chosen && (
+            <g pointerEvents="none" data-family="diagonal">
+              <line x1={screenX(0)} y1={screenY(0)} x2={screenX(extent)} y2={screenY(extent)}
+                stroke="#fda4af" strokeDasharray="5 5" opacity="0.5" />
+              {allDiagonals && family.length > 1 && (
+                <path d={arcs} transform={`translate(${screenX(0)} ${screenY(0)}) scale(${scale} ${-scale})`}
+                  fill="none" stroke="#fb7185" strokeWidth={1.2 / scale} opacity="0.48" />
+              )}
+              <circle cx={screenX(chosen.h)} cy={screenY(chosen.h)} r={chosen.r * scale}
+                stroke="#ff5369" strokeWidth="2.3" fill="none" />
+              <circle cx={screenX(chosen.h)} cy={screenY(chosen.h)} r="3.5" fill="#ff5369" />
+              {showLabels && <text x={screenX(chosen.h)+8} y={screenY(chosen.h)-7}
+                fontSize="11" fill="#fecdd3" stroke="#060919" strokeWidth="3" paintOrder="stroke">
+                C ({chosen.h}, {chosen.h})
+              </text>}
+              {showPoints && [chosen.a, chosen.b].flatMap(({ d, dBar }) =>
+                (d === dBar ? [[d, d]] : [[d, dBar], [dBar, d]]).map(([x,y]) =>
+                  <circle key={x} cx={screenX(x)} cy={screenY(y)} r="7.5"
+                    stroke="#ff7589" strokeWidth="1.4" fill="none" />
+                )
+              )}
             </g>
           )}
 
@@ -1131,10 +1222,7 @@ export const DivisorGeometry2D: React.FC<DivisorGeometry2DProps> = ({
           {zoom !== 1 || pan.x !== 0 || pan.y !== 0 ? (
             <button
               type="button"
-              onClick={() => {
-                setZoom(1);
-                setPan({ x: 0, y: 0 });
-              }}
+              onClick={fitView}
               className="text-cyan-400 hover:text-cyan-300 cursor-pointer"
             >
               Resetar
