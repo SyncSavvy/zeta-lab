@@ -1,5 +1,17 @@
 # Changelog — Riemann Zeta Observatory
 
+## [3.4.0] — 2026-12-21
+### Added
+- **Arithmetic Layers (`Camadas Aritméticas` — `src/math/arithmeticLayers.ts`, `ArithmeticLayersView.tsx`, `ArithmeticLayersInspector.tsx`, `ArithmeticLayersWavePanel.tsx`):**
+  - Independent section under `Arithmetic Geometry → Geometria 2D → Geometria euclidiana → Camadas Aritméticas` (`#camadas`), preserving `Plano e 3D` as the default primary visualization and all existing views intact.
+  - Faithfully reproduces the horizontal manuscript table layout without automatic compaction: sticky cyan maximum-distance row $D_1(n) = (n-1)\sqrt{2}$, sticky white natural-number row $n$, sticky first layer column, optional pinned layer row, and 3 visually distinct cell states (`n < a²` hatched pre-birth, `a ∤ n` empty, and occupied including gold `d = 0` at $n = a^2$).
+  - 7 instant representation modes (`Radical 14√2`, `Coeficiente 14`, `Decimal`, `Par a×b`, `Binária`, `Mapa de calor`, `Apenas pontos`) and 2D viewport virtualization supporting `1–30`, `1–100`, `1–500`, `1–1.000`, `1–10.000`, and custom ranges (`~380` DOM cells rendered at `1–10.000`).
+  - Interactive inspector for occupied cells (with KaTeX $n = c^2 - d^2/8$ `BigInt` verification and 1:1 mini chord SVG), empty cells (showing exact $n/a$, $n \bmod a$, and adjacent layer hits), pre-birth cells, column multiplicative configurations ($\lceil\tau(n)/2\rceil$), and layer progressions, synced optionally with global Zeta Lab `n`.
+  - Pattern Explorer (`Explorar padrões`) highlighting square births, layer progressions, zero-internal-layer columns, high-occupancy columns, simultaneous layers, constant-length families $n = a^2 + ak$ with optional SVG curve overlay, first/last visible hits, and consecutive empty gaps.
+  - Secondary optional **Waves & Periodicity** panel visualizing discrete occupation pulses $P_a(n)$ (period $a$ after $a^2$), superposition $\sum P_a(n)$, exact `BigInt` LCM, cursor animation, linear growth contrast $D_a(n)$, and explicit exploratory disclaimer.
+  - Horizontal/vertical zoom, cell density presets, drag-to-pan, jump-to-$n$, blind exploration toggles (`Ocultar classificação` keeping all columns intact + optional `Ocultar primos`), fullscreen, RFC-4180 CSV export (keeping `""` distinct from `"0"`), and 2× HiDPI PNG export.
+  - Added `src/math/__tests__/arithmeticLayers.test.ts` validating all 24 benchmark integers, mandatory manuscript examples, exact identities, constant-$k$ families, LCM, and CSV non-zero conflation (61/61 Vitest tests passing) plus desktop (`1920×1080`) and mobile (`390×844` DPR 2) Playwright QA.
+
 ## [3.3.0] — 2026-12-21
 ### Added
 - **Symmetric Factor Chords & $\sqrt{2}$ Representation (`src/math/symmetricChords.ts`, `RadiusPlot.tsx`, `RadiusExplorer.tsx`):**

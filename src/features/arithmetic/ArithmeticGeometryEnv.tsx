@@ -21,6 +21,7 @@ import { OrthogonalCircleFamilyView } from "./OrthogonalCircleFamilyView";
 import { MultiplicativeSpaceView } from "./MultiplicativeSpaceView";
 import { ArithmeticMatrixView } from "./ArithmeticMatrixView";
 import { ChordInterferenceView } from "./ChordInterferenceView";
+import { ArithmeticLayersView } from "./ArithmeticLayersView";
 import { TrigonometricCircleView } from "./TrigonometricCircleView";
 import { GaussianDoubleAngleView } from "./GaussianDoubleAngleView";
 import { HyperbolicLogView } from "./HyperbolicLogView";
@@ -58,10 +59,14 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
-  // Open the original plane by default; only an explicit #raios link opts in.
-  const [radii, setRadii] = useState(() =>
-    typeof window !== "undefined" && window.location.hash.split("?")[0] === "#raios"
-  );
+  // Open the original plane by default; only explicit #raios or #camadas links opt in.
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers">(() => {
+    if (typeof window === "undefined") return "plane";
+    const h = window.location.hash.split("?")[0];
+    if (h === "#raios") return "radii";
+    if (h === "#camadas") return "layers";
+    return "plane";
+  });
   const en = lang === "en";
   const tabs: [ArithTab, string][] = [
     ["geometry2d", en ? "2D geometry" : "Geometria 2D"],
@@ -74,9 +79,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   useEffect(() => {
     const openGeometry = () => {
       const section = window.location.hash.split("?")[0];
-      if (section === "#raios" || section === "#plano") {
+      if (section === "#raios" || section === "#plano" || section === "#camadas") {
         setActiveTab("geometry2d");
-        setRadii(section === "#raios");
+        setEuclideanSubMode(
+          section === "#raios" ? "radii" : section === "#camadas" ? "layers" : "plane"
+        );
       }
     };
     window.addEventListener("hashchange", openGeometry);
@@ -84,11 +91,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   }, []);
   useEffect(() => {
     const section = window.location.hash.split("?")[0];
-    if (section === "#raios" || section === "#plano") {
-      const hash = `#${radii ? "raios" : "plano"}?n=${n}`;
+    if (section === "#raios" || section === "#plano" || section === "#camadas") {
+      const target =
+        euclideanSubMode === "radii"
+          ? "raios"
+          : euclideanSubMode === "layers"
+          ? "camadas"
+          : "plano";
+      const hash = `#${target}?n=${n}`;
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
     }
-  }, [n, radii]);
+  }, [n, euclideanSubMode]);
   useEffect(() => {
     if (!browserOpen) return;
     const close = (event: KeyboardEvent) => {
@@ -781,30 +794,41 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     <div className="geo-switch flex-wrap">
                       <button
                         type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && !radii}
+                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "plane"}
                         onClick={() => {
                           setArithmeticRep("euclidean");
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                         }}
                       >
                         {en ? "Plane & 3D" : "Plano e 3D"}
                       </button>
                       <button
                         type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && radii && !isComparing}
+                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "radii" && !isComparing}
                         onClick={() => {
                           setArithmeticRep("euclidean");
                           setArithmeticCompareRep(null);
-                          setRadii(true);
+                          setEuclideanSubMode("radii");
                         }}
                       >
                         {en ? "Radii" : "Raios"}
                       </button>
                       <button
                         type="button"
+                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing}
+                        onClick={() => {
+                          setArithmeticRep("euclidean");
+                          setArithmeticCompareRep(null);
+                          setEuclideanSubMode("layers");
+                        }}
+                      >
+                        {en ? "Arithmetic Layers" : "Camadas Aritméticas"}
+                      </button>
+                      <button
+                        type="button"
                         aria-pressed={arithmeticRep === "orthogonal_family"}
                         onClick={() => {
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                           if (arithmeticCompareRep === "orthogonal_family") setArithmeticCompareRep(arithmeticRep);
                           setArithmeticRep("orthogonal_family");
                         }}
@@ -815,7 +839,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         type="button"
                         aria-pressed={arithmeticRep === "hyperbolic"}
                         onClick={() => {
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                           if (arithmeticCompareRep === "hyperbolic") setArithmeticCompareRep(arithmeticRep);
                           setArithmeticRep("hyperbolic");
                         }}
@@ -826,7 +850,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         type="button"
                         aria-pressed={arithmeticRep === "multiplicative"}
                         onClick={() => {
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                           if (arithmeticCompareRep === "multiplicative") setArithmeticCompareRep(arithmeticRep);
                           setArithmeticRep("multiplicative");
                         }}
@@ -837,7 +861,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         type="button"
                         aria-pressed={arithmeticRep === "matrices"}
                         onClick={() => {
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                           if (arithmeticCompareRep === "matrices") setArithmeticCompareRep(arithmeticRep);
                           setArithmeticRep("matrices");
                         }}
@@ -848,7 +872,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         type="button"
                         aria-pressed={arithmeticRep === "interference"}
                         onClick={() => {
-                          setRadii(false);
+                          setEuclideanSubMode("plane");
                           if (arithmeticCompareRep === "interference") setArithmeticCompareRep(arithmeticRep);
                           setArithmeticRep("interference");
                         }}
@@ -877,16 +901,22 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     </div>
                   </div>
                   {indicators}
-                  {arithmeticRep === "euclidean" && radii && !isComparing ? (
+                  {arithmeticRep === "euclidean" && euclideanSubMode === "radii" && !isComparing ? (
                     <RadiusExplorer
                       n={n}
                       pairs={canonicalPairs}
                       selectNatural={setSelectedNatural}
                       en={en}
                       onOpenInterference={() => {
-                        setRadii(false);
+                        setEuclideanSubMode("plane");
                         setArithmeticRep("interference");
                       }}
+                    />
+                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing ? (
+                    <ArithmeticLayersView
+                      globalN={n}
+                      onSelectGlobalN={setSelectedNatural}
+                      en={en}
                     />
                   ) : isComparing ? (
                     /* Synchronized Dual Comparison Layout: Two Representations Side by Side + Inspector Below */

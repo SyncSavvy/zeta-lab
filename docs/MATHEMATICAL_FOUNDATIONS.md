@@ -58,3 +58,21 @@
   Defined as the unit-amplitude complex superposition over unordered factor pairs:
   $$\Psi_n(t) = \sum_{\substack{ab=n \\ a \le b}} e^{i k \sqrt{2}\, t} = \sum_{\substack{ab=n \\ a \le b}} e^{i k \theta}, \qquad k = |b-a|,\quad \theta = \sqrt{2}\,t.$$
   Here $\sqrt{2}$ acts purely as a common angular-frequency scale (distinct from the geometric chord length $k\sqrt{2}$ and from the unit oscillator amplitude); any $k = 0$ term is a static vector $+1$. The common period is $T_{\mathrm{common}} = 2\pi/\sqrt{2}$ and the fundamental period is $T_{\mathrm{fund}} = 2\pi / (g\sqrt{2})$ where $g = \gcd\{k > 0\}$. This view is explicitly labeled an **exploratory mathematical model** and does not claim to explain primality or the distribution of prime numbers.
+
+## 6. Arithmetic Layers (`src/math/arithmeticLayers.ts`)
+
+- **Fixed-Layer Chord Organization:**
+  For every positive integer $n \ge 1$ and layer index $a \ge 1$, the table classifies $(n, a)$ into three mutually exclusive states without automatic compaction:
+  1. **Before birth** ($n < a^2$): layer $a$ has not started yet.
+  2. **Empty** ($n \ge a^2$ and $a \nmid n$): available position with no integer factor pair ($n \bmod a \neq 0$); strictly distinguished from zero distance.
+  3. **Occupied** ($a \mid n$ and $a^2 \le n$): with $b = n/a$, $k = b - a \ge 0$, and symmetric chord distance
+     $$D_a(n) = \left(\frac{n}{a} - a\right)\sqrt{2} = k\sqrt{2}, \qquad n = a^2 + ak.$$
+- **Exact Structural Invariants (`BigInt` Verified):**
+  - Layer $a$ is born at $n = a^2$ with $D_a(a^2) = 0$ (valid mathematical value, distinct from empty slots).
+  - Successive occupations in layer $a$ advance by step $a$ with $a - 1$ consecutive empty cells between hits and satisfy $D_a(n + a) = D_a(n) + \sqrt{2}$.
+  - For every $n \ge 1$, the number of occupied layers across $a \ge 1$ equals $\lceil \tau(n) / 2 \rceil$.
+  - For $n > 1$, the absence of internal occupied layers ($a \ge 2$) is equivalent to $n$ being prime.
+  - Constant-length families $d = k\sqrt{2}$ follow the quadratic-linear loci $n = a^2 + ak$ across layers.
+  - Chord distances $D_a(n)$ are strictly distinguished from diagonal circle radii.
+- **Periodicity vs. Linear Growth (Exploratory Pulse Mode):**
+  The occupation indicators $P_a(n) = \mathbf{1}_{a \mid n,\, n \ge a^2}$ are periodic with period $a$ after $n = a^2$ (with full coincidences among selected layers governed by $\operatorname{lcm}$), whereas the chord distances $D_a(a^2 + ak) = k\sqrt{2}$ grow linearly without periodicity. The pulse/wave visualization is presented strictly as an exploratory analogy on classical divisibility and not as a proven discovery about the origin of primes.
