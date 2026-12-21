@@ -1,5 +1,20 @@
 # Changelog — Riemann Zeta Observatory
 
+## [3.3.0] — 2026-12-21
+### Added
+- **Symmetric Factor Chords & $\sqrt{2}$ Representation (`src/math/symmetricChords.ts`, `RadiusPlot.tsx`, `RadiusExplorer.tsx`):**
+  - Eliminated the empty state for prime numbers and $n=1$ in `Geometria euclidiana → Raios`: primes now render the full 1:1 Cartesian plane, hyperbola $xy=n$, diagonal $y=x$, factor endpoints $(1,n)$ and $(n,1)$, golden symmetric segment $d=(n-1)\sqrt{2}$, midpoint $M=((n+1)/2,(n+1)/2)$, and a discrete side-panel explanation without inventing a circle radius; $n=1$ renders $(1,1)$ with $d=0$.
+  - Rendered unique golden symmetric chords $A=(a,b) \leftrightarrow B=(b,a)$ ($d = |b-a|\sqrt{2}$) for all natural numbers alongside existing diagonal circles, with zero duplicate segments.
+  - Added the fundamental identity card $n = c^2 - d^2/8$ with `BigInt` verification ($8n = 2(a+b)^2 - d^2$), dynamic KaTeX numeric substitution, expandable algebraic proof, and explicit distinction between chord midpoint $M=(c,c)$ and diagonal circle center $C=(h,h)$ ($h = c_1+c_2$).
+  - Added optional translucent Pythagorean right-isosceles triangle layer ($P=(a,a)$ and mirrored $P=(b,b)$), 8 independent layer toggles, interactive chord list with hover/click highlighting & individual chord isolation, collision-free labels, and HiDPI 2× PNG export alongside SVG.
+  - Added expandable `"Os naturais em unidades de √2"` section with $D(n) = (n-1)\sqrt{2}$, step/animation controls, and constant-$k$ family explorer ($n = a(a+k)$).
+- **Experimental Chord Interference View (`ChordInterferenceView.tsx`):**
+  - Separate optional exploratory model $\Psi_n(t) = \sum e^{i k \sqrt{2} t}$ ($\theta = \sqrt{2}t$) with unit amplitudes, static $k=0$ vector, 1:1 phasor plane with persistent trail, synchronized $\operatorname{Re}, \operatorname{Im}, |\Psi|, |\Psi|^2$ waveforms, common/fundamental period readout, term toggles, $1/M$ normalization, and second-$n$ comparison, clearly marked as an exploratory mathematical model.
+- **Validation:** Added `src/math/__tests__/symmetricChords.test.ts` validating all 18 benchmark integers (`1..360`), exact identities, prime visibility, perfect-square $k=0$ terms, midpoint vs. center distinction, and interference periodicity (totaling 57/57 Vitest tests), plus desktop (`1920×1080`) and mobile (`390×844` DPR 2) Playwright QA.
+
+### Fixed
+- Fixed mobile preset buttons (`10 16 60`) overlapping the representation switcher pills in `geometry.css` at `390px` width, and tightened `.rx-legend` spacing so all layer checkboxes fit cleanly without clipping on desktop.
+
 ## [3.2.0] — 2026-12-19
 ### Added
 - **Unified Euclidean, Hyperbolic & Multiplicative Geometry (`src/math/unifiedArithmeticGeometry.ts`):**

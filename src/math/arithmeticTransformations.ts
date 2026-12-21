@@ -17,6 +17,7 @@ export type ArithmeticRepresentation =
   | "hyperbolic"
   | "multiplicative"
   | "matrices"
+  | "interference"
   | "trigonometric"
   | "gaussian";
 

@@ -40,3 +40,21 @@
 - **Verifiable Scientific Bridge:** For every $d \mid n$ and $z \in \mathbb{C}$,
   $$t_d = \frac{\ln n}{2} - \ln d = \sum_p \left(\frac{\alpha_p}{2} - \beta_p\right)\ln p, \qquad \sum_{d \mid n} e^{z \cdot t_d} = n^{-z/2}\,\sigma_z(n).$$
   This is an exact classical algebraic identity (verified numerically in Float64) linking multiplicative divisor boxes to divisor-sum functions and phase observatories; it is not presented as a new conjecture or a proof of the Riemann Hypothesis.
+
+## 5. Symmetric Factor Chords, $\sqrt{2}$ Representation & Exploratory Interference (`src/math/symmetricChords.ts`)
+
+- **Symmetric Chords & Primes without Empty States:**
+  For every unordered divisor pair $(a, b)$ with $a \cdot b = n$ and $a \le b$, the symmetric chord connects $A = (a, b)$ and $B = (b, a)$ on the hyperbola $xy = n$ perpendicularly across the diagonal $y = x$, with midpoint $M = (c, c)$, $c = \frac{a+b}{2}$, integer coefficient $k = b - a$, and exact Euclidean length:
+  $$d = \sqrt{(b-a)^2 + (a-b)^2} = |b-a|\sqrt{2} = k\sqrt{2}.$$
+  For prime $n$, the single canonical pair $(1, n)$ yields the visible symmetric segment $(1, n) \leftrightarrow (n, 1)$ of length $(n-1)\sqrt{2}$ with midpoint $M = \left(\frac{n+1}{2}, \frac{n+1}{2}\right)$ and no invented diagonal circle radius. For $n = 1$, $(1, 1)$ has $k = 0$ and $d = 0$; for every perfect square $n = m^2$, the diagonal pair $(m, m)$ likewise has $k = 0$, $d = 0$.
+- **Fundamental Chord Identity (Exact `BigInt` Verified):**
+  $$n = c^2 - \frac{d^2}{8} \iff 8n = 2(a+b)^2 - d^2, \qquad d^2 = 2(b-a)^2.$$
+  Crucially, the chord midpoint $M = (c, c)$ is distinct from the diagonal circle center $C = (h, h)$ constructed by two distinct factor pairs $(a_1, b_1)$ and $(a_2, b_2)$ in `diagonalCircles.ts`, where $h = c_1 + c_2 > \max(c_1, c_2)$.
+- **Pythagorean Isosceles Right Triangle:**
+  For any non-degenerate chord ($a < b$), $A = (a, b)$, $B = (b, a)$, and $P = (a, a)$ (or mirrored $P' = (b, b)$) form a right isosceles triangle with legs $|b-a| = k$ and hypotenuse $k\sqrt{2}$.
+- **Natural Numbers in Units of $\sqrt{2}$:**
+  The maximal chord $D(n) = (n-1)\sqrt{2}$ satisfies $D(n+1) = D(n) + \sqrt{2}$ and $n = 1 + D(n)/\sqrt{2}$. Constant-length families satisfy $n = a(a+k)$ ($k=0$ perfect squares, $k=1$ pronic numbers $2, 6, 12, 20, 30, \dots$, $k=2$: $3, 8, 15, 24, \dots$, $k=3$: $4, 10, 18, 28, \dots$).
+- **Exploratory Chord Interference Model (`ChordInterferenceView.tsx`):**
+  Defined as the unit-amplitude complex superposition over unordered factor pairs:
+  $$\Psi_n(t) = \sum_{\substack{ab=n \\ a \le b}} e^{i k \sqrt{2}\, t} = \sum_{\substack{ab=n \\ a \le b}} e^{i k \theta}, \qquad k = |b-a|,\quad \theta = \sqrt{2}\,t.$$
+  Here $\sqrt{2}$ acts purely as a common angular-frequency scale (distinct from the geometric chord length $k\sqrt{2}$ and from the unit oscillator amplitude); any $k = 0$ term is a static vector $+1$. The common period is $T_{\mathrm{common}} = 2\pi/\sqrt{2}$ and the fundamental period is $T_{\mathrm{fund}} = 2\pi / (g\sqrt{2})$ where $g = \gcd\{k > 0\}$. This view is explicitly labeled an **exploratory mathematical model** and does not claim to explain primality or the distribution of prime numbers.

@@ -20,6 +20,7 @@ import { DivisorGeometry2D, type TrianglePoint2D } from "./DivisorGeometry2D";
 import { OrthogonalCircleFamilyView } from "./OrthogonalCircleFamilyView";
 import { MultiplicativeSpaceView } from "./MultiplicativeSpaceView";
 import { ArithmeticMatrixView } from "./ArithmeticMatrixView";
+import { ChordInterferenceView } from "./ChordInterferenceView";
 import { TrigonometricCircleView } from "./TrigonometricCircleView";
 import { GaussianDoubleAngleView } from "./GaussianDoubleAngleView";
 import { HyperbolicLogView } from "./HyperbolicLogView";
@@ -456,6 +457,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
                 { id: "multiplicative", label: en ? "Multiplicative space Φ(n)" : "Espaço multiplicativo Φ(n)", short: "Espaço Φ(n)" },
                 { id: "matrices", label: en ? "Arithmetic matrices M[n,p]" : "Matrizes aritméticas M[n,p]", short: en ? "Matrices" : "Matrizes" },
+                { id: "interference", label: en ? "Chord interference (experimental)" : "Interferência das cordas (experimental)", short: en ? "Interference" : "Interferência" },
                 { id: "trigonometric", label: en ? "Unit circle" : "Círculo trigonométrico", short: "Círculo S¹" },
                 { id: "gaussian", label: en ? "Gaussian projection" : "Projeção gaussiana", short: "Gaussiana z²" },
               ];
@@ -504,6 +506,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       en={en}
                     />
                   );
+                }
+                if (rep === "interference") {
+                  return <ChordInterferenceView n={n} en={en} />;
                 }
                 if (rep === "trigonometric") {
                   return (
@@ -839,6 +844,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       >
                         {en ? "Matrices" : "Matrizes"}
                       </button>
+                      <button
+                        type="button"
+                        aria-pressed={arithmeticRep === "interference"}
+                        onClick={() => {
+                          setRadii(false);
+                          if (arithmeticCompareRep === "interference") setArithmeticCompareRep(arithmeticRep);
+                          setArithmeticRep("interference");
+                        }}
+                      >
+                        {en ? "Interference" : "Interferência"}
+                      </button>
                     </div>
                     {arithmeticRep === "euclidean" && !isComparing && <div className="geo-presets geo-mobile-examples">
                       {[10, 16, 60].map(k =>
@@ -862,7 +878,16 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   </div>
                   {indicators}
                   {arithmeticRep === "euclidean" && radii && !isComparing ? (
-                    <RadiusExplorer n={n} pairs={canonicalPairs} selectNatural={setSelectedNatural} en={en} />
+                    <RadiusExplorer
+                      n={n}
+                      pairs={canonicalPairs}
+                      selectNatural={setSelectedNatural}
+                      en={en}
+                      onOpenInterference={() => {
+                        setRadii(false);
+                        setArithmeticRep("interference");
+                      }}
+                    />
                   ) : isComparing ? (
                     /* Synchronized Dual Comparison Layout: Two Representations Side by Side + Inspector Below */
                     <div className="space-y-4">
