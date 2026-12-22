@@ -4,6 +4,7 @@ import { chordBounds, type SymmetricChord } from "../../math/symmetricChords";
 import { Tool } from "./GeometryControls";
 
 export interface RadiusPlotLayers {
+  minimumRadius?: boolean;
   circles: boolean;
   chords: boolean;
   points: boolean;
@@ -645,6 +646,27 @@ export function RadiusPlot({
               </g>
             );
           })}
+
+        {layers.minimumRadius && activeChord && (() => {
+          const p = Math.sqrt(n);
+          const m = activeChord.c;
+          const green = "#6ee7b7";
+          return (
+            <g pointerEvents="none" data-testid="minimum-radius-layer">
+              <line x1={X(0)} y1={Y(0)} x2={X(p)} y2={Y(p)} stroke={green} strokeWidth={3} />
+              {!activeChord.isDegenerate && (
+                <>
+                  <line x1={X(p)} y1={Y(p)} x2={X(m)} y2={Y(m)} stroke={VIOLET} strokeWidth={2} strokeDasharray="5 4" />
+                  <circle cx={X(m)} cy={Y(m)} r={4} fill={VIOLET} />
+                  {!layers.midpoints && placeLabel("minimum-m", "M", X(m)+10, Y(m)+15, VIOLET)}
+                </>
+              )}
+              <circle cx={X(p)} cy={Y(p)} r={7} stroke={green} strokeWidth={2} fill="none" />
+              {placeLabel("minimum-p", activeChord.isDegenerate ? "P = M" : "P", X(p)-10, Y(p)-10, green, "end")}
+              {placeLabel("minimum-op", "√" + 2*n, X(p/2)-8, Y(p/2)-8, green, "end")}
+            </g>
+          );
+        })()}
 
         {/* Divisor Endpoints Layer (amber / white) */}
         {layers.points &&

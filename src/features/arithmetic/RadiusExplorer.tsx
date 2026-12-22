@@ -46,6 +46,7 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
   const [selectedChordIdx, setSelectedChordIdx] = useState<number>(0);
   const [hoveredChordIdx, setHoveredChordIdx] = useState<number | null>(null);
   const [layers, setLayers] = useState<RadiusPlotLayers>({
+    minimumRadius: true,
     circles: true,
     chords: true,
     points: true,
@@ -208,6 +209,7 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
   const chordNoun = hasCircles
     ? t("Cordas simétricas", "Symmetric chords")
     : t("Segmento simétrico", "Symmetric segment");
+  const preview = chords.find(ch => ch.pairIndex === hoveredChordIdx) ?? activeChord;
   const graphTitle = circle
     ? `n = ${n} · ${both(circle)} · C = ${coordPair(circle.h, circle.h)} · r = ${digits(circle)}`
     : activeChord
@@ -295,8 +297,31 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
             onHoverChord={(idx) => setHoveredChordIdx(idx)}
           />
 
+          {layers.minimumRadius && preview && (
+            <div className="mt-2 rounded-lg border border-emerald-400/25 bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-300" data-testid="minimum-radius">
+              <div className="flex flex-wrap justify-between gap-2 font-mono">
+                <strong className="text-emerald-300">OP = √{2*n} ≈ {show6(Math.sqrt(2*n))}</strong>
+                <span className="text-amber-300">({preview.a}, {preview.b}) · d = {preview.exactLabel}</span>
+              </div>
+              <p className="my-1">{t(
+                "P = (√n, √n) é o ponto da hipérbole positiva mais próximo da origem O. Ao trocar de par, OP permanece fixo.",
+                "P = (√n, √n) is the closest point on the positive hyperbola to the origin O. OP stays fixed when you switch pairs."
+              )}</p>
+              <div className="font-mono text-violet-200">
+                OM² = OP² + (d/2)² · {show(2 * preview.c ** 2)} = {show(2*n)} + {show(preview.k ** 2 / 2)}
+              </div>
+              <span>{preview.isDegenerate
+                ? t("M coincide com P e a corda tem comprimento zero.", "M coincides with P and the chord has zero length.")
+                : t("M é o ponto médio da corda.", "M is the chord midpoint.")}</span>
+            </div>
+          )}
+
           {/* Independent Layer Checkboxes (Section 6) */}
           <div className="rx-legend">
+            <label>
+              <input type="checkbox" checked={layers.minimumRadius} onChange={() => toggleLayer("minimumRadius")} />
+              <span className="text-emerald-300">{t("Raio mínimo", "Minimum radius")} √(2n)</span>
+            </label>
             {hasCircles && (
               <label>
                 <input
@@ -537,8 +562,8 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
                     "For n = 1, the sole divisor gives point (1, 1) on diagonal y = x with zero length. No diagonal circle exists."
                   )
                 : t(
-                    `Como ${n} é primo, há apenas o par (1, ${n}). Uma circunferência diagonal exige dois pares distintos de fatores; por isso não há círculo nem raio associado.`,
-                    `Since ${n} is prime, only pair (1, ${n}) exists. A diagonal circle requires two distinct factor pairs, so no circle or radius is defined.`
+                    `Como ${n} é primo, há apenas o par (1, ${n}). Uma circunferência diagonal exige dois pares distintos de fatores; por isso não há círculo diagonal. O raio mínimo da hipérbole continua definido.`,
+                    `Since ${n} is prime, only pair (1, ${n}) exists. A diagonal circle requires two distinct factor pairs, so there is no diagonal circle. The minimum radius of the hyperbola is still defined.`
                   )}
             </p>
           )}
