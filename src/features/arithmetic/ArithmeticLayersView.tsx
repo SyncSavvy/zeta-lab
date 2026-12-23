@@ -1,3 +1,5 @@
+import {LayerDials} from "./LayerDials";
+import {rotations,type RotationMode} from "../../math/layerRotation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildArithmeticLayersCsv,
@@ -48,6 +50,10 @@ const DENSITY_BASE: Record<CellDensity, { w: number; h: number; font: number }> 
 const DISPLAY_MODES: { id: LayerDisplayMode; pt: string; en: string }[] = [
   { id: "radical", pt: "Radical (14√2)", en: "Radical (14√2)" },
   { id: "arc", pt: "Arco (π/2)", en: "Arc (π/2)" },
+  { id: "degrees", pt: "Graus", en: "Degrees" },
+  { id: "rotation", pt: "Rotação", en: "Rotation" },
+  { id: "complex", pt: "Complexo", en: "Complex" },
+  { id: "spiral", pt: "Espiral", en: "Spiral" },
   { id: "coeff", pt: "Coeficiente (14)", en: "Coeff (14)" },
   { id: "decimal", pt: "Decimal", en: "Decimal" },
   { id: "pair", pt: "Par (a×b)", en: "Pair (a×b)" },
@@ -72,9 +78,18 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const [customEnd, setCustomEnd] = useState("60");
 
   // Display & Navigation state
-  const [displayMode, setDisplayMode] = useState<LayerDisplayMode>("radical");
+  const [displayMode, setDisplayMode] = useState<LayerDisplayMode>(() => {
+    const param = new URLSearchParams(window.location.hash.split("?")[1]).get("mode");
+    return DISPLAY_MODES.find(m => m.id === param)?.id ?? "radical";
+  });
+  useEffect(() => {
+    if (window.location.hash.split("?")[0] !== "#camadas") return;
+    const suffix = displayMode === "radical" ? "" : `&mode=${displayMode}`;
+    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}`);
+  }, [displayMode, globalN]);
   const arc = displayMode === "arc";
-  const formula = arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
+  const mode = displayMode in rotations ? displayMode as RotationMode : null;
+  const formula = mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
   const [density, setDensity] = useState<CellDensity>("normal");
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
@@ -729,7 +744,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       : undefined;
 
     const valText = formatLayerCellValue(cell, displayMode, en);
-    const measurement = arc ? `L=${valText}` : `d=${cell.exactLabel}`;
+    const measurement = mode ? valText : arc ? `L=${valText}` : `d=${cell.exactLabel}`;
 
     const style: React.CSSProperties = {
       position: "absolute",
@@ -745,7 +760,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       borderRight: `1px solid ${borderCol}`,
       borderBottom: `1px solid ${borderCol}`,
       color: textCol,
-      fontSize: arc ? Math.min(fontSize, (cellW - 5) / (0.65 * Math.max(1, valText.length))) : fontSize,
+      fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * Math.max(1, valText.length))) : fontSize,
       boxShadow: ringShadow,
       opacity: patternDim ? 0.28 : 1,
     };
@@ -1073,7 +1088,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 aria-pressed={displayMode === m.id}
                 onClick={() => {
                   setDisplayMode(m.id);
-                  if (m.id === "arc" && subView === "waves") setSubView("table");
+                  if ((m.id === "arc" || m.id in rotations) && subView === "waves") setSubView("table");
                 }}
                 className={`px-2 py-0.5 rounded border cursor-pointer transition ${
                   displayMode === m.id
@@ -1226,6 +1241,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         )}
       </div>
 
+      {mode && subView !== "waves" && <LayerDials n={selectedColumn ?? startN} start={startN} end={endN}
+        en={en} go={jumpToNatural} spiral={mode === "spiral"} />}
       {/* Main Table + Inspector Grid */}
       {(subView === "table" || subView === "split") && (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start">
@@ -1276,7 +1293,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
-                  {arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
+                  {mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
                 </span>
               </div>
             </div>
@@ -1338,7 +1355,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                         height: HEADER_MAX_ROW_H,
                       }}
                       className="flex items-center justify-between px-2 bg-[#0c1828] border-r border-[#23354f] text-cyan-300 font-mono text-[11px] font-semibold cursor-pointer hover:bg-[#112238]"
-                      title={arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
+                      title={mode ? "a = 1 · k = n − 1" : arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
                     >
                       <span>{t("Máx (a=1)", "Max (a=1)")}</span>
                     </button>
@@ -1370,7 +1387,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                             left: LEFT_COL_W + ci * cellW,
                             width: cellW,
                             height: HEADER_MAX_ROW_H,
-                            fontSize: arc ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
+                            fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
                             backgroundColor: cell.isBirth
                               ? "rgba(245, 158, 11, 0.24)"
                               : isCol
@@ -1637,6 +1654,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
           {/* Right Side Inspector */}
           <ArithmeticLayersInspector
+            mode={mode}
             arc={arc}
             selectedCell={selectedCell}
             selectedColumn={selectedColumn}

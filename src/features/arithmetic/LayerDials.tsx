@@ -1,0 +1,152 @@
+import { useState, useEffect } from "react";
+import { layerDials } from "../../math/layerRotation";
+
+export function LayerDials({
+  n,
+  start,
+  end,
+  en,
+  go,
+  spiral,
+}: {
+  n: number;
+  start: number;
+  end: number;
+  en: boolean;
+  go: (n: number, a?: number) => void;
+  spiral: boolean;
+}) {
+  const [play, setPlay] = useState(false);
+  const { dials, re, im } = layerDials(n);
+  const t = (pt: string, eng: string) => (en ? eng : pt);
+  const step = (dir: number) =>
+    n < start || n > end
+      ? start
+      : n + dir > end
+        ? start
+        : n + dir < start
+          ? end
+          : n + dir;
+  useEffect(() => {
+    if (!play) return;
+    const timer = window.setTimeout(() => go(step(1)), 800);
+    return () => window.clearTimeout(timer);
+  }, [play, n, start, end, go]);
+  return (
+    <section className="bg-[#0e1521] rounded-xl border border-[#233044] p-3 space-y-2 text-xs text-slate-300">
+      <div className="flex items-center gap-3 flex-wrap">
+        <h3 className="text-sm text-white font-semibold">
+          {t("Osciladores das camadas", "Layer oscillators")}
+        </h3>
+        <div className="flex items-center gap-2 font-mono">
+          <button
+            className="cursor-pointer"
+            aria-label={t("Anterior", "Previous")}
+            onClick={() => {
+              setPlay(false);
+              go(step(-1));
+            }}
+          >
+            ◀
+          </button>
+          <b>n = {n}</b>
+          <button
+            className="cursor-pointer"
+            aria-label={t("Próximo", "Next")}
+            onClick={() => {
+              setPlay(false);
+              go(step(1));
+            }}
+          >
+            ▶
+          </button>
+          <button
+            disabled={start === end}
+            onClick={() => setPlay(!play)}
+            className="rounded-md px-3 py-1 bg-cyan-900/60 text-cyan-200 cursor-pointer disabled:opacity-40"
+          >
+            {play ? t("Pausar", "Pause") : t("Animar", "Play")}
+          </button>
+        </div>
+        <span className="font-mono text-amber-200">
+          {t("Soma unitária", "Unit sum")} Σ iᵏ = {re} {im < 0 ? "−" : "+"}{" "}
+          {Math.abs(im)}i
+        </span>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5 max-h-64 overflow-y-auto">
+        {dials.map((d) => {
+          const k = d.k;
+          const scale = Math.max(4, 4 * Math.ceil(k / 4));
+          const r = spiral ? (27 * k) / scale : 27;
+          const turns = Math.min(k, 12);
+          const path =
+            spiral && k > 0
+              ? Array.from({ length: turns * 12 + 1 }, (_, j) => {
+                  const u = k - turns + j / 12,
+                    theta = (u * Math.PI) / 2;
+                  return (
+                    (j ? "L" : "M") +
+                    ((27 * u) / scale) * Math.cos(theta) +
+                    "," +
+                    ((-27 * u) / scale) * Math.sin(theta)
+                  );
+                }).join(" ")
+              : "";
+          return (
+            <button
+              key={d.a}
+              disabled={!d.active}
+              onClick={() => {
+                setPlay(false);
+                go(n, d.a);
+              }}
+              className={`rounded-lg p-1 font-mono text-[11px] disabled:opacity-80 [overflow-wrap:anywhere] ${d.active ? "cursor-pointer text-cyan-200 bg-cyan-950/50 border border-cyan-700/60" : "text-slate-400 bg-slate-950/50 border border-transparent"}`}
+            >
+              a={d.a} · {spiral ? d.spiral : d.complex}
+              <svg viewBox="-34 -34 68 68" className="mx-auto w-16">
+                <circle r="27" fill="none" stroke="#40506a" />
+                <path d="M-30 0H30 M0 -30V30" stroke="#334155" />
+                {path && (
+                  <path
+                    d={path}
+                    stroke="currentColor"
+                    strokeOpacity=".65"
+                    fill="none"
+                  />
+                )}
+                <g
+                  style={{
+                    transform: `rotate(${-90 * k}deg)`,
+                    transition: play && n !== start ? "transform 480ms ease-in-out" : "none",
+                  }}
+                >
+                  <line x2={r} stroke="currentColor" strokeWidth="2" />
+                  {r > 0 ? (
+                    <path
+                      d={`M${r - 6} -4 L${r + 1} 0 L${r - 6} 4Z`}
+                      fill="currentColor"
+                    />
+                  ) : (
+                    <circle r="3" fill="currentColor" />
+                  )}
+                </g>
+              </svg>
+              k={k} · T={4 * d.a}
+            </button>
+          );
+        })}
+      </div>
+      <p className="text-slate-400">
+        {t(
+          "Em ciano, camadas ocupadas. As demais mantêm a última fase e ficam fora da soma. T é o período em n.",
+          "Cyan layers are occupied. Others hold their last phase and are excluded from the sum. T is the period in n.",
+        )}
+        {spiral &&
+          t(
+            " Escala individual, até as últimas 3 voltas.",
+            " Individual scales, up to the last 3 turns.",
+          )}
+      </p>
+    </section>
+  );
+}

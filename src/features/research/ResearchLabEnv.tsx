@@ -1,3 +1,4 @@
+import { RegistryPanel } from "./RegistryPanel";
 import React, { useState } from "react";
 import type { EpistemologicalTag, ResearchExperiment } from "../../types/math";
 import { useObservatory } from "../../state/ObservatoryContext";
@@ -30,6 +31,7 @@ export const ResearchLabEnv: React.FC = () => {
     viewport,
   } = useObservatory();
 
+  const [catalog, setCatalog] = useState(window.location.hash === "#research");
   const [selectedId, setSelectedId] = useState<string>(experiments[0]?.id ?? "");
   const activeExp = experiments.find((e) => e.id === selectedId) ?? experiments[0] ?? null;
 
@@ -127,17 +129,20 @@ ${exp.references.map((r) => `- ${r}`).join("\n")}
     URL.revokeObjectURL(url);
   };
 
+  if (catalog) return <RegistryPanel back={() => setCatalog(false)} />;
+
   const patchActive = (patch: Partial<ResearchExperiment>) => {
     if (!activeExp) return;
     saveExperiment({ ...activeExp, ...patch });
   };
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#080a10] text-slate-100">
+    <div className="flex-1 flex max-sm:flex-col overflow-hidden bg-[#080a10] text-slate-100">
       {/* Left Experiments Catalogue */}
-      <aside className="w-80 shrink-0 bg-[#0d1018] border-r border-slate-800/90 flex flex-col overflow-hidden">
+      <aside className="w-full sm:w-80 shrink-0 max-sm:max-h-[44%] bg-[#0d1018] border-r border-slate-800/90 flex flex-col overflow-hidden">
         <div className="p-3.5 border-b border-slate-800/80 space-y-2.5">
           <div>
+            <button className="mb-3 w-full rounded-lg p-2 text-left text-xs text-cyan-200 border border-cyan-600/50 bg-cyan-950/40 cursor-pointer hover:bg-cyan-900/50" onClick={() => setCatalog(true)}>Biblioteca do Prime Research Lab →</button>
             <h2 className="text-sm font-semibold text-white">Research Lab</h2>
             <p className="text-[11px] text-slate-400">
               Caderno de experimentos reproduzíveis & taxonomia epistemológica

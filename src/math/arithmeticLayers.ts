@@ -1,3 +1,4 @@
+import {phase, type RotationMode} from "./layerRotation";
 /**
  * Arithmetic Layers (Camadas Aritméticas) — Pure Mathematical Core
  *
@@ -29,6 +30,7 @@ export type LayerCellState = "before_birth" | "empty" | "occupied";
 export type LayerDisplayMode =
   | "radical"
   | "arc"
+  | RotationMode
   | "coeff"
   | "decimal"
   | "pair"
@@ -426,6 +428,11 @@ export function formatLayerCellValue(
     return "";
   }
   switch (mode) {
+    case "degrees":
+    case "rotation":
+    case "complex":
+    case "spiral":
+      return phase(cell.k)[mode];
     case "radical":
       return cell.exactLabel;
     case "arc": {

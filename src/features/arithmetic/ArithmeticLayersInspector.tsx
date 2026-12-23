@@ -1,3 +1,4 @@
+import {phase,type RotationMode} from "../../math/layerRotation";
 import React, { useMemo } from "react";
 import { MathView } from "../../components/MathView";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../../math/arithmeticLayers";
 
 interface ArithmeticLayersInspectorProps {
+  mode: RotationMode | null;
   arc: boolean;
   selectedCell: { n: number; a: number } | null;
   selectedColumn: number | null;
@@ -143,6 +145,7 @@ const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean; arc: 
 };
 
 export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps> = ({
+  mode,
   arc,
   selectedCell,
   selectedColumn,
@@ -256,6 +259,13 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
               </div>
             </div>
 
+            {mode && (
+              <div className="bg-cyan-950/30 p-2 rounded-md font-mono text-cyan-200">
+                <p>θ = {cell.k}π/2 = {phase(cell.k).degrees} · {phase(cell.k).rotation}</p>
+                <p>iᵏ = {phase(cell.k).complex} · T = {4*cell.a}</p>
+                <p>k√2 · iᵏ = {phase(cell.k).spiral}</p>
+              </div>
+            )}
             {arc && (
               <div className="rounded-md border border-teal-500/30 bg-teal-950/30 px-2.5 py-2 font-mono">
                 <div className="text-teal-200">
@@ -435,7 +445,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
                     </span>
                   </span>
                   <span className={oc.isBirth ? "text-amber-300 font-semibold" : "text-cyan-300"}>
-                    {arc ? formatLayerCellValue(oc, "arc", en) : oc.exactLabel}
+                    {mode || arc ? formatLayerCellValue(oc, mode ?? "arc", en) : oc.exactLabel}
                   </span>
                 </button>
               );

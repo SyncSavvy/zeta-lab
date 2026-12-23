@@ -53,6 +53,7 @@ const WorkspaceShell: React.FC = () => {
     const openLink = () => {
       const [section, query] = window.location.hash.split("?");
       if (section === "#dynamics") setEnv("dynamics");
+      if (section === "#research") setEnv("research");
       if (section === "#raios" || section === "#plano" || section === "#camadas") {
         const n = Number(new URLSearchParams(query).get("n"));
         setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
