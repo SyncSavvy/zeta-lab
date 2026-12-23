@@ -39,3 +39,25 @@ export function layerDials(n: number) {
   }
   return { dials, re, im };
 }
+
+
+export type LayerDial = ReturnType<typeof layerDials>["dials"][number];
+export type VectorOrigin = "chain" | "common";
+export type LayerVectorScope = "occupied" | "born";
+
+/** Exact unit vectors from the table; no floating-point trigonometry. */
+export function layerVectorPath(
+  dials: readonly LayerDial[],
+  origin: VectorOrigin = "chain",
+  scope: LayerVectorScope = "occupied",
+) {
+  let re = 0, im = 0;
+  const steps = dials.filter(d => scope === "born" || d.active).map(d => {
+    const from = origin === "chain" ? { x: re, y: im } : { x: 0, y: 0 };
+    re += d.x;
+    im += d.y;
+    const to = { x: from.x + d.x, y: from.y + d.y };
+    return { a: d.a, active: d.active, from, to };
+  });
+  return { steps, re, im, length: Math.hypot(re, im) };
+}

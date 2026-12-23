@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { layerDials } from "../../math/layerRotation";
+import { LayerOrbitalPaths } from "./LayerOrbitalPaths";
 
 export function LayerDials({
   n,
@@ -73,6 +74,7 @@ export function LayerDials({
           {Math.abs(im)}i
         </span>
       </div>
+      <LayerOrbitalPaths dials={dials} en={en} animate={play && n !== start} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5 max-h-64 overflow-y-auto">
         {dials.map((d) => {
           const k = d.k;
