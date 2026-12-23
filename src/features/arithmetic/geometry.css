@@ -94,7 +94,7 @@
 .rx-stage, .rx-detail, .rx-distribution, .rx-empty {
   border-radius: 14px; background: var(--panel); border: 1px solid var(--line); min-width: 0;
 }
-.rx-stage { overflow: hidden; position: sticky; top: 8px; }
+.rx-stage { overflow: hidden; }
 .rx-tools, .rx-heading, .rx-filter, .rx-proof summary, .rx-reference { justify-content: space-between; }
 .rx-tools { padding: 11px 16px; border-bottom: 1px solid var(--line); gap: 4px; }
 .rx-actions { gap: 4px; }
@@ -172,7 +172,6 @@
 }
 @container (max-width: 830px) {
   .rx { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .rx-stage { position: static; }
   .rx-side { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 12px; }
   .rx-plot { height: clamp(325px, 75cqw, 520px); }
   .rx-expanded .rx-plot { height: clamp(360px, 100dvh - 195px, 100cqw); }
@@ -277,7 +276,6 @@
 }
 .number-reason strong { color: #eaf8ff; }
 .number-indicators:has(.number-reason:not([hidden])) { position: relative; }
-.rx:not(.rx-expanded) .rx-stage { top: 56px; }
 .rx:not(.rx-expanded) .rx-plot { height: clamp(375px, 100dvh - 394px, 830px); }
 @container (max-width: 1080px) {
   .number-flags { justify-content: space-evenly; gap: 2px; padding-inline: 4px; font-size: 12px; }

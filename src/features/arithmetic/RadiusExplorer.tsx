@@ -51,6 +51,7 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
     chords: true,
     points: true,
     lengths: true,
+    extendedLength: false,
     midpoints: false,
     pythagoras: false,
     pythagorasMirror: false,
@@ -297,6 +298,17 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
             onHoverChord={(idx) => setHoveredChordIdx(idx)}
           />
 
+          <div className="flex flex-wrap justify-between gap-2 px-3 py-2 text-xs text-slate-400">
+            <span>{t("Roda para zoom · Arraste para mover · Clique duplo para enquadrar",
+              "Wheel to zoom · Drag to pan · Double-click to fit")}</span>
+            {layers.extendedLength && preview && (
+              <strong className="font-mono text-yellow-300">
+                {preview.isDegenerate ? t("Tangente", "Tangent") : coordPair(preview.a, preview.b)}
+                {" · "}x + y = {preview.a + preview.b}
+                {" · "}L = {preview.a + preview.b}√2 ≈ {show6((preview.a + preview.b) * Math.SQRT2)}
+              </strong>
+            )}
+          </div>
           {layers.minimumRadius && preview && (
             <div className="mt-2 rounded-lg border border-emerald-400/25 bg-slate-950/70 p-3 text-xs leading-relaxed text-slate-300" data-testid="minimum-radius">
               <div className="flex flex-wrap justify-between gap-2 font-mono">
@@ -343,6 +355,10 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
             <label>
               <input type="checkbox" checked={layers.lengths} onChange={() => toggleLayer("lengths")} />
               {t("Comprimentos", "Lengths")}
+            </label>
+            <label>
+              <input type="checkbox" checked={layers.extendedLength} onChange={() => toggleLayer("extendedLength")} />
+              <span className="text-yellow-300">{t("Comprimento prolongado", "Extended length")}</span>
             </label>
             <label>
               <input

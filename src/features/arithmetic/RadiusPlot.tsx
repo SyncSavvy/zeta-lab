@@ -9,6 +9,7 @@ export interface RadiusPlotLayers {
   chords: boolean;
   points: boolean;
   lengths: boolean;
+  extendedLength: boolean;
   midpoints: boolean;
   pythagoras: boolean;
   pythagorasMirror: boolean;
@@ -164,13 +165,15 @@ export function RadiusPlot({
   useEffect(() => {
     const el = svgRef.current!;
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return;
+      if (!event.deltaY || event.shiftKey) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientHeight : 1;
+      const delta = Math.max(-160, Math.min(160, event.deltaY * unit));
       event.preventDefault();
       const rect = el.getBoundingClientRect();
       const dx = event.clientX - rect.left - rect.width / 2;
       const dy = event.clientY - rect.top - rect.height / 2;
       setView((v) => {
-        const zoom = clamp(v.zoom * Math.exp(-event.deltaY * 0.004));
+        const zoom = clamp(v.zoom * Math.exp(-delta * 0.002));
         return {
           zoom,
           x: dx + ((v.x - dx) * zoom) / v.zoom,
@@ -302,6 +305,7 @@ export function RadiusPlot({
         fontFamily="'JetBrains Mono', ui-monospace, monospace"
         fontSize={labelSize}
         style={{ touchAction: view.zoom === 1 ? "pan-y" : "none", cursor: "grab" }}
+        onDoubleClick={() => setView(home)}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -527,6 +531,22 @@ export function RadiusPlot({
                   )}
                 </>
               )}
+            </g>
+          );
+        })()}
+
+        {layers.extendedLength && activeChord && (() => {
+          // x + y = a + b also gives the tangent when a = b.
+          const sum = activeChord.a + activeChord.b;
+          const color = "#fde047";
+          return (
+            <g pointerEvents="none" data-testid="extended-chord">
+              <line x1={X(0)} y1={Y(sum)} x2={X(sum)} y2={Y(0)}
+                stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+              <circle cx={X(0)} cy={Y(sum)} r={4} fill={color} />
+              <circle cx={X(sum)} cy={Y(0)} r={4} fill={color} />
+              {placeLabel("ext-y", `(0, ${sum})`, X(0) + 9, Y(sum) - 8, color, "start")}
+              {placeLabel("ext-x", `(${sum}, 0)`, X(sum) + 9, Y(0) - 8, color, "start")}
             </g>
           );
         })()}
