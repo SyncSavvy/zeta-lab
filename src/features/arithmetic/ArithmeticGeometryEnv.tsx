@@ -1,3 +1,4 @@
+import { PairLattice } from "./PairLattice";
 import React, { useEffect, useMemo, useState } from "react";
 import { useObservatory } from "../../state/ObservatoryContext";
 import {
@@ -117,20 +118,24 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const divisores = useMemo(() => getDivisores(n), [n]);
   const pares = useMemo(() => getParesDivisores(n), [n]);
   const canonicalPairs = useMemo(() => getCanonicalDivisorPairs(n), [n]);
-  const activePair = canonicalPairs[selectedPairIndex] ?? canonicalPairs[0];
+  const [previewIndex, preview] = useState<number | null>(null);
+  const activePair = canonicalPairs[previewIndex ?? selectedPairIndex] ?? canonicalPairs[0];
 
   // Freely movable triangle vertex synced to activePair when n or pair changes
-  const [trianglePoint, setTrianglePoint] = useState<TrianglePoint2D>(() => ({
+  const [storedPoint, setTrianglePoint] = useState<TrianglePoint2D>(() => ({
     x: activePair?.d ?? 1,
     y: activePair?.dBar ?? n,
   }));
 
   useEffect(() => {
-    if (activePair) {
-      setTrianglePoint({ x: activePair.d, y: activePair.dBar });
+    preview(null);
+    const pair = canonicalPairs[selectedPairIndex] ?? canonicalPairs[0];
+    if (pair) {
+      setTrianglePoint({ x: pair.d, y: pair.dBar });
     }
-  }, [n, activePair?.d, activePair?.dBar]);
+  }, [n, selectedPairIndex]);
 
+  const trianglePoint = previewIndex !== null && activePair ? {x: activePair.d, y: activePair.dBar} : storedPoint;
   const isExactActivePair =
     !!activePair &&
     Math.abs(trianglePoint.x - activePair.d) < 1e-4 &&
@@ -480,7 +485,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   return (
                     <DivisorGeometry2D
                       n={n}
-                      selectedPairIndex={selectedPairIndex}
+                      selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}
                       trianglePoint={trianglePoint}
                       onTrianglePointChange={setTrianglePoint}
@@ -491,7 +496,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   return (
                     <OrthogonalCircleFamilyView
                       n={n}
-                      selectedPairIndex={selectedPairIndex}
+                      selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}
                       onTrianglePointChange={setTrianglePoint}
                       en={en}
@@ -502,7 +507,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   return (
                     <MultiplicativeSpaceView
                       n={n}
-                      selectedPairIndex={selectedPairIndex}
+                      selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}
                       onTrianglePointChange={setTrianglePoint}
                       onSelectNatural={setSelectedNatural}
@@ -527,7 +532,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   return (
                     <TrigonometricCircleView
                       n={n}
-                      selectedPairIndex={selectedPairIndex}
+                      selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}
                       trianglePoint={trianglePoint}
                       onTrianglePointChange={setTrianglePoint}
@@ -538,7 +543,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   return (
                     <GaussianDoubleAngleView
                       n={n}
-                      selectedPairIndex={selectedPairIndex}
+                      selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}
                       onTrianglePointChange={setTrianglePoint}
                     />
@@ -547,7 +552,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 return (
                   <HyperbolicLogView
                     n={n}
-                    selectedPairIndex={selectedPairIndex}
+                    selectedPairIndex={activePair?.index ?? 0}
                     onSelectPairIndex={setSelectedPairIndex}
                     onTrianglePointChange={setTrianglePoint}
                     onSelectNatural={setSelectedNatural}
@@ -565,7 +570,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       : "space-y-4"
                   }
                 >
-                  <OrbitalModel3D n={n} selectedPairIndex={selectedPairIndex} />
+                  <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} />
 
                   {/* Selected Divisor Pair & Live Movable Triangle Card (Reference Layout + Unified Invariants) */}
                   {activePair && (
@@ -594,6 +599,10 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                           return (
                             <button
                               key={`${pair.d}-${pair.dBar}`}
+                              onMouseEnter={() => preview(pair.index)}
+                              onMouseLeave={() => preview(null)}
+                              onFocus={() => preview(pair.index)}
+                              onBlur={() => preview(null)}
                               type="button"
                               onClick={() => {
                                 setSelectedPairIndex(pair.index);
@@ -627,6 +636,12 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                           );
                         })}
                       </div>
+
+                      <PairLattice n={n} pairs={canonicalPairs} active={activePair} en={en}
+                        preview={preview} select={pair => {
+                          setSelectedPairIndex(pair.index);
+                          setTrianglePoint({ x: pair.d, y: pair.dBar });
+                        }} />
 
                       {/* Prominent Pythagorean Triple Callout Banner when active pair is Pythagorean */}
                       {isExactActivePair && activePair.isPythagorean && activePair.pythagoreanC !== null && (
@@ -915,7 +930,14 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   ) : arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing ? (
                     <ArithmeticLayersView
                       globalN={n}
-                      onSelectGlobalN={setSelectedNatural}
+                      initialLayer={canonicalPairs[selectedPairIndex]?.d ?? 1}
+                      onSelectGlobalN={(value, layer) => {
+                        setSelectedNatural(value);
+                        if (layer) {
+                          const pair = getCanonicalDivisorPairs(value).find(p => p.d === layer);
+                          if (pair) setSelectedPairIndex(pair.index);
+                        }
+                      }}
                       en={en}
                     />
                   ) : isComparing ? (
@@ -961,13 +983,13 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(310px,0.85fr)] gap-4 items-start">
                   <DivisorGeometry2D
                     n={n}
-                    selectedPairIndex={selectedPairIndex}
+                    selectedPairIndex={activePair?.index ?? 0}
                     onSelectPairIndex={setSelectedPairIndex}
                     trianglePoint={trianglePoint}
                     onTrianglePointChange={setTrianglePoint}
                   />
                   <div className="space-y-4">
-                    <OrbitalModel3D n={n} selectedPairIndex={selectedPairIndex} />
+                    <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} />
                     <SolutionsCards pares={pares} />
                   </div>
                 </div>

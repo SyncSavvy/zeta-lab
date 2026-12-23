@@ -44,7 +44,6 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
-  { id: "dynamics", icon: "𝕋", key: "navDynamics" },
 ];
 
 const WorkspaceShell: React.FC = () => {

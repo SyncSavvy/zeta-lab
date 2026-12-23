@@ -30,7 +30,8 @@ type PatternHighlight =
 
 interface ArithmeticLayersViewProps {
   globalN: number;
-  onSelectGlobalN: (n: number) => void;
+  initialLayer: number;
+  onSelectGlobalN: (n: number, layer?: number) => void;
   en: boolean;
 }
 
@@ -56,6 +57,7 @@ const DISPLAY_MODES: { id: LayerDisplayMode; pt: string; en: string }[] = [
 
 export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   globalN,
+  initialLayer,
   onSelectGlobalN,
   en,
 }) => {
@@ -290,7 +292,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   // Smooth jump to natural number n (auto-expanding range if necessary)
   const jumpToNatural = useCallback(
-    (targetN: number, targetLayer?: number) => {
+    (targetN: number, targetLayer?: number, notify = true) => {
       const safe = Math.max(1, Math.min(100_000, Math.floor(targetN)));
       let nextStart = startN;
       let nextEnd = endN;
@@ -337,9 +339,9 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       } else {
         setSelectedCell({ n: safe, a: 1 });
       }
-      if (syncGlobal) {
+      if (syncGlobal && notify) {
         prevGlobalRef.current = safe;
-        onSelectGlobalN(safe);
+        onSelectGlobalN(safe, targetLayer);
       }
 
       requestAnimationFrame(() => {
@@ -358,6 +360,11 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     },
     [startN, endN, hidePrimes, syncGlobal, onSelectGlobalN, cellW, cellH, stickyHeaderH]
   );
+
+  // Restore the plane selection once without resetting the global pair.
+  useEffect(() => {
+    if (globalN <= 100_000) jumpToNatural(globalN, initialLayer, false);
+  }, []);
 
   // Sync incoming globalN changes when syncGlobal is active
   useEffect(() => {
@@ -448,7 +455,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     setSelectedLayer(a);
     if (syncGlobal) {
       prevGlobalRef.current = n;
-      onSelectGlobalN(n);
+      onSelectGlobalN(n, a);
     }
   };
 
