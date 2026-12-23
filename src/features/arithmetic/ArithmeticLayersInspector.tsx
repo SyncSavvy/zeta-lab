@@ -3,6 +3,7 @@ import { MathView } from "../../components/MathView";
 import {
   evaluateLayerCell,
   formatDecimal6,
+  formatLayerCellValue,
   getColumnSummary,
   getLayerColor,
   getNearestOccupiedInLayer,
@@ -10,6 +11,7 @@ import {
 } from "../../math/arithmeticLayers";
 
 interface ArithmeticLayersInspectorProps {
+  arc: boolean;
   selectedCell: { n: number; a: number } | null;
   selectedColumn: number | null;
   selectedLayer: number | null;
@@ -23,8 +25,9 @@ interface ArithmeticLayersInspectorProps {
   onHighlightK: (k: number) => void;
 }
 
-const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean }> = ({
+const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean; arc: boolean }> = ({
   cell,
+  arc,
   en,
 }) => {
   if (cell.state !== "occupied" || cell.b === null || cell.c === null) return null;
@@ -62,7 +65,7 @@ const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean }> = (
   return (
     <div className="bg-[#080d17] border border-slate-800/90 rounded-lg p-2">
       <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1 px-1">
-        <span>{en ? "Symmetric chord (1:1)" : "Corda simétrica (1:1)"}</span>
+        <span>{arc ? (en ? "90° arc and chord" : "Arco de 90° e corda") : en ? "Symmetric chord (1:1)" : "Corda simétrica (1:1)"}</span>
         <span className="text-amber-300">d = {exactLabel}</span>
       </div>
       <svg
@@ -87,6 +90,12 @@ const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean }> = (
         {/* Hyperbola xy = n */}
         {hyperbolaPath && (
           <path d={hyperbolaPath} fill="none" stroke="#38bdf8" strokeOpacity="0.6" strokeWidth="1.2" />
+        )}
+        {arc && !isBirth && (
+          <g>
+            <path d={`M ${ax} ${ay} V ${by} H ${bx}`} stroke="#64748b" strokeDasharray="3 3" fill="none" />
+            <path d={`M ${ax} ${ay} A ${bx-ax} ${bx-ax} 0 0 1 ${bx} ${by}`} stroke="#5eead4" strokeWidth="2.2" fill="none" />
+          </g>
         )}
         {/* Symmetric chord */}
         {!isBirth && (
@@ -134,6 +143,7 @@ const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean }> = (
 };
 
 export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps> = ({
+  arc,
   selectedCell,
   selectedColumn,
   selectedLayer,
@@ -198,7 +208,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
                 </span>
                 {cell.isBirth && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-semibold">
-                    {t("Nascimento (d = 0)", "Birth (d = 0)")}
+                    {t("Nascimento", "Birth")} ({arc ? "L" : "d"} = 0)
                   </span>
                 )}
               </div>
@@ -246,6 +256,18 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
               </div>
             </div>
 
+            {arc && (
+              <div className="rounded-md border border-teal-500/30 bg-teal-950/30 px-2.5 py-2 font-mono">
+                <div className="text-teal-200">
+                  {t("Arco de 90°", "90° arc")} · L = {formatLayerCellValue(cell, "arc", en)}
+                  {cell.k > 0 && ` ≈ ${formatDecimal6(cell.k * Math.PI / 2, en)}`}
+                </div>
+                <div className="text-[11px] text-slate-300">
+                  {t("Centro", "Center")} ({cell.a},{cell.a}) · {t("raio", "radius")} k = {cell.k}
+                </div>
+              </div>
+            )}
+
             {/* Fundamental identity n = c² - d²/8 */}
             <div className="bg-[#090f1a] border border-slate-800/90 rounded-lg p-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-[10px] text-slate-400">
@@ -268,7 +290,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
               </div>
             </div>
 
-            <MiniChordDiagram cell={cell} en={en} />
+            <MiniChordDiagram arc={arc} cell={cell} en={en} />
           </div>
         ) : cell.state === "empty" ? (
           (() => {
@@ -413,7 +435,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
                     </span>
                   </span>
                   <span className={oc.isBirth ? "text-amber-300 font-semibold" : "text-cyan-300"}>
-                    {oc.exactLabel}
+                    {arc ? formatLayerCellValue(oc, "arc", en) : oc.exactLabel}
                   </span>
                 </button>
               );
@@ -451,14 +473,14 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
           </div>
           <div className="text-[11px] font-mono text-slate-400 space-y-0.5">
             <div>
-              {t("Nascimento", "Birth")}: n = {selectedLayer}² = {selectedLayer * selectedLayer} (d = 0)
+              {t("Nascimento", "Birth")}: n = {selectedLayer}² = {selectedLayer * selectedLayer} ({arc ? "L" : "d"} = 0)
             </div>
             <div>
               {t("Progressão", "Progression")}: n = {selectedLayer * selectedLayer} + {selectedLayer}k ·{" "}
               {t("Vazios entre ocupações", "Empty gap")}: {selectedLayer - 1}
             </div>
             <div>
-              {t("Recorrência", "Recurrence")}: D_{selectedLayer}(n + {selectedLayer}) = D_{selectedLayer}(n) + √2
+              {t("Recorrência", "Recurrence")}: {arc ? "L" : "D"}_{selectedLayer}(n + {selectedLayer}) = {arc ? "L" : "D"}_{selectedLayer}(n) + {arc ? "π/2" : "√2"}
             </div>
           </div>
           <button

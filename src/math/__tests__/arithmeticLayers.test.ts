@@ -178,3 +178,23 @@ describe("Arithmetic Layers (Camadas Aritméticas) — Mathematical Validation",
     expect(rows[2]).toBe("16,5,3,0,1,15√2,6√2,,0");
   });
 });
+
+describe("Quarter-circle display", () => {
+  const arc = (n: number, a: number) => formatLayerCellValue(evaluateLayerCell(n, a), "arc", false);
+
+  it("reduces multiples of π/2 in the top row", () => {
+    expect(Array.from({ length: 12 }, (_, i) => arc(i + 1, 1))).toEqual([
+      "0", "π/2", "π", "3π/2", "2π", "5π/2", "3π", "7π/2", "4π", "9π/2", "5π", "11π/2",
+    ]);
+  });
+
+  it("preserves pre-birth and empty cells while distinguishing zero", () => {
+    expect([3, 4, 5, 6, 8, 10, 12].map(n => arc(n, 2))).toEqual(["", "0", "", "π/2", "π", "3π/2", "2π"]);
+    expect(arc(9, 3)).toBe("0");
+    expect(arc(12, 3)).toBe("π/2");
+  });
+
+  it("exports the same arc lengths to CSV", () => {
+    expect(buildArithmeticLayersCsv(12, 12, 3, "arc", false)).toContain("11π/2,2π,π/2");
+  });
+});

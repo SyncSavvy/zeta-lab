@@ -28,6 +28,7 @@ export type LayerCellState = "before_birth" | "empty" | "occupied";
 
 export type LayerDisplayMode =
   | "radical"
+  | "arc"
   | "coeff"
   | "decimal"
   | "pair"
@@ -427,6 +428,13 @@ export function formatLayerCellValue(
   switch (mode) {
     case "radical":
       return cell.exactLabel;
+    case "arc": {
+      // Quarter circle centered at (a,a), radius k = b - a.
+      const k = cell.k;
+      if (k === 0) return "0";
+      if (k % 2 === 0) return k === 2 ? "π" : `${k / 2}π`;
+      return k === 1 ? "π/2" : `${k}π/2`;
+    }
     case "coeff":
       return String(cell.k);
     case "decimal": {

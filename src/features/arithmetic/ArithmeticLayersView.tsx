@@ -47,6 +47,7 @@ const DENSITY_BASE: Record<CellDensity, { w: number; h: number; font: number }> 
 
 const DISPLAY_MODES: { id: LayerDisplayMode; pt: string; en: string }[] = [
   { id: "radical", pt: "Radical (14√2)", en: "Radical (14√2)" },
+  { id: "arc", pt: "Arco (π/2)", en: "Arc (π/2)" },
   { id: "coeff", pt: "Coeficiente (14)", en: "Coeff (14)" },
   { id: "decimal", pt: "Decimal", en: "Decimal" },
   { id: "pair", pt: "Par (a×b)", en: "Pair (a×b)" },
@@ -72,6 +73,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   // Display & Navigation state
   const [displayMode, setDisplayMode] = useState<LayerDisplayMode>("radical");
+  const arc = displayMode === "arc";
+  const formula = arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
   const [density, setDensity] = useState<CellDensity>("normal");
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
@@ -516,7 +519,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     const firstN = colToN(cols[0]);
     const lastN = colToN(cols[cols.length - 1]);
     ctx.fillText(
-      `${t("Camadas Aritméticas", "Arithmetic Layers")} · D_a(n) = (n/a − a)√2 · n = ${firstN}..${lastN}`,
+      `${t("Camadas Aritméticas", "Arithmetic Layers")} · ${formula} · n = ${firstN}..${lastN}`,
       padX,
       24
     );
@@ -554,7 +557,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       ctx.fillText(
         displayMode === "dots" ? "•" : formatLayerCellValue(topCell, displayMode, en) || topCell.exactLabel,
         cx + cellW / 2,
-        y0 + 21
+        y0 + 21, cellW - 4
       );
 
       ctx.strokeRect(cx, yNat, cellW, HEADER_NAT_ROW_H);
@@ -574,7 +577,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       ctx.strokeRect(x0, ry, LEFT_COL_W, cellH);
       ctx.fillStyle = color;
       ctx.font = "600 11px JetBrains Mono, monospace";
-      ctx.fillText(`a=${a} (${a * a})`, x0 + 8, ry + cellH / 2 + 4);
+      ctx.fillText(`a=${a} (${a * a})`, x0 + 8, ry + cellH / 2 + 4, cellW - 4);
 
       ctx.textAlign = "center";
       cols.forEach((ci, idx) => {
@@ -604,7 +607,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
           } else {
             ctx.fillStyle = cell.isBirth ? "#fde68a" : "#e2e8f0";
             ctx.font = `${cell.isBirth ? "700" : "500"} 10.5px JetBrains Mono, monospace`;
-            ctx.fillText(formatLayerCellValue(cell, displayMode, en), cx + cellW / 2, ry + cellH / 2 + 4);
+            ctx.fillText(formatLayerCellValue(cell, displayMode, en), cx + cellW / 2, ry + cellH / 2 + 4, cellW - 4);
           }
         }
       });
@@ -726,6 +729,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       : undefined;
 
     const valText = formatLayerCellValue(cell, displayMode, en);
+    const measurement = arc ? `L=${valText}` : `d=${cell.exactLabel}`;
 
     const style: React.CSSProperties = {
       position: "absolute",
@@ -741,7 +745,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       borderRight: `1px solid ${borderCol}`,
       borderBottom: `1px solid ${borderCol}`,
       color: textCol,
-      fontSize,
+      fontSize: arc ? Math.min(fontSize, (cellW - 5) / (0.65 * Math.max(1, valText.length))) : fontSize,
       boxShadow: ringShadow,
       opacity: patternDim ? 0.28 : 1,
     };
@@ -756,14 +760,14 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         style={style}
         aria-label={`n=${n}, a=${a}, ${
           cell.state === "occupied"
-            ? `d=${cell.exactLabel}`
+            ? measurement
             : cell.state === "empty"
             ? t("vazia", "empty")
             : t("antes do nascimento", "before birth")
         }`}
         title={
           cell.state === "occupied"
-            ? `n=${n} · a=${a} · ${cell.pairLabel} · d=${cell.exactLabel}`
+            ? `n=${n} · a=${a} · ${cell.pairLabel} · ${measurement}`
             : cell.state === "empty"
             ? `n=${n} · a=${a} · ${n} mod ${a} = ${cell.remainder} (${t("vazia", "empty")})`
             : `n=${n} < ${a}²=${cell.birthN} (${t("pré-nascimento", "before birth")})`
@@ -871,7 +875,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               {t("Camadas Aritméticas", "Arithmetic Layers")}
             </h2>
             <span className="font-mono text-[11px] text-cyan-300 bg-cyan-500/10 border border-cyan-500/25 rounded px-2 py-0.5">
-              D_a(n) = (n/a − a)√2 · n = a² + ak
+              {formula} · n = a² + ak
             </span>
           </div>
 
@@ -1066,7 +1070,11 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               <button
                 key={m.id}
                 type="button"
-                onClick={() => setDisplayMode(m.id)}
+                aria-pressed={displayMode === m.id}
+                onClick={() => {
+                  setDisplayMode(m.id);
+                  if (m.id === "arc" && subView === "waves") setSubView("table");
+                }}
                 className={`px-2 py-0.5 rounded border cursor-pointer transition ${
                   displayMode === m.id
                     ? "bg-indigo-500/20 border-indigo-400/50 text-indigo-200 font-semibold"
@@ -1133,7 +1141,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   ["no_internal", t("Sem camadas internas", "No internal layers")],
                   ["high_occupancy", t("Muitas ocupações (≥4)", "High occupancy (≥4)")],
                   ["simultaneous", t("Camadas simultâneas", "Simultaneous layers")],
-                  ["constant_k", t("Comprimento k√2", "Constant length k√2")],
+                  ["constant_k", arc ? t("Arco kπ/2", "Arc kπ/2") : t("Comprimento k√2", "Constant length k√2")],
                   ["first_last", t("1ª e última ocupação", "First & last hit")],
                   ["empty_runs", t("Espaços vazios", "Empty gaps")],
                 ] as [PatternHighlight, string][]
@@ -1155,7 +1163,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
             {patternMode === "constant_k" && (
               <div className="flex flex-wrap items-center gap-2 font-mono pt-1 border-t border-slate-800/80">
-                <span className="text-amber-300">n = a² + ak · d = k√2:</span>
+                <span className="text-amber-300">n = a² + ak · {arc ? "L = kπ/2" : "d = k√2"}:</span>
                 {[0, 1, 2, 3, 4, 5].map((kv) => (
                   <button
                     key={kv}
@@ -1268,7 +1276,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-amber-300">
                   <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
-                  {t("d = 0 (n = a²)", "d = 0 (n = a²)")}
+                  {arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
                 </span>
               </div>
             </div>
@@ -1330,7 +1338,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                         height: HEADER_MAX_ROW_H,
                       }}
                       className="flex items-center justify-between px-2 bg-[#0c1828] border-r border-[#23354f] text-cyan-300 font-mono text-[11px] font-semibold cursor-pointer hover:bg-[#112238]"
-                      title={t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
+                      title={arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
                     >
                       <span>{t("Máx (a=1)", "Max (a=1)")}</span>
                     </button>
@@ -1362,7 +1370,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                             left: LEFT_COL_W + ci * cellW,
                             width: cellW,
                             height: HEADER_MAX_ROW_H,
-                            fontSize,
+                            fontSize: arc ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
                             backgroundColor: cell.isBirth
                               ? "rgba(245, 158, 11, 0.24)"
                               : isCol
@@ -1629,6 +1637,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
           {/* Right Side Inspector */}
           <ArithmeticLayersInspector
+            arc={arc}
             selectedCell={selectedCell}
             selectedColumn={selectedColumn}
             selectedLayer={selectedLayer}
