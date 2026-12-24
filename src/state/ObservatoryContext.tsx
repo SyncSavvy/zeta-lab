@@ -749,6 +749,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       "research",
       "phases",
       "dynamics",
+      "modular",
     ];
     setEnv(validEnvs.includes(exp.environment) ? exp.environment : "observatory");
   }, []);
