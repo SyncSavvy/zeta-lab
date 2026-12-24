@@ -35,6 +35,8 @@ const ArithmeticPhaseEnv = React.lazy(() =>
   }))
 );
 
+const ModularGeometryEnv = React.lazy(() => import("./features/modular/ModularGeometryEnv"));
+
 const PrimeDynamics = React.lazy(() => import("./features/dynamics/PrimeDynamics"));
 
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
@@ -44,6 +46,7 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
+  { id: "modular", icon: "▦", key: "navModular" },
 ];
 
 const WorkspaceShell: React.FC = () => {
@@ -54,6 +57,7 @@ const WorkspaceShell: React.FC = () => {
       const [section, query] = window.location.hash.split("?");
       if (section === "#dynamics") setEnv("dynamics");
       if (section === "#research") setEnv("research");
+      if (section === "#modular") setEnv("modular");
       if (section === "#raios" || section === "#plano" || section === "#camadas") {
         const n = Number(new URLSearchParams(query).get("n"));
         setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
@@ -180,6 +184,7 @@ const WorkspaceShell: React.FC = () => {
           {env === "research" && <ResearchLabEnv />}
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}
+          {env === "modular" && <ModularGeometryEnv />}
         </Suspense>
       </main>
 
