@@ -114,7 +114,8 @@ export type WorkspaceEnv =
   | "trigonometry"
   | "research"
   | "phases"
-  | "dynamics";
+  | "dynamics"
+  | "modular";
 
 export type Language = "pt" | "en";
 
