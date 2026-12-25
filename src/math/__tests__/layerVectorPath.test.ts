@@ -88,3 +88,14 @@ describe("manual layer transitions", () => {
     }
   });
 });
+
+it("keeps the second fixed arrow pointing east throughout 4 → 5 → 4", () => {
+  for (const [fromN, n] of [[4, 5], [5, 4]]) {
+    for (const t of [0, 0.5, 1]) {
+      const { steps } = layerVectorPath(layerDials(n).dials, "chain", "born", false, t, fromN);
+      expect(steps[1].from).toEqual(steps[0].to);
+      expect(steps[1].to.x - steps[1].from.x).toBeCloseTo(1);
+      expect(steps[1].to.y).toBe(steps[1].from.y);
+    }
+  }
+});

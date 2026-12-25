@@ -37,8 +37,10 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
   const [rotating, setRotating] = useState(true);
   const moving = origin === "chain" && rotating;
   const [movingScope, setMovingScope] = useState<LayerVectorScope>("born");
-  const [fixedScope, setFixedScope] = useState<LayerVectorScope>("occupied");
-  const [scope, setScope] = moving ? [movingScope, setMovingScope] : [fixedScope, setFixedScope];
+  const [fixedScope, setFixedScope] = useState<LayerVectorScope>("born");
+  const [commonScope, setCommonScope] = useState<LayerVectorScope>("occupied");
+  const [scope, setScope] = moving ? [movingScope, setMovingScope]
+    : origin === "chain" ? [fixedScope, setFixedScope] : [commonScope, setCommonScope];
   const n = dials[0].k + 1;
   const previous = useRef(n);
   const [previousN, setPreviousN] = useState(n);
@@ -135,7 +137,7 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
           {gridY.map(i => <line key={i} y1={cy + i * scale * gridStride} y2={cy + i * scale * gridStride} x1={10} x2={350} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
           <Arrow from={p({x:0,y:0})} to={p({x:result.re,y:result.im})} stroke="#f8fafc" dashed />
           {result.steps.map(s => <g key={s.a} opacity={previousN < s.a * s.a ? progress : 1}><title>{`a=${s.a} · (${fmt(s.from.x)},${fmt(s.from.y)}) → (${fmt(s.to.x)},${fmt(s.to.y)})`}</title>
-            <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={moving || s.active ? 1 : 0.5} /></g>)}
+            <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={origin === "chain" || s.active ? 1 : 0.5} /></g>)}
           <circle cx={cx} cy={cy} r="3" fill="#f8fafc" />
           <text x={cx+7} y={cy+12} fontSize="10" fill="#e2e8f0">0</text>
         </svg>
@@ -147,6 +149,9 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
         {moving ? <p className="text-slate-400">{t(
           "Cada seta nasce para a direita e acompanha os giros das anteriores, mesmo entre ocupações. O tracejado liga a origem à ponta.",
           "Each arrow starts pointing right and follows earlier turns even between hits. The dashed line connects the origin to the tip."
+        )}</p> : origin === "chain" ? <p className="text-slate-400">{t(
+          "Cada seta começa na ponta da anterior e mantém a direção da sua própria camada. O tracejado indica a resultante.",
+          "Each arrow starts at the previous tip and keeps its own layer’s direction. The dashed line shows the resultant."
         )}</p> : <p className="text-slate-400">{t("Cada passo mede 1. Tracejado = resultante. Trocar a origem não altera R.", "Each step has length 1. Dashed = resultant. Changing origin does not change R.")}</p>}
         {!moving && scope === "born" && <p className="text-amber-200">{t("Inclui fases retidas das camadas vazias; não é a soma canônica da tabela.", "Includes held phases of empty layers; not the canonical table sum.")}</p>}
       </div>
