@@ -20,6 +20,8 @@ export function LayerDials({
 }) {
   const [play, setPlay] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [invalidDraft, setInvalidDraft] = useState(false);
   const { dials, re, im } = layerDials(n);
   const partialSum = dials.reduce((sum, { a }) => sum + 1 / (a * a), 0);
   const t = (pt: string, eng: string) => (en ? eng : pt);
@@ -36,41 +38,92 @@ export function LayerDials({
     const timer = window.setTimeout(() => go(step(1)), 900 / speed);
     return () => window.clearTimeout(timer);
   }, [play, n, start, end, go, speed]);
+  useEffect(() => {
+    setDraft(null);
+    setInvalidDraft(false);
+  }, [n]);
+  const resetDraft = () => {
+    setDraft(null);
+    setInvalidDraft(false);
+  };
+  const commitDraft = () => {
+    setPlay(false);
+    const value = (draft ?? String(n)).trim();
+    const target = Number(value);
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(target) || target < 1 || target > 100_000) {
+      setInvalidDraft(true);
+      return;
+    }
+    resetDraft();
+    go(target);
+  };
+  const arrowClass = "min-h-12 min-w-12 sm:min-h-8 sm:min-w-8 rounded-lg border border-slate-600 bg-slate-800/70 text-base text-white cursor-pointer hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-cyan-400";
   return (
     <section className="bg-[#0e1521] rounded-xl border border-[#233044] p-3 space-y-2 text-xs text-slate-300">
-      <div className="flex items-center gap-3 flex-wrap">
-        <h3 className="text-sm text-white font-semibold">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="w-full text-sm text-white font-semibold sm:w-auto">
           {t("Osciladores das camadas", "Layer oscillators")}
         </h3>
-        <div className="flex items-center gap-2 font-mono">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 font-mono sm:w-auto">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <button
+              type="button"
+              className={arrowClass}
+              aria-label={t("Anterior", "Previous")}
+              onClick={() => {
+                setPlay(false);
+                resetDraft();
+                go(step(-1));
+              }}
+            >
+              ◀
+            </button>
+            <form className="flex min-w-0 items-center gap-2" onSubmit={event => { event.preventDefault(); commitDraft(); }}>
+              <label className="flex min-w-0 items-center gap-1 font-semibold">
+                <span>n =</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  enterKeyHint="go"
+                  aria-label={t("Ir para número dos osciladores", "Go to oscillator number")}
+                  aria-invalid={invalidDraft}
+                  value={draft ?? String(n)}
+                  onFocus={() => setPlay(false)}
+                  onChange={event => { setPlay(false); setDraft(event.currentTarget.value); setInvalidDraft(false); }}
+                  className="min-h-12 w-[4.5rem] min-w-0 rounded-md border border-slate-600 bg-slate-950 px-1 text-center text-base text-white focus:border-cyan-400 focus:outline-none sm:min-h-8 sm:text-sm"
+                />
+              </label>
+              <button type="submit" className="min-h-12 min-w-12 rounded-md bg-cyan-900/60 px-2 text-cyan-200 cursor-pointer hover:bg-cyan-900 sm:min-h-8 sm:min-w-8">
+                {t("Ir", "Go")}
+              </button>
+            </form>
+            <button
+              type="button"
+              className={arrowClass}
+              aria-label={t("Próximo", "Next")}
+              onClick={() => {
+                setPlay(false);
+                resetDraft();
+                go(step(1));
+              }}
+            >
+              ▶
+            </button>
+          </div>
           <button
-            className="cursor-pointer"
-            aria-label={t("Anterior", "Previous")}
-            onClick={() => {
-              setPlay(false);
-              go(step(-1));
-            }}
-          >
-            ◀
-          </button>
-          <b>n = {n}</b>
-          <button
-            className="cursor-pointer"
-            aria-label={t("Próximo", "Next")}
-            onClick={() => {
-              setPlay(false);
-              go(step(1));
-            }}
-          >
-            ▶
-          </button>
-          <button
+            type="button"
             disabled={start === end}
-            onClick={() => setPlay(!play)}
-            className="rounded-md px-3 py-1 bg-cyan-900/60 text-cyan-200 cursor-pointer disabled:opacity-40"
+            onClick={() => { resetDraft(); setPlay(!play); }}
+            className="min-h-12 min-w-12 rounded-lg px-4 text-sm bg-cyan-900/60 text-cyan-200 cursor-pointer hover:bg-cyan-900 disabled:opacity-40 sm:min-h-8 sm:px-3"
           >
             {play ? t("Pausar", "Pause") : t("Animar", "Play")}
           </button>
+          {invalidDraft && (
+            <p role="status" className="basis-full text-xs text-rose-300">
+              {t("Digite um inteiro entre 1 e 100000.", "Enter an integer between 1 and 100000.")}
+            </p>
+          )}
         </div>
         <span className="font-mono text-amber-200">
           {t("Soma unitária", "Unit sum")} Σ iᵏ = {re} {im < 0 ? "−" : "+"}{" "}
@@ -107,7 +160,7 @@ export function LayerDials({
             aria-label={t("Número dos osciladores", "Oscillator number")}
             disabled={start === end} className="min-w-0 w-full h-7 accent-cyan-400 cursor-pointer"
             onPointerDown={() => setPlay(false)}
-            onChange={event => { setPlay(false); go(event.currentTarget.valueAsNumber); }} />
+            onChange={event => { setPlay(false); resetDraft(); go(event.currentTarget.valueAsNumber); }} />
           <span>{end}</span>
         </label>
         <label className="flex items-center gap-2 text-slate-400">
