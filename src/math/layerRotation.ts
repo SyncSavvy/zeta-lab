@@ -101,3 +101,24 @@ export function layerVectorPath(
   }
   return { steps, re, im, length: Math.hypot(re, im) };
 }
+
+/** Compare settled, complete moving chains, independently of playback direction. */
+export function compareLayerChains(n: number) {
+  if (n < 2) return null;
+  const chain = (k: number) => layerVectorPath(layerDials(k).dials, "chain", "born", true);
+  const previous = chain(n - 1), current = chain(n);
+  const birth = current.steps.length > previous.steps.length;
+  const joints: number[] = [];
+  let D = Number(birth);
+  const reference = previous.steps.map(({ a, from, to }) => {
+    const step = current.steps[a - 1];
+    const dx = step.to.x - step.from.x + (to.y - from.y);
+    const dy = step.to.y - step.from.y - (to.x - from.x);
+    D += dx * dx + dy * dy;
+    // A local turn changes the angle at the joint. Inherited turns do not.
+    if (a > 1 && step.active) joints.push(a);
+    return { x: -to.y, y: to.x };
+  });
+  const sameTip = current.re === -previous.im && current.im === previous.re;
+  return { D, joints, birth, reference, sameTip };
+}

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  layerVectorPath, dialTurnDelta, tweenTurns,
+  layerVectorPath, dialTurnDelta, tweenTurns, compareLayerChains,
   type LayerDial,
   type LayerVectorScope,
   type VectorOrigin,
@@ -42,6 +42,9 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
   const [scope, setScope] = moving ? [movingScope, setMovingScope]
     : origin === "chain" ? [fixedScope, setFixedScope] : [commonScope, setCommonScope];
   const n = dials[0].k + 1;
+  const [compare, setCompare] = useState(false);
+  const showComparison = compare && moving && scope === "born";
+  const comparison = useMemo(() => showComparison ? compareLayerChains(n) : null, [showComparison, n]);
   const previous = useRef(n);
   const [previousN, setPreviousN] = useState(n);
   const [progress, setProgress] = useState(1);
@@ -68,6 +71,10 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
   const result = useMemo(() => layerVectorPath(dials, origin, scope, moving, progress, previousN), [dials, origin, scope, moving, progress, previousN]);
   const spanX = [0, result.re, ...result.steps.flatMap(s => [s.from.x, s.to.x])];
   const spanY = [0, result.im, ...result.steps.flatMap(s => [s.from.y, s.to.y])];
+  if (comparison) for (const point of comparison.reference) {
+    spanX.push(point.x);
+    spanY.push(point.y);
+  }
   const xMin = Math.min(-1, ...spanX), xMax = Math.max(1, ...spanX);
   const yMin = Math.min(-1, ...spanY), yMax = Math.max(1, ...spanY);
   const scale = Math.min(46, 304 / (xMax - xMin + 0.5), 208 / (yMax - yMin + 0.5));
@@ -130,14 +137,38 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Camadas do caminho", "Path layers")}>
           <button type="button" className={buttonClass(scope === "occupied")} aria-pressed={scope === "occupied"} onClick={() => setScope("occupied")}>{t("Só ocupadas", "Occupied only")}</button>
           <button type="button" className={buttonClass(scope === "born")} aria-pressed={scope === "born"} onClick={() => setScope("born")}>{t("Todas as nascidas", "All born")}</button>
+          {moving && <button type="button" className={buttonClass(showComparison)}
+            aria-pressed={showComparison} onClick={() => {
+              if (!showComparison) setMovingScope("born");
+              setCompare(!showComparison);
+            }}>{t("Comparar com n − 1", "Compare with n − 1")}</button>}
         </div>
+        {showComparison && !comparison && <p>{t("A comparação começa em n = 2.", "Comparison starts at n = 2.")}</p>}
+        {comparison && <div className="rounded-lg border border-slate-700 bg-slate-950/60 p-2 space-y-1">
+          <div className="flex flex-wrap gap-x-3 font-mono">
+            <strong className="text-cyan-200">D({n}) = {comparison.D}</strong>
+            {comparison.D === 0 && <span className="text-emerald-300">{t("Rotação rígida", "Rigid rotation")}</span>}
+            {comparison.birth && <span className="text-amber-300">{t("Nova camada", "New layer")} a={dials.length}</span>}
+            {comparison.joints.length > 0 && <span className="text-red-300">{t("Giros locais", "Local turns")} · a={comparison.joints.join(", ")}</span>}
+          </div>
+          <p className="text-slate-300">{t("Cinza", "Gray")} · n={n-1} ↺ 90° &nbsp; {t("Vermelho", "Red")} · {t("articulação alterada", "changed joint")}</p>
+          {comparison.sameTip && comparison.D > 0 && <p className="text-amber-200">{t("Mesma ponta, cadeia diferente.", "Same tip, different chain.")}</p>}
+        </div>}
         <svg viewBox="0 0 360 260" className="w-full max-h-[390px]" role="img"
           aria-label={t("Caminho unitário das camadas e vetor resultante", "Unit layer path and resultant vector")}>
           {gridX.map(i => <line key={i} x1={cx + i * scale * gridStride} x2={cx + i * scale * gridStride} y1={10} y2={250} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
           {gridY.map(i => <line key={i} y1={cy + i * scale * gridStride} y2={cy + i * scale * gridStride} x1={10} x2={350} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
+          {comparison && <polyline points={[{x:0,y:0}, ...comparison.reference].map(p)
+            .map(q => [q.x,q.y].join(",")).join(" ")} stroke="#cbd5e1" opacity={0.55}
+            strokeWidth="5" strokeLinejoin="round" fill="none" />}
           <Arrow from={p({x:0,y:0})} to={p({x:result.re,y:result.im})} stroke="#f8fafc" dashed />
           {result.steps.map(s => <g key={s.a} opacity={previousN < s.a * s.a ? progress : 1}><title>{`a=${s.a} · (${fmt(s.from.x)},${fmt(s.from.y)}) → (${fmt(s.to.x)},${fmt(s.to.y)})`}</title>
             <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={origin === "chain" || s.active ? 1 : 0.5} /></g>)}
+          {comparison?.joints.map(a => {
+            const joint = p(result.steps[a-1].from);
+            return <circle key={a} cx={joint.x} cy={joint.y} r={5} stroke="#ff5252"
+              strokeWidth={2.4} fill="#250a0a" fillOpacity={0.4}><title>a={a} · +90°</title></circle>;
+          })}
           <circle cx={cx} cy={cy} r="3" fill="#f8fafc" />
           <text x={cx+7} y={cy+12} fontSize="10" fill="#e2e8f0">0</text>
         </svg>
