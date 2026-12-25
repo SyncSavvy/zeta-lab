@@ -34,3 +34,32 @@ describe("arithmetic layer vector paths", () => {
     }
   });
 });
+
+describe("moving frame", () => {
+  const path = (n: number, progress = 1) =>
+    layerVectorPath(layerDials(n).dials, "chain", "born", true, progress);
+
+  it("carries the second arrow around the first from 4 to 5", () => {
+    expect(path(4).steps.map(s => s.to)).toEqual([{x:0,y:-1},{x:1,y:-1}]);
+    expect(path(5).steps.map(s => s.to)).toEqual([{x:1,y:0},{x:1,y:1}]);
+    const half = path(5, 0.5);
+    expect(half.re).toBeCloseTo(Math.SQRT2);
+    expect(half.im).toBeCloseTo(0);
+    expect(path(6).steps[1].to).toEqual({x:0,y:0});
+  });
+
+  it("matches incremental parent and local turns even on direct jumps", () => {
+    const turns: number[] = [];
+    for (let n = 1; n <= 500; n++) {
+      let delta = 0;
+      for (let a = 1; a <= turns.length; a++) {
+        if (n % a === 0) delta++;
+        turns[a-1] += delta;
+      }
+      if (Number.isInteger(Math.sqrt(n))) turns.push(0);
+      const steps = path(n).steps;
+      expect(steps.map(({ from, to }) => [to.x-from.x,to.y-from.y]))
+        .toEqual(turns.map(k => [[1,0],[0,1],[-1,0],[0,-1]][k%4]));
+    }
+  });
+});

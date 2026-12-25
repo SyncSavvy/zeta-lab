@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   layerVectorPath,
   type LayerDial,
@@ -34,10 +34,34 @@ export function LayerOrbitalPaths({ dials, en, animate }: {
 }) {
   const t = (pt: string, eng: string) => en ? eng : pt;
   const [origin, setOrigin] = useState<VectorOrigin>("chain");
-  const [scope, setScope] = useState<LayerVectorScope>("occupied");
+  const [rotating, setRotating] = useState(true);
+  const moving = origin === "chain" && rotating;
+  const [movingScope, setMovingScope] = useState<LayerVectorScope>("born");
+  const [fixedScope, setFixedScope] = useState<LayerVectorScope>("occupied");
+  const [scope, setScope] = moving ? [movingScope, setMovingScope] : [fixedScope, setFixedScope];
+  const tick = dials[0]?.k;
+  const previous = useRef(tick);
+  const [progress, setProgress] = useState(1);
+  useLayoutEffect(() => {
+    const forward = tick === previous.current + 1;
+    previous.current = tick;
+    if (!moving || !animate || !forward || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setProgress(1);
+      return;
+    }
+    const start = performance.now();
+    let frame: number;
+    const draw = (now: number) => {
+      const u = Math.max(0, Math.min(1, (now - start) / 480));
+      setProgress(u * u * (3 - 2 * u));
+      if (u < 1) frame = requestAnimationFrame(draw);
+    };
+    draw(start);
+    return () => cancelAnimationFrame(frame);
+  }, [tick, moving, animate]);
   const [orbitLimit, setOrbitLimit] = useState(12);
   const visible = dials.slice(0, orbitLimit);
-  const result = useMemo(() => layerVectorPath(dials, origin, scope), [dials, origin, scope]);
+  const result = useMemo(() => layerVectorPath(dials, origin, scope, moving, progress), [dials, origin, scope, moving, progress]);
   const spanX = [0, result.re, ...result.steps.flatMap(s => [s.from.x, s.to.x])];
   const spanY = [0, result.im, ...result.steps.flatMap(s => [s.from.y, s.to.y])];
   const xMin = Math.min(-1, ...spanX), xMax = Math.max(1, ...spanX);
@@ -94,30 +118,34 @@ export function LayerOrbitalPaths({ dials, en, animate }: {
       </div>
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Origem dos vetores", "Vector origin")}>
-          <button type="button" className={buttonClass(origin === "chain")} aria-pressed={origin === "chain"} onClick={() => setOrigin("chain")}>{t("Ponta a ponta", "Tip to tail")}</button>
+          <button type="button" className={buttonClass(moving)} aria-pressed={moving} onClick={() => { setOrigin("chain"); setRotating(true); }}>{t("Ponta a ponta", "Tip to tail")}</button>
+          <button type="button" className={buttonClass(origin === "chain" && !rotating)} aria-pressed={origin === "chain" && !rotating} onClick={() => { setOrigin("chain"); setRotating(false); }}>{t("Ponta a ponta fixa", "Fixed tip to tail")}</button>
           <button type="button" className={buttonClass(origin === "common")} aria-pressed={origin === "common"} onClick={() => setOrigin("common")}>{t("Origem comum", "Common origin")}</button>
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Camadas da soma", "Sum scope")}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Camadas do caminho", "Path layers")}>
           <button type="button" className={buttonClass(scope === "occupied")} aria-pressed={scope === "occupied"} onClick={() => setScope("occupied")}>{t("Só ocupadas", "Occupied only")}</button>
-          <button type="button" className={buttonClass(scope === "born")} aria-pressed={scope === "born"} onClick={() => setScope("born")}>{t("Todas nascidas (experimental)", "All born (experimental)")}</button>
+          <button type="button" className={buttonClass(scope === "born")} aria-pressed={scope === "born"} onClick={() => setScope("born")}>{t("Todas as nascidas", "All born")}</button>
         </div>
         <svg viewBox="0 0 360 260" className="w-full max-h-[390px]" role="img"
           aria-label={t("Caminho unitário das camadas e vetor resultante", "Unit layer path and resultant vector")}>
           {gridX.map(i => <line key={i} x1={cx + i * scale * gridStride} x2={cx + i * scale * gridStride} y1={10} y2={250} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
           {gridY.map(i => <line key={i} y1={cy + i * scale * gridStride} y2={cy + i * scale * gridStride} x1={10} x2={350} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
-          {result.steps.map(s => <g key={s.a}><title>{`a=${s.a} · (${s.from.x},${s.from.y}) → (${s.to.x},${s.to.y})`}</title>
-            <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={s.active ? 1 : 0.5} /></g>)}
           <Arrow from={p({x:0,y:0})} to={p({x:result.re,y:result.im})} stroke="#f8fafc" dashed />
+          {result.steps.map(s => <g key={s.a}><title>{`a=${s.a} · (${fmt(s.from.x)},${fmt(s.from.y)}) → (${fmt(s.to.x)},${fmt(s.to.y)})`}</title>
+            <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={moving || s.active ? 1 : 0.5} /></g>)}
           <circle cx={cx} cy={cy} r="3" fill="#f8fafc" />
           <text x={cx+7} y={cy+12} fontSize="10" fill="#e2e8f0">0</text>
         </svg>
         <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200" aria-live={animate ? "off" : "polite"}>
-          <span>R = ({result.re}, {result.im})</span>
-          <span>|R| = {fmt(result.length)}</span>
+          <span>{moving ? t("Ponta", "Tip") : "R"} = ({fmt(result.re)}, {fmt(result.im)})</span>
+          <span>{moving ? t("Distância", "Distance") : "|R|"} = {fmt(result.length)}</span>
           <span>{t("Vetores", "Vectors")}: {result.steps.length}</span>
         </div>
-        <p className="text-slate-400">{t("Cada passo mede 1. Tracejado = resultante. Trocar a origem não altera R.", "Each step has length 1. Dashed = resultant. Changing origin does not change R.")}</p>
-        {scope === "born" && <p className="text-amber-200">{t("Inclui fases retidas das camadas vazias; não é a soma canônica da tabela.", "Includes held phases of empty layers; not the canonical table sum.")}</p>}
+        {moving ? <p className="text-slate-400">{t(
+          "Cada seta nasce para a direita e acompanha os giros das anteriores, mesmo entre ocupações. O tracejado liga a origem à ponta.",
+          "Each arrow starts pointing right and follows earlier turns even between hits. The dashed line connects the origin to the tip."
+        )}</p> : <p className="text-slate-400">{t("Cada passo mede 1. Tracejado = resultante. Trocar a origem não altera R.", "Each step has length 1. Dashed = resultant. Changing origin does not change R.")}</p>}
+        {!moving && scope === "born" && <p className="text-amber-200">{t("Inclui fases retidas das camadas vazias; não é a soma canônica da tabela.", "Includes held phases of empty layers; not the canonical table sum.")}</p>}
       </div>
     </div>
   </div>;

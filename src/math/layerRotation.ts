@@ -45,19 +45,49 @@ export type LayerDial = ReturnType<typeof layerDials>["dials"][number];
 export type VectorOrigin = "chain" | "common";
 export type LayerVectorScope = "occupied" | "born";
 
-/** Exact unit vectors from the table; no floating-point trigonometry. */
+// Each arrow starts east. Subtract the parent rotations already completed
+// at its birth, so only later turns are inherited, even after a direct jump.
+const birthTurns = new Map<number, number>();
+function turnsAtBirth(a: number) {
+  const known = birthTurns.get(a);
+  if (known !== undefined) return known;
+  let turns = 0;
+  for (let j = 1; j < a; j++) turns += Math.floor(a * a / j) - j;
+  birthTurns.set(a, turns);
+  return turns;
+}
+
+/** Exact quarter turns at rest. Interpolate only the current forward step. */
 export function layerVectorPath(
   dials: readonly LayerDial[],
   origin: VectorOrigin = "chain",
   scope: LayerVectorScope = "occupied",
+  moving = false,
+  progress = 1,
 ) {
-  let re = 0, im = 0;
-  const steps = dials.filter(d => scope === "born" || d.active).map(d => {
+  let re = 0, im = 0, turns = 0, advancing = 0;
+  const steps = [];
+  for (const d of dials) {
+    // Filtering a link from the drawing does not stop its reference frame.
+    turns += d.k;
+    if (d.active) advancing++;
+    if (scope === "occupied" && !d.active) continue;
     const from = origin === "chain" ? { x: re, y: im } : { x: 0, y: 0 };
-    re += d.x;
-    im += d.y;
-    const to = { x: from.x + d.x, y: from.y + d.y };
-    return { a: d.a, active: d.active, from, to };
-  });
+    let { x, y } = d;
+    if (origin === "chain" && moving) {
+      const q = turns - turnsAtBirth(d.a);
+      if (progress === 1 || d.k === 0 && d.active) {
+        ({ x, y } = phase(q));
+      } else {
+        const angle = (q % 4 - (1 - progress) * advancing) * Math.PI / 2;
+        x = Math.cos(angle);
+        y = Math.sin(angle);
+      }
+    }
+    re += x;
+    im += y;
+    const to = { x: from.x + x, y: from.y + y };
+    steps.push({ a: d.a, active: d.active, from, to });
+  }
   return { steps, re, im, length: Math.hypot(re, im) };
 }
