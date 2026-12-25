@@ -19,6 +19,7 @@ export function LayerDials({
   spiral: boolean;
 }) {
   const [play, setPlay] = useState(false);
+  const [speed, setSpeed] = useState(1);
   const { dials, re, im } = layerDials(n);
   const partialSum = dials.reduce((sum, { a }) => sum + 1 / (a * a), 0);
   const t = (pt: string, eng: string) => (en ? eng : pt);
@@ -32,9 +33,9 @@ export function LayerDials({
           : n + dir;
   useEffect(() => {
     if (!play) return;
-    const timer = window.setTimeout(() => go(step(1)), 800);
+    const timer = window.setTimeout(() => go(step(1)), 900 / speed);
     return () => window.clearTimeout(timer);
-  }, [play, n, start, end, go]);
+  }, [play, n, start, end, go, speed]);
   return (
     <section className="bg-[#0e1521] rounded-xl border border-[#233044] p-3 space-y-2 text-xs text-slate-300">
       <div className="flex items-center gap-3 flex-wrap">
@@ -99,7 +100,25 @@ export function LayerDials({
           </div>
         </details>
       </div>
-      <LayerOrbitalPaths dials={dials} en={en} animate={play && n !== start} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <label className="flex flex-1 min-w-[160px] items-center gap-2 font-mono text-slate-400">
+          <span>{start}</span>
+          <input type="range" min={start} max={end} step={1} value={n}
+            aria-label={t("Número dos osciladores", "Oscillator number")}
+            disabled={start === end} className="min-w-0 w-full h-7 accent-cyan-400 cursor-pointer"
+            onPointerDown={() => setPlay(false)}
+            onChange={event => { setPlay(false); go(event.currentTarget.valueAsNumber); }} />
+          <span>{end}</span>
+        </label>
+        <label className="flex items-center gap-2 text-slate-400">
+          {t("Velocidade", "Speed")}
+          <select className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-cyan-200"
+            value={speed} onChange={event => setSpeed(Number(event.target.value))}>
+            {[0.5, 1, 2].map(v => <option key={v} value={v}>{v}×</option>)}
+          </select>
+        </label>
+      </div>
+      <LayerOrbitalPaths dials={dials} en={en} animate={play} duration={600 / speed} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5 max-h-64 overflow-y-auto">
         {dials.map((d) => {
           const k = d.k;

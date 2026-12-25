@@ -57,33 +57,43 @@ function turnsAtBirth(a: number) {
   return turns;
 }
 
-/** Exact quarter turns at rest. Interpolate only the current forward step. */
+// Preserve every inherited turn on single steps. For jumps, skip whole
+// revolutions so a long slider move cannot cause a burst of rapid spins.
+export function tweenTurns(target: number, delta: number, progress: number, jump: boolean) {
+  return target - (1 - progress) * (jump ? delta % 4 : delta);
+}
+
+export function dialTurnDelta(d: LayerDial, previousN: number) {
+  return previousN < d.a * d.a ? 0 : d.k - (Math.floor(previousN / d.a) - d.a);
+}
+
+/** Exact quarter turns at rest, with interpolation in either direction. */
 export function layerVectorPath(
   dials: readonly LayerDial[],
   origin: VectorOrigin = "chain",
   scope: LayerVectorScope = "occupied",
   moving = false,
   progress = 1,
+  previousN = dials[0]?.k,
 ) {
   let re = 0, im = 0, turns = 0, advancing = 0;
   const steps = [];
+  const jump = Math.abs(dials[0]?.k + 1 - previousN) > 1;
   for (const d of dials) {
     // Filtering a link from the drawing does not stop its reference frame.
     turns += d.k;
-    if (d.active) advancing++;
+    const delta = dialTurnDelta(d, previousN);
+    advancing += delta;
     if (scope === "occupied" && !d.active) continue;
     const from = origin === "chain" ? { x: re, y: im } : { x: 0, y: 0 };
-    let { x, y } = d;
-    if (origin === "chain" && moving) {
-      const q = turns - turnsAtBirth(d.a);
-      if (progress === 1 || d.k === 0 && d.active) {
-        ({ x, y } = phase(q));
-      } else {
-        const angle = (q % 4 - (1 - progress) * advancing) * Math.PI / 2;
-        x = Math.cos(angle);
-        y = Math.sin(angle);
-      }
-    }
+    const inherited = origin === "chain" && moving;
+    const q = inherited ? turns - turnsAtBirth(d.a) : d.k;
+    const rotation = previousN < d.a * d.a ? q :
+      tweenTurns(q, inherited ? advancing : delta, progress, jump);
+    const angle = (rotation % 4) * Math.PI / 2;
+    const { x, y } = Number.isInteger(rotation)
+      ? phase(rotation)
+      : { x: Math.cos(angle), y: Math.sin(angle) };
     re += x;
     im += y;
     const to = { x: from.x + x, y: from.y + y };

@@ -63,3 +63,28 @@ describe("moving frame", () => {
     }
   });
 });
+
+describe("manual layer transitions", () => {
+  it("retraces the moving L in reverse and keeps the links attached", () => {
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const forward = layerVectorPath(layerDials(5).dials, "chain", "born", true, t, 4);
+      const reverse = layerVectorPath(layerDials(4).dials, "chain", "born", true, 1-t, 5);
+      expect(reverse.steps.map(s => s.to)).toEqual(forward.steps.map(s => s.to));
+      expect(reverse.steps[1].from).toEqual(reverse.steps[0].to);
+      expect(reverse.length).toBeCloseTo(Math.SQRT2);
+    }
+  });
+
+  it("reaches exact phases after arbitrary jumps and keeps new layers facing east at birth", () => {
+    for (const [from, n] of [[5, 100], [100, 5], [8, 9], [16, 15]]) {
+      const dials = layerDials(n).dials;
+      const at = (t: number) => layerVectorPath(dials, "chain", "born", true, t, from);
+      expect(at(1)).toEqual(layerVectorPath(dials, "chain", "born", true));
+      if (Number.isInteger(Math.sqrt(n))) {
+        const last = at(0.5).steps.at(-1)!;
+        expect(last.to.x - last.from.x).toBeCloseTo(1);
+        expect(last.to.y - last.from.y).toBeCloseTo(0);
+      }
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  layerVectorPath,
+  layerVectorPath, dialTurnDelta, tweenTurns,
   type LayerDial,
   type LayerVectorScope,
   type VectorOrigin,
@@ -29,8 +29,8 @@ function Arrow({ from, to, stroke, dashed = false, opacity = 1 }: {
   </g>;
 }
 
-export function LayerOrbitalPaths({ dials, en, animate }: {
-  dials: readonly LayerDial[]; en: boolean; animate: boolean;
+export function LayerOrbitalPaths({ dials, en, animate, duration }: {
+  dials: readonly LayerDial[]; en: boolean; animate: boolean; duration: number;
 }) {
   const t = (pt: string, eng: string) => en ? eng : pt;
   const [origin, setOrigin] = useState<VectorOrigin>("chain");
@@ -39,29 +39,31 @@ export function LayerOrbitalPaths({ dials, en, animate }: {
   const [movingScope, setMovingScope] = useState<LayerVectorScope>("born");
   const [fixedScope, setFixedScope] = useState<LayerVectorScope>("occupied");
   const [scope, setScope] = moving ? [movingScope, setMovingScope] : [fixedScope, setFixedScope];
-  const tick = dials[0]?.k;
-  const previous = useRef(tick);
+  const n = dials[0].k + 1;
+  const previous = useRef(n);
+  const [previousN, setPreviousN] = useState(n);
   const [progress, setProgress] = useState(1);
   useLayoutEffect(() => {
-    const forward = tick === previous.current + 1;
-    previous.current = tick;
-    if (!moving || !animate || !forward || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const from = previous.current;
+    previous.current = n;
+    setPreviousN(from);
+    if (from === n || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setProgress(1);
       return;
     }
     const start = performance.now();
     let frame: number;
     const draw = (now: number) => {
-      const u = Math.max(0, Math.min(1, (now - start) / 480));
+      const u = Math.max(0, Math.min(1, (now - start) / duration));
       setProgress(u * u * (3 - 2 * u));
       if (u < 1) frame = requestAnimationFrame(draw);
     };
     draw(start);
     return () => cancelAnimationFrame(frame);
-  }, [tick, moving, animate]);
+  }, [n, duration]);
   const [orbitLimit, setOrbitLimit] = useState(12);
   const visible = dials.slice(0, orbitLimit);
-  const result = useMemo(() => layerVectorPath(dials, origin, scope, moving, progress), [dials, origin, scope, moving, progress]);
+  const result = useMemo(() => layerVectorPath(dials, origin, scope, moving, progress, previousN), [dials, origin, scope, moving, progress, previousN]);
   const spanX = [0, result.re, ...result.steps.flatMap(s => [s.from.x, s.to.x])];
   const spanY = [0, result.im, ...result.steps.flatMap(s => [s.from.y, s.to.y])];
   const xMin = Math.min(-1, ...spanX), xMax = Math.max(1, ...spanX);
@@ -97,9 +99,10 @@ export function LayerOrbitalPaths({ dials, en, animate }: {
           <path d="M-168 0H168 M0 -120V120" stroke="#334155" strokeWidth="0.7" />
           {visible.map((d, i) => {
             const r = 17 + 92 * (i / Math.max(1, visible.length - 1));
-            return <g key={d.a}>
+            const turns = tweenTurns(d.k, dialTurnDelta(d, previousN), progress, Math.abs(n - previousN) > 1);
+            return <g key={d.a} opacity={previousN < d.a * d.a ? progress : 1}>
               <circle r={r} fill="none" stroke="#334155" strokeWidth="0.9" />
-              <g style={{ transform: `rotate(${-90 * d.k}deg)`, transition: animate ? "transform 480ms ease-in-out" : "none" }}>
+              <g transform={`rotate(${-90 * (turns % 4)})`}>
                 <line x2={r} stroke={color(d.a)} strokeOpacity={d.active ? 0.8 : 0.26} />
                 <circle cx={r} r={d.active ? 4.5 : 3.5} stroke={color(d.a)} fill={d.active ? color(d.a) : "#080d16"}>
                   <title>{`a=${d.a} · k=${d.k} · ${d.rotation}`}</title>
@@ -131,12 +134,12 @@ export function LayerOrbitalPaths({ dials, en, animate }: {
           {gridX.map(i => <line key={i} x1={cx + i * scale * gridStride} x2={cx + i * scale * gridStride} y1={10} y2={250} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
           {gridY.map(i => <line key={i} y1={cy + i * scale * gridStride} y2={cy + i * scale * gridStride} x1={10} x2={350} stroke="#334155" strokeWidth={i === 0 ? 1.25 : 0.5} />)}
           <Arrow from={p({x:0,y:0})} to={p({x:result.re,y:result.im})} stroke="#f8fafc" dashed />
-          {result.steps.map(s => <g key={s.a}><title>{`a=${s.a} · (${fmt(s.from.x)},${fmt(s.from.y)}) → (${fmt(s.to.x)},${fmt(s.to.y)})`}</title>
+          {result.steps.map(s => <g key={s.a} opacity={previousN < s.a * s.a ? progress : 1}><title>{`a=${s.a} · (${fmt(s.from.x)},${fmt(s.from.y)}) → (${fmt(s.to.x)},${fmt(s.to.y)})`}</title>
             <Arrow from={p(s.from)} to={p(s.to)} stroke={color(s.a)} opacity={moving || s.active ? 1 : 0.5} /></g>)}
           <circle cx={cx} cy={cy} r="3" fill="#f8fafc" />
           <text x={cx+7} y={cy+12} fontSize="10" fill="#e2e8f0">0</text>
         </svg>
-        <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200" aria-live={animate ? "off" : "polite"}>
+        <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200" aria-live={animate || progress < 1 ? "off" : "polite"}>
           <span>{moving ? t("Ponta", "Tip") : "R"} = ({fmt(result.re)}, {fmt(result.im)})</span>
           <span>{moving ? t("Distância", "Distance") : "|R|"} = {fmt(result.length)}</span>
           <span>{t("Vetores", "Vectors")}: {result.steps.length}</span>
