@@ -18,7 +18,6 @@ import {
   type ArithmeticRepresentation,
 } from "../../math/arithmeticTransformations";
 import { DivisorGeometry2D, type TrianglePoint2D } from "./DivisorGeometry2D";
-import { OrthogonalCircleFamilyView } from "./OrthogonalCircleFamilyView";
 import { MultiplicativeSpaceView } from "./MultiplicativeSpaceView";
 import { ArithmeticMatrixView } from "./ArithmeticMatrixView";
 import { ChordInterferenceView } from "./ChordInterferenceView";
@@ -32,13 +31,12 @@ import { PairTriangleVisualizer } from "../../components/PairTriangleVisualizer"
 import { RiemannZetaCard } from "../../components/RiemannZetaCard";
 import { SolutionsCards } from "../../components/SolutionsCards";
 import { PrimeFactorTree } from "../../components/PrimeFactorTree";
-import { VonNeumannMode } from "../../components/VonNeumannMode";
 import { Icon, NaturalInput, Tool } from "./GeometryControls";
 import { RadiusExplorer } from "./RadiusExplorer";
 import "./geometry.css";
 import { MathView } from "../../components/MathView";
 
-type ArithTab = "geometry2d" | "trigonometry" | "zeta" | "shared" | "complete" | "von_neumann";
+type ArithTab = "geometry2d" | "trigonometry" | "zeta" | "shared" | "complete";
 type FilterType = "all" | "primes" | "squares" | "cubes" | "interprimes" | "twins" | "pythagorean";
 
 export const ArithmeticGeometryEnv: React.FC = () => {
@@ -75,7 +73,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     ["zeta", "Zeta"],
     ["shared", en ? "Shared circles" : "Circunferências compartilhadas"],
     ["complete", en ? "Full view" : "Visão completa"],
-    ["von_neumann", en ? "Ordinals (Von Neumann)" : "Ordinais (Von Neumann)"],
   ];
   useEffect(() => {
     const openGeometry = () => {
@@ -472,7 +469,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             {activeTab === "geometry2d" && (() => {
               const repOptions: { id: ArithmeticRepresentation; label: string; short: string }[] = [
                 { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: en ? "Plane & 3D" : "Plano e 3D" },
-                { id: "orthogonal_family", label: en ? "Orthogonal circle family" : "Família de circunferências", short: en ? "Circles (c,r)" : "Família (c,r)" },
                 { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
                 { id: "multiplicative", label: en ? "Multiplicative space Φ(n)" : "Espaço multiplicativo Φ(n)", short: "Espaço Φ(n)" },
                 { id: "matrices", label: en ? "Arithmetic matrices M[n,p]" : "Matrizes aritméticas M[n,p]", short: en ? "Matrices" : "Matrizes" },
@@ -490,17 +486,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       onSelectPairIndex={setSelectedPairIndex}
                       trianglePoint={trianglePoint}
                       onTrianglePointChange={setTrianglePoint}
-                    />
-                  );
-                }
-                if (rep === "orthogonal_family") {
-                  return (
-                    <OrthogonalCircleFamilyView
-                      n={n}
-                      selectedPairIndex={activePair?.index ?? 0}
-                      onSelectPairIndex={setSelectedPairIndex}
-                      onTrianglePointChange={setTrianglePoint}
-                      en={en}
                     />
                   );
                 }
@@ -842,17 +827,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        aria-pressed={arithmeticRep === "orthogonal_family"}
-                        onClick={() => {
-                          setEuclideanSubMode("plane");
-                          if (arithmeticCompareRep === "orthogonal_family") setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep("orthogonal_family");
-                        }}
-                      >
-                        {en ? "Circles (c,r)" : "Família (c,r)"}
-                      </button>
-                      <button
-                        type="button"
                         aria-pressed={arithmeticRep === "hyperbolic"}
                         onClick={() => {
                           setEuclideanSubMode("plane");
@@ -904,7 +878,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     <div className="geo-compare">
                       <Tool icon="compare" label={en ? "Compare two views" : "Comparar duas vistas"}
                         pressed={isComparing} onClick={() => setArithmeticCompareRep(isComparing ? null :
-                          (arithmeticRep === "euclidean" ? "orthogonal_family" : "euclidean"))}>
+                          (arithmeticRep === "euclidean" ? "hyperbolic" : "euclidean"))}>
                         <span>{en ? "Compare views" : "Comparar vistas"}</span>
                       </Tool>
                       {isComparing && <select value={arithmeticCompareRep}
@@ -1036,7 +1010,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
               </div>
             )}
 
-            {activeTab === "von_neumann" && <VonNeumannMode />}
           </div>
 
         </div>

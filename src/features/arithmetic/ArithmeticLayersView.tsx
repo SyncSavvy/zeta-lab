@@ -1241,266 +1241,179 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         )}
       </div>
 
-      {mode && subView !== "waves" && <LayerDials n={selectedColumn ?? startN} start={startN} end={endN}
-        en={en} go={jumpToNatural} spiral={mode === "spiral"} />}
       {/* Main Table + Inspector Grid */}
       {(subView === "table" || subView === "split") && (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start">
-          {/* Virtualized Scientific Table Card */}
-          <div className="bg-[#0e1521] border border-[#233044] rounded-xl overflow-hidden min-w-0">
-            {/* Compact Status Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-800/80 text-[11px] font-mono text-slate-400">
-              <div className="flex flex-wrap items-center gap-3">
-                <span>
-                  {t("Intervalo", "Range")}: <strong className="text-slate-200">{startN}–{endN}</strong> ({totalCols} {t("colunas", "cols")})
-                </span>
-                <span>
-                  {t("Camadas", "Layers")}: <strong className="text-slate-200">a = 1..{maxLayer}</strong>
-                </span>
-                {pinnedLayer !== null && (
-                  <span className="text-cyan-300 flex items-center gap-1">
-                    📌 a={pinnedLayer}
-                    <button
-                      type="button"
-                      onClick={() => setPinnedLayer(null)}
-                      className="text-slate-400 hover:text-white cursor-pointer"
-                    >
-                      ✕
-                    </button>
+          <div className="min-w-0 space-y-3.5">
+            {/* Virtualized Scientific Table Card */}
+            <div className="bg-[#0e1521] border border-[#233044] rounded-xl overflow-hidden min-w-0">
+              {/* Compact Status Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-800/80 text-[11px] font-mono text-slate-400">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>
+                    {t("Intervalo", "Range")}: <strong className="text-slate-200">{startN}–{endN}</strong> ({totalCols} {t("colunas", "cols")})
                   </span>
-                )}
-                {hidePrimes && (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px]">
-                    {t("Colunas primas ocultas", "Prime columns hidden")}
+                  <span>
+                    {t("Camadas", "Layers")}: <strong className="text-slate-200">a = 1..{maxLayer}</strong>
                   </span>
-                )}
+                  {pinnedLayer !== null && (
+                    <span className="text-cyan-300 flex items-center gap-1">
+                      📌 a={pinnedLayer}
+                      <button
+                        type="button"
+                        onClick={() => setPinnedLayer(null)}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  )}
+                  {hidePrimes && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300 text-[10px]">
+                      {t("Colunas primas ocultas", "Prime columns hidden")}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[10px]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="w-3 h-3 rounded-[3px] border border-slate-600 inline-block"
+                      style={{
+                        backgroundColor: "#060911",
+                        backgroundImage:
+                          "repeating-linear-gradient(-45deg, rgba(100,116,139,0.45) 0px, rgba(100,116,139,0.45) 2px, transparent 2px, transparent 5px)",
+                      }}
+                    />
+                    {t("n < a² (pré-nascimento)", "n < a² (before birth)")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-[3px] bg-[#0b111d] border border-slate-500 inline-block" />
+                    {t("Vazia (a ∤ n)", "Empty (a ∤ n)")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-300">
+                    <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
+                    {mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-[10px]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="w-3 h-3 rounded-[3px] border border-slate-600 inline-block"
-                    style={{
-                      backgroundColor: "#060911",
-                      backgroundImage:
-                        "repeating-linear-gradient(-45deg, rgba(100,116,139,0.45) 0px, rgba(100,116,139,0.45) 2px, transparent 2px, transparent 5px)",
-                    }}
-                  />
-                  {t("n < a² (pré-nascimento)", "n < a² (before birth)")}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-[3px] bg-[#0b111d] border border-slate-500 inline-block" />
-                  {t("Vazia (a ∤ n)", "Empty (a ∤ n)")}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-amber-300">
-                  <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
-                  {mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
-                </span>
-              </div>
-            </div>
 
-            {/* 2D Virtualized Scroll Container with Drag-to-Pan */}
-            <div
-              ref={scrollRef}
-              onScroll={handleScroll}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={endDrag}
-              onPointerCancel={endDrag}
-              onMouseLeave={() => setHovered(null)}
-              className="relative overflow-auto select-none cursor-grab active:cursor-grabbing"
-              style={{
-                maxHeight: fullscreen
-                  ? "calc(100dvh - 250px)"
-                  : subView === "split"
-                  ? "360px"
-                  : "clamp(340px, 56dvh, 560px)",
-                minHeight: Math.min(stickyHeaderH + totalBodyH + 16, 260),
-                backgroundColor: "#080d16",
-              }}
-            >
+              {/* 2D Virtualized Scroll Container with Drag-to-Pan */}
               <div
+                ref={scrollRef}
+                onScroll={handleScroll}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                onMouseLeave={() => setHovered(null)}
+                className="relative overflow-auto select-none cursor-grab active:cursor-grabbing"
                 style={{
-                  position: "relative",
-                  width: totalCanvasW,
-                  height: stickyHeaderH + totalBodyH,
+                  maxHeight: fullscreen
+                    ? "calc(100dvh - 250px)"
+                    : subView === "split"
+                    ? "360px"
+                    : "clamp(340px, 56dvh, 560px)",
+                  minHeight: Math.min(stickyHeaderH + totalBodyH + 16, 260),
+                  backgroundColor: "#080d16",
                 }}
               >
-                {/* STICKY HEADER BLOCK (Row 1: Max a=1 Cyan, Row 2: Naturals n White, Optional Pinned Layer) */}
                 <div
                   style={{
-                    position: "sticky",
-                    top: 0,
-                    zIndex: 20,
+                    position: "relative",
                     width: totalCanvasW,
-                    height: stickyHeaderH,
-                    backgroundColor: "#0c1422",
+                    height: stickyHeaderH + totalBodyH,
                   }}
                 >
-                  {/* Row 1: Maximum Distance D_1(n) = (n-1)√2 (CYAN) */}
+                  {/* STICKY HEADER BLOCK (Row 1: Max a=1 Cyan, Row 2: Naturals n White, Optional Pinned Layer) */}
                   <div
                     style={{
-                      position: "relative",
-                      height: HEADER_MAX_ROW_H,
-                      borderBottom: "1px solid #1e2d44",
+                      position: "sticky",
+                      top: 0,
+                      zIndex: 20,
+                      width: totalCanvasW,
+                      height: stickyHeaderH,
+                      backgroundColor: "#0c1422",
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onLayerHeaderClick(1)}
-                      style={{
-                        position: "sticky",
-                        left: 0,
-                        zIndex: 30,
-                        width: LEFT_COL_W,
-                        height: HEADER_MAX_ROW_H,
-                      }}
-                      className="flex items-center justify-between px-2 bg-[#0c1828] border-r border-[#23354f] text-cyan-300 font-mono text-[11px] font-semibold cursor-pointer hover:bg-[#112238]"
-                      title={mode ? "a = 1 · k = n − 1" : arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
-                    >
-                      <span>{t("Máx (a=1)", "Max (a=1)")}</span>
-                    </button>
-
-                    {visibleColIndices.map((ci) => {
-                      const n = colToN(ci);
-                      const cell = evaluateLayerCell(n, 1);
-                      const colSum = visibleSummaries.get(n);
-                      const isSel = selectedCell?.n === n && selectedCell?.a === 1;
-                      const isCol = selectedColumn === n || hovered?.n === n;
-                      const pat = isPatternHighlighted(n, 1, "occupied", cell.isBirth, colSum);
-                      const val =
-                        displayMode === "dots"
-                          ? "•"
-                          : displayMode === "binary"
-                          ? "■"
-                          : formatLayerCellValue(cell, displayMode, en);
-
-                      return (
-                        <button
-                          key={`max-${n}`}
-                          type="button"
-                          onClick={() => onCellClick(n, 1)}
-                          onMouseEnter={() => setHovered({ n, a: 1 })}
-                          className="flex items-center justify-center font-mono leading-none cursor-pointer px-0.5 truncate"
-                          style={{
-                            position: "absolute",
-                            top: 0,
-                            left: LEFT_COL_W + ci * cellW,
-                            width: cellW,
-                            height: HEADER_MAX_ROW_H,
-                            fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
-                            backgroundColor: cell.isBirth
-                              ? "rgba(245, 158, 11, 0.24)"
-                              : isCol
-                              ? "#11243a"
-                              : "#0c1828",
-                            color: cell.isBirth ? "#fde68a" : "#58e2eb",
-                            borderRight: "1px solid #1a2940",
-                            boxShadow: isSel
-                              ? "inset 0 0 0 2px #fbbf24"
-                              : pat === "strong"
-                              ? "inset 0 0 0 1.5px #fbbf24"
-                              : undefined,
-                            fontWeight: cell.isBirth ? 700 : 500,
-                          }}
-                        >
-                          {val}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Row 2: Natural Numbers n (WHITE) */}
-                  <div
-                    style={{
-                      position: "relative",
-                      height: HEADER_NAT_ROW_H,
-                      borderBottom: "2px solid #2a3c57",
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: "sticky",
-                        left: 0,
-                        zIndex: 30,
-                        width: LEFT_COL_W,
-                        height: HEADER_NAT_ROW_H,
-                      }}
-                      className="flex items-center justify-between px-2 bg-[#111b2d] border-r border-[#23354f] text-white font-mono text-[11px] font-bold"
-                    >
-                      <span>n ∈ ℕ⁺</span>
-                      <span className="text-[9px] text-slate-400 font-normal">a²</span>
-                    </div>
-
-                    {visibleColIndices.map((ci) => {
-                      const n = colToN(ci);
-                      const colSum = visibleSummaries.get(n);
-                      const isColSel = selectedColumn === n;
-                      const isHoverCol = hovered?.n === n;
-                      const showSquare = !hideClassification && colSum?.isPerfectSquare;
-                      const showPrime = !hideClassification && colSum?.isPrime;
-                      const noInternalPat =
-                        patternMode === "no_internal" &&
-                        colSum &&
-                        colSum.n > 1 &&
-                        colSum.internalCount === 0;
-                      const highOccPat =
-                        patternMode === "high_occupancy" &&
-                        colSum &&
-                        colSum.occupiedCount >= 4;
-
-                      return (
-                        <button
-                          key={`nat-${n}`}
-                          type="button"
-                          onClick={() => onColumnHeaderClick(n)}
-                          onMouseEnter={() => setHovered({ n, a: 0 })}
-                          className="flex items-center justify-center gap-1 font-mono font-bold cursor-pointer px-0.5"
-                          style={{
-                            position: "absolute",
-                            top: 0,
-                            left: LEFT_COL_W + ci * cellW,
-                            width: cellW,
-                            height: HEADER_NAT_ROW_H,
-                            fontSize: Math.min(13, fontSize + 1),
-                            backgroundColor: isColSel
-                              ? "#1c3352"
-                              : noInternalPat
-                              ? "rgba(244, 63, 94, 0.22)"
-                              : highOccPat
-                              ? "rgba(56, 189, 248, 0.22)"
-                              : isHoverCol
-                              ? "#16263f"
-                              : "#111b2d",
-                            color: showSquare ? "#fcd34d" : "#ffffff",
-                            borderRight: "1px solid #1e2d44",
-                            borderBottom: showSquare ? "2px solid #f59e0b" : undefined,
-                          }}
-                          title={
-                            colSum
-                              ? `n=${n} · τ=${colSum.tau} · ${colSum.occupiedCount} ${t("camadas", "layers")}`
-                              : `n=${n}`
-                          }
-                        >
-                          <span>{n}</span>
-                          {showPrime && (
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
-                              aria-label={t("Primo", "Prime")}
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Optional Sticky Pinned Layer Row */}
-                  {pinnedLayer !== null && pinnedLayer >= 2 && pinnedLayer <= maxLayer && (
+                    {/* Row 1: Maximum Distance D_1(n) = (n-1)√2 (CYAN) */}
                     <div
                       style={{
                         position: "relative",
-                        height: cellH,
-                        borderBottom: "1px solid #38bdf8",
-                        backgroundColor: "#0c1828",
+                        height: HEADER_MAX_ROW_H,
+                        borderBottom: "1px solid #1e2d44",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onLayerHeaderClick(1)}
+                        style={{
+                          position: "sticky",
+                          left: 0,
+                          zIndex: 30,
+                          width: LEFT_COL_W,
+                          height: HEADER_MAX_ROW_H,
+                        }}
+                        className="flex items-center justify-between px-2 bg-[#0c1828] border-r border-[#23354f] text-cyan-300 font-mono text-[11px] font-semibold cursor-pointer hover:bg-[#112238]"
+                        title={mode ? "a = 1 · k = n − 1" : arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
+                      >
+                        <span>{t("Máx (a=1)", "Max (a=1)")}</span>
+                      </button>
+
+                      {visibleColIndices.map((ci) => {
+                        const n = colToN(ci);
+                        const cell = evaluateLayerCell(n, 1);
+                        const colSum = visibleSummaries.get(n);
+                        const isSel = selectedCell?.n === n && selectedCell?.a === 1;
+                        const isCol = selectedColumn === n || hovered?.n === n;
+                        const pat = isPatternHighlighted(n, 1, "occupied", cell.isBirth, colSum);
+                        const val =
+                          displayMode === "dots"
+                            ? "•"
+                            : displayMode === "binary"
+                            ? "■"
+                            : formatLayerCellValue(cell, displayMode, en);
+
+                        return (
+                          <button
+                            key={`max-${n}`}
+                            type="button"
+                            onClick={() => onCellClick(n, 1)}
+                            onMouseEnter={() => setHovered({ n, a: 1 })}
+                            className="flex items-center justify-center font-mono leading-none cursor-pointer px-0.5 truncate"
+                            style={{
+                              position: "absolute",
+                              top: 0,
+                              left: LEFT_COL_W + ci * cellW,
+                              width: cellW,
+                              height: HEADER_MAX_ROW_H,
+                              fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
+                              backgroundColor: cell.isBirth
+                                ? "rgba(245, 158, 11, 0.24)"
+                                : isCol
+                                ? "#11243a"
+                                : "#0c1828",
+                              color: cell.isBirth ? "#fde68a" : "#58e2eb",
+                              borderRight: "1px solid #1a2940",
+                              boxShadow: isSel
+                                ? "inset 0 0 0 2px #fbbf24"
+                                : pat === "strong"
+                                ? "inset 0 0 0 1.5px #fbbf24"
+                                : undefined,
+                              fontWeight: cell.isBirth ? 700 : 500,
+                            }}
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Row 2: Natural Numbers n (WHITE) */}
+                    <div
+                      style={{
+                        position: "relative",
+                        height: HEADER_NAT_ROW_H,
+                        borderBottom: "2px solid #2a3c57",
                       }}
                     >
                       <div
@@ -1509,147 +1422,244 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                           left: 0,
                           zIndex: 30,
                           width: LEFT_COL_W,
-                          height: cellH,
+                          height: HEADER_NAT_ROW_H,
                         }}
-                        className="flex items-center justify-between px-2 bg-[#102033] border-r border-cyan-500/40 font-mono text-[11px]"
+                        className="flex items-center justify-between px-2 bg-[#111b2d] border-r border-[#23354f] text-white font-mono text-[11px] font-bold"
                       >
-                        <span style={{ color: getLayerColor(pinnedLayer) }} className="font-semibold">
-                          📌 a={pinnedLayer}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setPinnedLayer(null)}
-                          className="text-slate-400 hover:text-white cursor-pointer text-[10px]"
-                          title={t("Desafixar camada", "Unpin layer")}
-                        >
-                          ✕
-                        </button>
+                        <span>n ∈ ℕ⁺</span>
+                        <span className="text-[9px] text-slate-400 font-normal">a²</span>
                       </div>
-                      {visibleColIndices.map((ci) =>
-                        renderLayerCell(colToN(ci), pinnedLayer, ci, 0)
-                      )}
+
+                      {visibleColIndices.map((ci) => {
+                        const n = colToN(ci);
+                        const colSum = visibleSummaries.get(n);
+                        const isColSel = selectedColumn === n;
+                        const isHoverCol = hovered?.n === n;
+                        const showSquare = !hideClassification && colSum?.isPerfectSquare;
+                        const showPrime = !hideClassification && colSum?.isPrime;
+                        const noInternalPat =
+                          patternMode === "no_internal" &&
+                          colSum &&
+                          colSum.n > 1 &&
+                          colSum.internalCount === 0;
+                        const highOccPat =
+                          patternMode === "high_occupancy" &&
+                          colSum &&
+                          colSum.occupiedCount >= 4;
+
+                        return (
+                          <button
+                            key={`nat-${n}`}
+                            type="button"
+                            onClick={() => onColumnHeaderClick(n)}
+                            onMouseEnter={() => setHovered({ n, a: 0 })}
+                            className="flex items-center justify-center gap-1 font-mono font-bold cursor-pointer px-0.5"
+                            style={{
+                              position: "absolute",
+                              top: 0,
+                              left: LEFT_COL_W + ci * cellW,
+                              width: cellW,
+                              height: HEADER_NAT_ROW_H,
+                              fontSize: Math.min(13, fontSize + 1),
+                              backgroundColor: isColSel
+                                ? "#1c3352"
+                                : noInternalPat
+                                ? "rgba(244, 63, 94, 0.22)"
+                                : highOccPat
+                                ? "rgba(56, 189, 248, 0.22)"
+                                : isHoverCol
+                                ? "#16263f"
+                                : "#111b2d",
+                              color: showSquare ? "#fcd34d" : "#ffffff",
+                              borderRight: "1px solid #1e2d44",
+                              borderBottom: showSquare ? "2px solid #f59e0b" : undefined,
+                            }}
+                            title={
+                              colSum
+                                ? `n=${n} · τ=${colSum.tau} · ${colSum.occupiedCount} ${t("camadas", "layers")}`
+                                : `n=${n}`
+                            }
+                          >
+                            <span>{n}</span>
+                            {showPrime && (
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
+                                aria-label={t("Primo", "Prime")}
+                              />
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
-                  )}
-                </div>
 
-                {/* VIRTUALIZED BODY AREA (Layers a = 2..maxLayer) */}
-                <div
-                  style={{
-                    position: "relative",
-                    width: totalCanvasW,
-                    height: totalBodyH,
-                  }}
-                >
-                  {/* Virtualized Grid Cells */}
-                  {visibleLayers.map((a) => {
-                    const rowTop = (a - 2) * cellH;
-                    return visibleColIndices.map((ci) =>
-                      renderLayerCell(colToN(ci), a, ci, rowTop)
-                    );
-                  })}
-
-                  {/* Optional Discrete Curve Overlay connecting n = a² + a·k (bounded to visible window) */}
-                  {curveSvgOverlay && (
-                    <svg
-                      width={curveSvgOverlay.overlayW}
-                      height={curveSvgOverlay.overlayH}
-                      className="pointer-events-none"
-                      style={{
-                        position: "absolute",
-                        left: curveSvgOverlay.originX,
-                        top: curveSvgOverlay.originY,
-                        zIndex: 12,
-                        overflow: "hidden",
-                      }}
-                    >
-                      <path
-                        d={curveSvgOverlay.dPath}
-                        fill="none"
-                        stroke="#fbbf24"
-                        strokeWidth="2"
-                        strokeOpacity="0.72"
-                        strokeDasharray="5 3"
-                      />
-                      {curveSvgOverlay.pts.map((pt) => (
-                        <circle
-                          key={`kpt-${pt.a}-${pt.n}`}
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={4}
-                          fill="none"
-                          stroke="#fbbf24"
-                          strokeWidth="1.6"
-                        />
-                      ))}
-                    </svg>
-                  )}
-
-                  {/* Single Sticky Left Column Container (sticks horizontally ONLY, zero vertical conflict) */}
-                  <div
-                    style={{
-                      position: "sticky",
-                      left: 0,
-                      zIndex: 15,
-                      width: LEFT_COL_W,
-                      height: totalBodyH,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    {visibleLayers.map((a) => {
-                      const rowTop = (a - 2) * cellH;
-                      const color = getLayerColor(a);
-                      const isLayerSel = selectedLayer === a;
-                      const isHoverRow = hovered?.a === a;
-                      return (
+                    {/* Optional Sticky Pinned Layer Row */}
+                    {pinnedLayer !== null && pinnedLayer >= 2 && pinnedLayer <= maxLayer && (
+                      <div
+                        style={{
+                          position: "relative",
+                          height: cellH,
+                          borderBottom: "1px solid #38bdf8",
+                          backgroundColor: "#0c1828",
+                        }}
+                      >
                         <div
-                          key={`lh-${a}`}
                           style={{
-                            position: "absolute",
+                            position: "sticky",
                             left: 0,
-                            top: rowTop,
+                            zIndex: 30,
                             width: LEFT_COL_W,
                             height: cellH,
-                            pointerEvents: "auto",
                           }}
-                          className={`flex items-center justify-between px-2 border-r border-b font-mono text-[11px] ${
-                            isLayerSel
-                              ? "bg-[#162740] border-r-cyan-400/50 border-b-slate-800"
-                              : isHoverRow
-                              ? "bg-[#132033] border-r-[#23354f] border-b-slate-800"
-                              : "bg-[#0e1521] border-r-[#23354f] border-b-[#172336]"
-                          }`}
+                          className="flex items-center justify-between px-2 bg-[#102033] border-r border-cyan-500/40 font-mono text-[11px]"
                         >
+                          <span style={{ color: getLayerColor(pinnedLayer) }} className="font-semibold">
+                            📌 a={pinnedLayer}
+                          </span>
                           <button
                             type="button"
-                            onClick={() => onLayerHeaderClick(a)}
-                            className="flex items-center gap-1.5 cursor-pointer text-left flex-1 min-w-0"
-                            title={t(`Camada a=${a} · nasce em n=${a * a}`, `Layer a=${a} · born at n=${a * a}`)}
+                            onClick={() => setPinnedLayer(null)}
+                            className="text-slate-400 hover:text-white cursor-pointer text-[10px]"
+                            title={t("Desafixar camada", "Unpin layer")}
                           >
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: color }}
-                            />
-                            <span className="font-semibold text-slate-200 truncate">a={a}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setPinnedLayer(pinnedLayer === a ? null : a)}
-                            className={`text-[10px] cursor-pointer px-1 rounded ${
-                              pinnedLayer === a
-                                ? "text-cyan-300"
-                                : "text-slate-600 hover:text-slate-300"
-                            }`}
-                            title={t(`Fixar camada a=${a}`, `Pin layer a=${a}`)}
-                          >
-                            {pinnedLayer === a ? "📌" : `${a * a}`}
+                            ✕
                           </button>
                         </div>
+                        {visibleColIndices.map((ci) =>
+                          renderLayerCell(colToN(ci), pinnedLayer, ci, 0)
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* VIRTUALIZED BODY AREA (Layers a = 2..maxLayer) */}
+                  <div
+                    style={{
+                      position: "relative",
+                      width: totalCanvasW,
+                      height: totalBodyH,
+                    }}
+                  >
+                    {/* Virtualized Grid Cells */}
+                    {visibleLayers.map((a) => {
+                      const rowTop = (a - 2) * cellH;
+                      return visibleColIndices.map((ci) =>
+                        renderLayerCell(colToN(ci), a, ci, rowTop)
                       );
                     })}
+
+                    {/* Optional Discrete Curve Overlay connecting n = a² + a·k (bounded to visible window) */}
+                    {curveSvgOverlay && (
+                      <svg
+                        width={curveSvgOverlay.overlayW}
+                        height={curveSvgOverlay.overlayH}
+                        className="pointer-events-none"
+                        style={{
+                          position: "absolute",
+                          left: curveSvgOverlay.originX,
+                          top: curveSvgOverlay.originY,
+                          zIndex: 12,
+                          overflow: "hidden",
+                        }}
+                      >
+                        <path
+                          d={curveSvgOverlay.dPath}
+                          fill="none"
+                          stroke="#fbbf24"
+                          strokeWidth="2"
+                          strokeOpacity="0.72"
+                          strokeDasharray="5 3"
+                        />
+                        {curveSvgOverlay.pts.map((pt) => (
+                          <circle
+                            key={`kpt-${pt.a}-${pt.n}`}
+                            cx={pt.x}
+                            cy={pt.y}
+                            r={4}
+                            fill="none"
+                            stroke="#fbbf24"
+                            strokeWidth="1.6"
+                          />
+                        ))}
+                      </svg>
+                    )}
+
+                    {/* Single Sticky Left Column Container (sticks horizontally ONLY, zero vertical conflict) */}
+                    <div
+                      style={{
+                        position: "sticky",
+                        left: 0,
+                        zIndex: 15,
+                        width: LEFT_COL_W,
+                        height: totalBodyH,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {visibleLayers.map((a) => {
+                        const rowTop = (a - 2) * cellH;
+                        const color = getLayerColor(a);
+                        const isLayerSel = selectedLayer === a;
+                        const isHoverRow = hovered?.a === a;
+                        return (
+                          <div
+                            key={`lh-${a}`}
+                            style={{
+                              position: "absolute",
+                              left: 0,
+                              top: rowTop,
+                              width: LEFT_COL_W,
+                              height: cellH,
+                              pointerEvents: "auto",
+                            }}
+                            className={`flex items-center justify-between px-2 border-r border-b font-mono text-[11px] ${
+                              isLayerSel
+                                ? "bg-[#162740] border-r-cyan-400/50 border-b-slate-800"
+                                : isHoverRow
+                                ? "bg-[#132033] border-r-[#23354f] border-b-slate-800"
+                                : "bg-[#0e1521] border-r-[#23354f] border-b-[#172336]"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => onLayerHeaderClick(a)}
+                              className="flex items-center gap-1.5 cursor-pointer text-left flex-1 min-w-0"
+                              title={t(`Camada a=${a} · nasce em n=${a * a}`, `Layer a=${a} · born at n=${a * a}`)}
+                            >
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: color }}
+                              />
+                              <span className="font-semibold text-slate-200 truncate">a={a}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPinnedLayer(pinnedLayer === a ? null : a)}
+                              className={`text-[10px] cursor-pointer px-1 rounded ${
+                                pinnedLayer === a
+                                  ? "text-cyan-300"
+                                  : "text-slate-600 hover:text-slate-300"
+                              }`}
+                              title={t(`Fixar camada a=${a}`, `Pin layer a=${a}`)}
+                            >
+                              {pinnedLayer === a ? "📌" : `${a * a}`}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
+            {(arc || mode) && (
+              <LayerDials
+                n={selectedColumn ?? startN}
+                start={startN}
+                end={endN}
+                en={en}
+                go={jumpToNatural}
+                spiral={mode === "spiral"}
+              />
+            )}
           </div>
 
           {/* Right Side Inspector */}
