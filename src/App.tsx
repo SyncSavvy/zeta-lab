@@ -39,7 +39,6 @@ const ModularGeometryEnv = React.lazy(() => import("./features/modular/ModularGe
 
 const PrimeDynamics = React.lazy(() => import("./features/dynamics/PrimeDynamics"));
 
-const NaturalDynamics = React.lazy(() => import("./features/arithmetic/NaturalDynamics"));
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
   { id: "observatory", icon: "ζ", key: "navObservatory" },
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
@@ -48,7 +47,6 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
   { id: "modular", icon: "▦", key: "navModular" },
-  { id: "naturals", icon: "↻", key: "navNaturals" },
 ];
 
 const WorkspaceShell: React.FC = () => {
@@ -56,11 +54,14 @@ const WorkspaceShell: React.FC = () => {
 
   useEffect(() => {
     const openLink = () => {
-      const [section, query] = window.location.hash.split("?");
+      let [section, query] = window.location.hash.split("?");
       if (section === "#naturais") {
         const n = Number(new URLSearchParams(query).get("n"));
-        setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1000000 ? n : 12);
-        setEnv("naturals");
+        // Keep bookmarks from the retired standalone view working in Layers.
+        const target = Number.isInteger(n) && n >= 1 ? Math.min(n, 100_000) : 12;
+        section = "#camadas";
+        query = `n=${target}&mode=rotation&path=natural`;
+        window.history.replaceState(window.history.state, "", `${section}?${query}`);
       }
       if (section === "#dynamics") setEnv("dynamics");
       if (section === "#research") setEnv("research");
@@ -78,7 +79,7 @@ const WorkspaceShell: React.FC = () => {
     return () => window.removeEventListener("hashchange", openLink);
   }, [setEnv, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep]);
 
-  // Keyboard navigation Alt+1..8 between mathematical environments (never while typing)
+  // Keyboard navigation Alt+1..7 between mathematical environments (never while typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
@@ -192,7 +193,6 @@ const WorkspaceShell: React.FC = () => {
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}
           {env === "modular" && <ModularGeometryEnv />}
-          {env === "naturals" && <NaturalDynamics />}
         </Suspense>
       </main>
 

@@ -7,27 +7,13 @@
   font:
     14px system-ui,
     sans-serif;
-  .nd-wrap {
-    max-width: 1430px;
-    margin: auto;
-    padding: 0 20px 32px;
-  }
-  section,
-  aside,
-  details {
+  section {
     background: #0e1828;
     border: 1px solid #233247;
     border-radius: 16px;
     overflow: hidden;
   }
-  .nd-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 290px;
-    gap: 15px;
-    margin-bottom: 15px;
-  }
-  .nd-row,
-  label {
+  .nd-row {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -36,150 +22,10 @@
   .nd-row {
     padding: 14px 18px;
   }
-  .nd-wrap > .nd-row {
-    padding: 18px 0;
-  }
-  h2 {
-    font-size: clamp(21px, 2.3vw, 30px);
-    font-weight: 650;
-    letter-spacing: -0.8px;
-  }
-  h2,
-  b:first-child {
-    margin-right: auto;
-  }
-  h3 {
-    text-align: center;
-    font-weight: 600;
-    padding: 12px 0;
-    color: #cbd9ed;
-  }
-  small,
-  label,
-  p {
-    color: #aabace;
-    font-size: 13px;
-  }
-  label {
-    gap: 6px;
-    cursor: pointer;
-  }
-  input,
-  button,
-  select {
-    accent-color: #59ebd0;
-    cursor: pointer;
-  }
-  input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-  }
-  input[type="number"],
-  button,
-  select {
-    border: 1px solid #304057;
-    background: #142135;
-    border-radius: 9px;
-    height: 44px;
-    padding: 0 12px;
-    color: #eef5ff;
-  }
-  button:hover,
-  select:hover {
-    background: #20324a;
-  }
-  button:disabled {
-    opacity: 0.4;
-  }
-  .nd-plots {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    background: #0b1422;
-    text-align: center;
-  }
-  .nd-plots > div:first-child {
-    border-right: 1px solid #233247;
-  }
-  svg {
-    display: block;
-    width: 100%;
-    height: clamp(300px, 44vh, 490px);
-    background: radial-gradient(ellipse at center, #12253b, #0b1422);
-    border-block: 1px solid #233247;
-  }
-  .nd-plots small {
-    display: block;
-    padding: 9px 0;
-  }
-  .nd-controls {
-    gap: 8px;
-    justify-content: space-between;
-  }
-  .nd-controls button {
-    font-size: 21px;
-    min-width: 42px;
-  }
-  .nd-controls .nd-play {
-    background: #59ebd0;
-    color: #072128;
-    font-size: 17px;
-  }
-  input[type="range"] {
-    flex: 1;
-    min-width: 60px;
-    height: 32px;
-  }
-  input[type="number"] {
-    width: 108px;
-    cursor: text;
-    font: 16px monospace;
-    padding: 0 7px;
-  }
-  aside {
-    padding: 18px;
-  }
-  aside .nd-row {
-    padding: 4px 0;
-    justify-content: space-between;
-  }
-  strong {
-    font-size: clamp(26px, 2.6vw, 42px);
-    letter-spacing: -1px;
-  }
-  p {
-    line-height: 1.55;
-    margin: 10px 0;
-  }
-  em,
-  summary {
-    color: #59ebd0;
-    font-style: normal;
-  }
-  .nd-list {
-    overflow: auto;
-    max-height: 267px;
-  }
-  table {
-    width: 100%;
-    text-align: left;
-    font: 14px monospace;
-  }
-  td,
-  th {
-    height: 36px;
-    border-bottom: 1px solid #233247;
-  }
-  th {
-    position: sticky;
-    top: 0;
-    background: #0e1828;
-    font: 12px system-ui;
-    color: #aabace;
-  }
-  td:last-child,
-  th:last-child {
-    text-align: right;
-  }
+  b { margin-right: auto; }
+  small { font-size: 13px; }
+  em { color: #59ebd0; font-style: normal; }
+  button { cursor: pointer; }
   .nd-bars {
     display: flex;
     padding: 0 12px;
@@ -212,65 +58,7 @@
     max-width: 22px;
     border-radius: 3px;
   }
-  details {
-    padding: 14px 18px;
-    margin-top: 12px;
-    line-height: 1.5;
-  }
-  summary {
-    cursor: pointer;
-  }
-  details p {
-    max-width: 95ch;
-  }
-  @media (max-width: 1000px) {
-    .nd-layout {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .nd-list {
-      max-height: 180px;
-    }
-  }
   @media (max-width: 680px) {
-    .nd-wrap {
-      padding: 0 9px 24px;
-    }
-    .nd-row {
-      padding: 10px;
-      gap: 8px;
-    }
-    section .nd-row:first-child b:not(:only-child) {
-      font-size: 13px;
-    }
-    .nd-layout section .nd-row:first-child b {
-      display: none;
-    }
-    .nd-layout section .nd-row:first-child {
-      justify-content: center;
-    }
-    label,
-    small,
-    h3 {
-      font-size: 12px;
-    }
-    svg {
-      height: 48vw;
-    }
-    .nd-controls {
-      gap: 4px;
-    }
-    .nd-controls button,
-    select {
-      padding: 0 7px;
-      min-width: 39px;
-    }
-    input[type="number"] {
-      width: 93px;
-    }
-    input[type="range"] {
-      order: 5;
-      flex-basis: 100%;
-    }
     .nd-bars button.nd-wide {
       display: none;
     }
@@ -281,7 +69,6 @@
       font-size: 10px;
     }
   }
-  .nd-bars:has(button[title^="E(1000000)"]),
   &.long .nd-bars {
     button {
       height: 121px;

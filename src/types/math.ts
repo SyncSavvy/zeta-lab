@@ -115,7 +115,6 @@ export type WorkspaceEnv =
   | "research"
   | "phases"
   | "dynamics"
-  | "naturals"
   | "modular";
 
 export type Language = "pt" | "en";
