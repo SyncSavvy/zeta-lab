@@ -1,4 +1,3 @@
-import { useObservatory } from "../../state/ObservatoryContext";
 import { useState, useEffect } from "react";
 import { MathView } from "../../components/MathView";
 import { layerDials } from "../../math/layerRotation";
@@ -10,16 +9,15 @@ export function LayerDials({
   end,
   en,
   go,
-  spiral,
+  spiral, naturalPath, setNaturalPath,
 }: {
   n: number;
   start: number;
   end: number;
   en: boolean;
   go: (n: number, a?: number) => void;
-  spiral: boolean;
+  spiral: boolean; naturalPath: boolean; setNaturalPath: (enabled: boolean) => void;
 }) {
-  const { setEnv, setSelectedNatural } = useObservatory();
   const [play, setPlay] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [draft, setDraft] = useState<string | null>(null);
@@ -173,11 +171,8 @@ export function LayerDials({
           </select>
         </label>
       </div>
-      <button type="button" className="min-h-11 rounded-lg px-4 text-sm text-cyan-300 bg-cyan-950/40 border border-cyan-800 cursor-pointer"
-        onClick={() => { setSelectedNatural(n); setEnv("naturals"); }}>
-        ↻ {t("Dinâmica dos Naturais", "Natural Number Dynamics")} · n = {n}
-      </button>
-      <LayerOrbitalPaths dials={dials} en={en} animate={play} duration={600 / speed} />
+      <LayerOrbitalPaths naturalPath={naturalPath} setNaturalPath={setNaturalPath}
+        onSelect={k => { setPlay(false); resetDraft(); go(k); }} dials={dials} en={en} animate={play} duration={600 / speed} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5 max-h-64 overflow-y-auto">
         {dials.map((d) => {
           const k = d.k;

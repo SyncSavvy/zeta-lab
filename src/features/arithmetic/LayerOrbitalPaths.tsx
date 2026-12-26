@@ -1,3 +1,4 @@
+import { DynamicsPlot, EnergyChart, EnergyFamily } from "./NaturalDynamics";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   layerVectorPath, dialTurnDelta, tweenTurns, compareLayerChains,
@@ -29,22 +30,26 @@ function Arrow({ from, to, stroke, dashed = false, opacity = 1 }: {
   </g>;
 }
 
-export function LayerOrbitalPaths({ dials, en, animate, duration }: {
+export function LayerOrbitalPaths({ dials, en, animate, duration, naturalPath, setNaturalPath, onSelect }: {
+  naturalPath: boolean; setNaturalPath: (enabled: boolean) => void; onSelect: (n:number) => void;
   dials: readonly LayerDial[]; en: boolean; animate: boolean; duration: number;
 }) {
   const t = (pt: string, eng: string) => en ? eng : pt;
   const [origin, setOrigin] = useState<VectorOrigin>("chain");
   const [rotating, setRotating] = useState(true);
-  const moving = origin === "chain" && rotating;
+  const moving = !naturalPath && origin === "chain" && rotating;
   const [movingScope, setMovingScope] = useState<LayerVectorScope>("born");
   const [fixedScope, setFixedScope] = useState<LayerVectorScope>("born");
   const [commonScope, setCommonScope] = useState<LayerVectorScope>("occupied");
   const [scope, setScope] = moving ? [movingScope, setMovingScope]
     : origin === "chain" ? [fixedScope, setFixedScope] : [commonScope, setCommonScope];
   const n = dials[0].k + 1;
+  const [trail, setTrail] = useState(false);
+  const [labels, setLabels] = useState(true);
+  const [ghost, setGhost] = useState(true);
   const [compare, setCompare] = useState(false);
   const showComparison = compare && moving && scope === "born";
-  const comparison = useMemo(() => showComparison ? compareLayerChains(n) : null, [showComparison, n]);
+  const comparison = useMemo(() => showComparison || naturalPath ? compareLayerChains(n) : null, [showComparison, naturalPath, n]);
   const previous = useRef(n);
   const [previousN, setPreviousN] = useState(n);
   const [progress, setProgress] = useState(1);
@@ -129,11 +134,28 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
         </div>
       </div>
       <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Origem dos vetores", "Vector origin")}>
-          <button type="button" className={buttonClass(moving)} aria-pressed={moving} onClick={() => { setOrigin("chain"); setRotating(true); }}>{t("Ponta a ponta", "Tip to tail")}</button>
-          <button type="button" className={buttonClass(origin === "chain" && !rotating)} aria-pressed={origin === "chain" && !rotating} onClick={() => { setOrigin("chain"); setRotating(false); }}>{t("Ponta a ponta fixa", "Fixed tip to tail")}</button>
-          <button type="button" className={buttonClass(origin === "common")} aria-pressed={origin === "common"} onClick={() => setOrigin("common")}>{t("Origem comum", "Common origin")}</button>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 [&>button]:px-1 [&>button]:leading-tight [&>button]:min-h-9" role="group" aria-label={t("Origem dos vetores", "Vector origin")}>
+          <button type="button" className={buttonClass(moving)} aria-pressed={moving} onClick={() => { setNaturalPath(false); setOrigin("chain"); setRotating(true); }}>{t("Ponta a ponta", "Tip to tail")}</button>
+          <button type="button" className={buttonClass(!naturalPath && origin === "chain" && !rotating)} aria-pressed={!naturalPath && origin === "chain" && !rotating} onClick={() => { setNaturalPath(false); setOrigin("chain"); setRotating(false); }}>{t("Ponta a ponta fixa", "Fixed tip to tail")}</button>
+          <button type="button" className={buttonClass(!naturalPath && origin === "common")} aria-pressed={!naturalPath && origin === "common"} onClick={() => { setNaturalPath(false); setOrigin("common"); }}>{t("Origem comum", "Common origin")}</button>
+          <button type="button" className={buttonClass(naturalPath)} aria-pressed={naturalPath} onClick={() => setNaturalPath(true)}>{t("Dinâmica dos Naturais", "Natural Number Dynamics")}</button>
         </div>
+        {naturalPath ? <>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Referencial giratório","Rotating frame")}>
+            <button type="button" className={buttonClass(ghost)} aria-pressed={ghost} onClick={() => setGhost(!ghost)}>{t("Comparar com n − 1","Compare with n − 1")}</button>
+            <button type="button" className={buttonClass(trail)} aria-pressed={trail} onClick={() => setTrail(!trail)}>{t("Rastros","Trails")}</button>
+            <button type="button" className={buttonClass(labels)} aria-pressed={labels} onClick={() => setLabels(!labels)}>{t("Camadas","Layers")}</button>
+          </div>
+          <DynamicsPlot {...{n, t, ghost, trail, labels, progress}} from={previousN} inlineColor={i => color(i+1)} />
+          <div className="flex flex-wrap gap-x-3 text-cyan-200">
+            <strong>{!comparison ? t("Unidade","Unit") : comparison.D === 0 ? t("Primo","Prime") : comparison.birth ? t("Quadrado perfeito","Perfect square") : t("Composto","Composite")}</strong>
+            <EnergyFamily n={n} E={comparison?.D ?? null} t={t} />
+            {comparison?.birth && <span>{t("Nova camada","New layer")} a={dials.length}</span>}
+            {!!comparison?.joints.length && <span>{t("Giros locais","Local turns")} · a={comparison.joints.join(", ")}</span>}
+            {comparison?.sameTip && comparison.D > 0 && <span className="text-amber-200">{t("Mesma ponta, cadeia diferente.","Same tip, different chain.")}</span>}
+          </div>
+          <p className="text-slate-400">{t("A primeira seta fica fixa. O caminho inclui todas as camadas nascidas.", "The first arrow stays fixed. The path includes all born layers.")}</p>
+        </> : <>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Camadas do caminho", "Path layers")}>
           <button type="button" className={buttonClass(scope === "occupied")} aria-pressed={scope === "occupied"} onClick={() => setScope("occupied")}>{t("Só ocupadas", "Occupied only")}</button>
           <button type="button" className={buttonClass(scope === "born")} aria-pressed={scope === "born"} onClick={() => setScope("born")}>{t("Todas as nascidas", "All born")}</button>
@@ -185,7 +207,11 @@ export function LayerOrbitalPaths({ dials, en, animate, duration }: {
           "Each arrow starts at the previous tip and keeps its own layer’s direction. The dashed line shows the resultant."
         )}</p> : <p className="text-slate-400">{t("Cada passo mede 1. Tracejado = resultante. Trocar a origem não altera R.", "Each step has length 1. Dashed = resultant. Changing origin does not change R.")}</p>}
         {!moving && scope === "born" && <p className="text-amber-200">{t("Inclui fases retidas das camadas vazias; não é a soma canônica da tabela.", "Includes held phases of empty layers; not the canonical table sum.")}</p>}
+        </>}
       </div>
     </div>
+    {naturalPath && <div className={n > 985 ? "nd long" : "nd"}>
+      <EnergyChart n={n} t={t} go={onSelect} maxN={100000} />
+    </div>}
   </div>;
 }

@@ -96,8 +96,10 @@ export const ArithmeticGeometryEnv: React.FC = () => {
           : euclideanSubMode === "layers"
           ? "camadas"
           : "plano";
-      const mode = target === "camadas" && new URLSearchParams(window.location.hash.split("?")[1]).get("mode");
-      const hash = `#${target}?n=${n}` + (mode ? `&mode=${encodeURIComponent(mode)}` : "");
+      const params = new URLSearchParams(window.location.hash.split("?")[1]);
+      const mode = target === "camadas" && params.get("mode");
+      const natural = target === "camadas" && params.get("path") === "natural";
+      const hash = `#${target}?n=${n}` + (mode ? `&mode=${encodeURIComponent(mode)}` : "") + (natural ? "&path=natural" : "");
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
     }
   }, [n, euclideanSubMode]);

@@ -48,7 +48,14 @@ function Diagrams({
     tick(start);
     return () => cancelAnimationFrame(id);
   }, [n, speed]);
-  const { from, progress } = motion;
+  return <DynamicsPlot {...{n,ghost,trail,labels,t,...motion}} />;
+}
+
+export function DynamicsPlot({n, ghost, trail, labels, t, from, progress, inlineColor}: {
+  n:number; ghost:boolean; trail:boolean; labels:boolean; t:Text;
+  from:number; progress:number; inlineColor?:(index:number)=>string;
+}) {
+  const paint = inlineColor ?? color;
   const prior = useMemo(() => naturalFrame(from), [from]);
   const { frame, old, history, scale, cx, cy } = useMemo(() => {
     const frame = naturalFrame(n),
@@ -81,7 +88,10 @@ function Diagrams({
       cy: (u + b) / 2,
     };
   }, [n, trail]);
-  const mix = (v: number, w = v) => w + (v - w) * progress;
+  const mix = (v: number, w = v) => {
+    const delta = Math.abs(n - from) > 1 ? (v - w) % 4 : v - w;
+    return v - delta * (1 - progress);
+  };
   const q = frame.map((d, i) => mix(d.q, prior[i]?.q)),
     points = vertices(q);
   const X = (x: number) => 200 + (x - cx) * scale,
@@ -107,6 +117,137 @@ function Diagrams({
   });
   const seen = new Map<string, number>();
   const settled = vertices(frame.map((d) => d.q));
+  const path = (
+      <div>
+        {!inlineColor && <h3>{t("Referencial giratório", "Rotating frame")}</h3>}
+        <svg
+          viewBox="0 0 400 400"
+          className={inlineColor ? "w-full max-h-[390px]" : undefined}
+          role="img"
+          aria-label={t("Caminho com base fixa", "Fixed-base path")}
+        >
+          <defs>
+            <pattern
+              id="nd-grid"
+              width={scale}
+              height={scale}
+              x={X(0)}
+              y={Y(0)}
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d={"M0 " + scale + "V0H" + scale}
+                stroke="#314660"
+                fill="none"
+              />
+            </pattern>
+          </defs>
+          <rect width="400" height="400" fill="url(#nd-grid)" />
+          <path d={"M0 " + Y(0) + "H400M" + X(0) + " 0V400"} stroke="#425573" />
+          {ghost && n > 1 && (
+            <polyline
+              points={poly(old)}
+              stroke="#adbed2"
+              fill="none"
+              strokeDasharray="6 7"
+              strokeWidth="3"
+            />
+          )}
+          {trail &&
+            q.map((_, i) => (
+              <polyline
+                key={i}
+                points={poly(history.map((p) => p[i + 1]).filter(Boolean))}
+                fill="none"
+                stroke={paint(i)}
+                opacity=".55"
+                strokeDasharray="3 4"
+                strokeWidth="2"
+              />
+            ))}
+          {q.map((angle, i) => {
+            const [x, y] = points[i],
+              id = settled
+                .slice(i, i + 2)
+                .map((v) => v.join(","))
+                .sort()
+                .join("|"),
+              k = seen.get(id) ?? 0;
+            seen.set(id, k + 1);
+            const off = k
+              ? Math.min(10, scale * 0.12) * Math.ceil(k / 2) * (k % 2 ? 1 : -1)
+              : 0;
+            return (
+              <g
+                key={i}
+                transform={
+                  "translate(" +
+                  X(x) +
+                  " " +
+                  Y(y) +
+                  ") rotate(" +
+                  -90 * angle +
+                  ")"
+                }
+                fill={paint(i)}
+              >
+                <g
+                  transform={
+                    "translate(0 " +
+                    off +
+                    ") scale(" +
+                    scale / 100 +
+                    " " +
+                    Math.min(1, scale / 50) +
+                    ")"
+                  }
+                >
+                  <path d="M3 0H85" stroke={paint(i)} strokeWidth="5" />
+                  <path d="M98 0L79 -8L82 0L79 8Z" />
+                </g>
+                {labels && scale > 30 && m <= 24 && (
+                  <text
+                    transform={
+                      "translate(" +
+                      scale / 2 +
+                      " " +
+                      (off - 20) +
+                      ") rotate(" +
+                      90 * angle +
+                      ")"
+                    }
+                    dy="4"
+                    textAnchor="middle"
+                    fontSize="14"
+                    stroke="#0d1828"
+                    strokeWidth="3"
+                    paintOrder="stroke"
+                  >
+                    {i + 1}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {points.map(([x, y], i) => (
+            <circle
+              key={i}
+              cx={X(x)}
+              cy={Y(y)}
+              r={Math.min(4, scale / 8)}
+              fill={i ? paint(i - 1) : "white"}
+            />
+          ))}
+          <text x={X(0) - 17} y={Y(0) + 18} fill="#adc3dc" fontSize="13">
+            O
+          </text>
+        </svg>
+        <small className="block text-center font-mono text-amber-200">
+          {t("Ponta", "Tip")} ({settled.at(-1)?.join(", ")}) {inlineColor && <> · {t("Distância", "Distance")} = {Number(Math.hypot(...settled[settled.length-1]).toFixed(3))} · {t("Vetores","Vectors")} = {m}</>}
+        </small>
+      </div>
+  );
+  if (inlineColor) return path;
   return (
     <div className="nd-plots">
       <div>
@@ -153,134 +294,75 @@ function Diagrams({
           {t("● Ocupada　○ Fase retida", "● Occupied　○ Held phase")}
         </small>
       </div>
-      <div>
-        <h3>{t("Referencial giratório", "Rotating frame")}</h3>
-        <svg
-          viewBox="0 0 400 400"
-          role="img"
-          aria-label={t("Caminho com base fixa", "Fixed-base path")}
-        >
-          <defs>
-            <pattern
-              id="nd-grid"
-              width={scale}
-              height={scale}
-              x={X(0)}
-              y={Y(0)}
-              patternUnits="userSpaceOnUse"
-            >
-              <path
-                d={"M0 " + scale + "V0H" + scale}
-                stroke="#314660"
-                fill="none"
-              />
-            </pattern>
-          </defs>
-          <rect width="400" height="400" fill="url(#nd-grid)" />
-          <path d={"M0 " + Y(0) + "H400M" + X(0) + " 0V400"} stroke="#425573" />
-          {ghost && n > 1 && (
-            <polyline
-              points={poly(old)}
-              stroke="#adbed2"
-              fill="none"
-              strokeDasharray="6 7"
-              strokeWidth="3"
-            />
-          )}
-          {trail &&
-            q.map((_, i) => (
-              <polyline
-                key={i}
-                points={poly(history.map((p) => p[i + 1]).filter(Boolean))}
-                fill="none"
-                stroke={color(i)}
-                opacity=".55"
-                strokeDasharray="3 4"
-                strokeWidth="2"
-              />
-            ))}
-          {q.map((angle, i) => {
-            const [x, y] = points[i],
-              id = settled
-                .slice(i, i + 2)
-                .map((v) => v.join(","))
-                .sort()
-                .join("|"),
-              k = seen.get(id) ?? 0;
-            seen.set(id, k + 1);
-            const off = k
-              ? Math.min(10, scale * 0.12) * Math.ceil(k / 2) * (k % 2 ? 1 : -1)
-              : 0;
-            return (
-              <g
-                key={i}
-                transform={
-                  "translate(" +
-                  X(x) +
-                  " " +
-                  Y(y) +
-                  ") rotate(" +
-                  -90 * angle +
-                  ")"
-                }
-                fill={color(i)}
-              >
-                <g
-                  transform={
-                    "translate(0 " +
-                    off +
-                    ") scale(" +
-                    scale / 100 +
-                    " " +
-                    Math.min(1, scale / 50) +
-                    ")"
-                  }
-                >
-                  <path d="M3 0H85" stroke={color(i)} strokeWidth="5" />
-                  <path d="M98 0L79 -8L82 0L79 8Z" />
-                </g>
-                {labels && scale > 30 && m <= 24 && (
-                  <text
-                    transform={
-                      "translate(" +
-                      scale / 2 +
-                      " " +
-                      (off - 20) +
-                      ") rotate(" +
-                      90 * angle +
-                      ")"
-                    }
-                    dy="4"
-                    textAnchor="middle"
-                    fontSize="14"
-                    stroke="#0d1828"
-                    strokeWidth="3"
-                    paintOrder="stroke"
-                  >
-                    {i + 1}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-          {points.map(([x, y], i) => (
-            <circle
-              key={i}
-              cx={X(x)}
-              cy={Y(y)}
-              r={Math.min(4, scale / 8)}
-              fill={i ? color(i - 1) : "white"}
-            />
-          ))}
-          <text x={X(0) - 17} y={Y(0) + 18} fill="#adc3dc" fontSize="13">
-            O
-          </text>
-        </svg>
-        <small>
-          {t("Ponta", "Tip")} ({settled.at(-1)?.join(", ")})
-        </small>
-      </div>
+      {path}
     </div>
+  );
+}
+
+const tone = (e: number | null) =>
+    e === null
+      ? "#9caabe"
+      : e === 0
+        ? "#59ebd0"
+        : e % 2
+          ? "#ffbf64"
+          : "#92a5fc";
+
+export function EnergyChart({n, t, go, maxN=limit}: {
+  n:number; t:Text; go:(k:number)=>void; maxN?:number;
+}) {
+  const E = energy(n);
+  const low = Math.min(maxN - 28, Math.max(1, n - 14));
+  const bars = useMemo(
+    () =>
+      Array.from({ length: 29 }, (_, i) => ({
+        k: i + low,
+        e: energy(i + low),
+      })),
+    [low],
+  );
+  const peak = Math.max(1, ...bars.map((b) => b.e ?? 0));
+  return (
+        <section>
+          <div className="nd-row">
+            <b>{t("Energia de deformação", "Deformation energy")}</b>
+            <em>
+              E({n}) = {E ?? "—"}
+            </em>
+          </div>
+          <div className="nd-bars">
+            {bars.map(({ k, e }, i) => (
+              <button
+                key={k}
+                className={
+                  Math.abs(i - Math.max(6, Math.min(22, n - low))) > 6
+                    ? "nd-wide"
+                    : ""
+                }
+                aria-pressed={n === k}
+                title={"E(" + k + ") = " + (e ?? "—")}
+                onClick={() => go(k)}
+              >
+                <i
+                  style={{
+                    height: 4 + (52 * (e ?? 0)) / peak,
+                    background: tone(e),
+                  }}
+                />
+                <span>{k}</span>
+              </button>
+            ))}
+          </div>
+          <div className="nd-row">
+            <small style={{ color: tone(0) }}>● {t("Primo", "Prime")}</small>
+            <small style={{ color: tone(2) }}>
+              ● {t("Composto não quadrado", "Non-square composite")}
+            </small>
+            <small style={{ color: tone(1) }}>
+              ● {t("Quadrado", "Square")}
+            </small>
+          </div>
+        </section>
   );
 }
 
@@ -309,16 +391,6 @@ export default function NaturalDynamics() {
   const frame = useMemo(() => naturalFrame(n), [n]),
     m = frame.length,
     E = energy(n);
-  const low = Math.min(limit - 28, Math.max(1, n - 14));
-  const bars = useMemo(
-    () =>
-      Array.from({ length: 29 }, (_, i) => ({
-        k: i + low,
-        e: energy(i + low),
-      })),
-    [low],
-  );
-  const peak = Math.max(1, ...bars.map((b) => b.e ?? 0));
   function go(k: number) {
     setPlay(false);
     D(null);
@@ -362,14 +434,6 @@ export default function NaturalDynamics() {
         : birth
           ? t("Quadrado perfeito", "Perfect square")
           : t("Composto", "Composite");
-  const tone = (e: number | null) =>
-    e === null
-      ? "#9caabe"
-      : e === 0
-        ? "#59ebd0"
-        : e % 2
-          ? "#ffbf64"
-          : "#92a5fc";
   const range = Math.min(limit, Math.ceil(n / 500) * 500);
   return (
     <div className={n > 985 ? "nd long" : "nd"}>
@@ -559,70 +623,11 @@ export default function NaturalDynamics() {
               {t("Órbitas ocupadas", "Occupied orbits")} · {active.length}/{m}
             </p>
             <em>
-              {E === 1
-                ? m + "²"
-                : E === 2 && n >= 9
-                  ? t("Primos gêmeos", "Twin primes") +
-                    " · " +
-                    m +
-                    " × " +
-                    (m + 2) +
-                    " = " +
-                    (m + 1) +
-                    "² − 1"
-                  : E === 4 && n >= 16
-                    ? t("Primos com diferença 4", "Primes differing by 4") +
-                      " · " +
-                      (m - 1) +
-                      " × " +
-                      (m + 3) +
-                      " = " +
-                      (m + 1) +
-                      "² − 4"
-                    : ""}
+              <EnergyFamily n={n} E={E} t={t} />
             </em>
           </aside>
         </div>
-        <section>
-          <div className="nd-row">
-            <b>{t("Energia de deformação", "Deformation energy")}</b>
-            <em>
-              E({n}) = {E ?? "—"}
-            </em>
-          </div>
-          <div className="nd-bars">
-            {bars.map(({ k, e }, i) => (
-              <button
-                key={k}
-                className={
-                  Math.abs(i - Math.max(6, Math.min(22, n - low))) > 6
-                    ? "nd-wide"
-                    : ""
-                }
-                aria-pressed={n === k}
-                title={"E(" + k + ") = " + (e ?? "—")}
-                onClick={() => go(k)}
-              >
-                <i
-                  style={{
-                    height: 4 + (52 * (e ?? 0)) / peak,
-                    background: tone(e),
-                  }}
-                />
-                <span>{k}</span>
-              </button>
-            ))}
-          </div>
-          <div className="nd-row">
-            <small style={{ color: tone(0) }}>● {t("Primo", "Prime")}</small>
-            <small style={{ color: tone(2) }}>
-              ● {t("Composto não quadrado", "Non-square composite")}
-            </small>
-            <small style={{ color: tone(1) }}>
-              ● {t("Quadrado", "Square")}
-            </small>
-          </div>
-        </section>
+        <EnergyChart n={n} t={t} go={go} />
         <details>
           <summary>
             {t("Como ler os dois gráficos?", "How do the charts relate?")}
@@ -669,4 +674,12 @@ export default function NaturalDynamics() {
       </div>
     </div>
   );
+}
+
+export function EnergyFamily({n,E,t}:{n:number;E:number|null;t:Text}) {
+  const m = Math.floor(Math.sqrt(n));
+  if (E === 1) return <span>{m}²</span>;
+  if (E === 2 && n >= 9) return <span>{t("Primos gêmeos","Twin primes")} · {m} × {m+2} = {m+1}² − 1</span>;
+  if (E === 4 && n >= 16) return <span>{t("Primos com diferença 4","Primes differing by 4")} · {m-1} × {m+3} = {m+1}² − 4</span>;
+  return null;
 }
