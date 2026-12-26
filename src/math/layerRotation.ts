@@ -48,7 +48,7 @@ export type LayerVectorScope = "occupied" | "born";
 // Each arrow starts east. Subtract the parent rotations already completed
 // at its birth, so only later turns are inherited, even after a direct jump.
 const birthTurns = new Map<number, number>();
-function turnsAtBirth(a: number) {
+export function turnsAtBirth(a: number) {
   const known = birthTurns.get(a);
   if (known !== undefined) return known;
   let turns = 0;
