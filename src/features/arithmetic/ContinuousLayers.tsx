@@ -3,6 +3,7 @@ import { ContinuousChain } from "./ContinuousChain";
 import { useEffect, useRef, useState } from "react";
 import {
   continuousPhase,
+  syncedPhase,
   sampleLayers,
   maxTime,
   parseTime,
@@ -43,6 +44,9 @@ export function ContinuousLayers({
   const [input, edit] = useState<string | null>(null);
   const [error, invalid] = useState(false);
   const [grid, setGrid] = useState<Grid>("integer");
+  const [lockTurns, setLockTurns] = useState(true);
+  const [showDelta, setShowDelta] = useState(true);
+  const aligned = grid === "integer" && lockTurns;
   const [res, setRes] = useState(2);
   const [trail, setTrail] = useState(true);
   const [compare, setCompare] = useState(true);
@@ -94,7 +98,7 @@ export function ContinuousLayers({
   const active = layers.includes(focus) ? focus : 1;
   const held = layerDials(Math.floor(x)).dials;
   const rows = layers.map((a) => {
-    const p = continuousPhase(a, x);
+    const p = aligned ? syncedPhase(a, x) : continuousPhase(a, x);
     const r = 18 + (96 * a) / Math.sqrt(x);
     const color = Number.isInteger(a)
       ? palette[(a - 1) % palette.length]
@@ -136,7 +140,7 @@ export function ContinuousLayers({
           </label>
           <button>{t("Ir", "Go")}</button>
         </form>
-        {["1", "√2", "π", "e", "4,5", "25"].map((s) => (
+        {["1", "√2", "π", "e", "4,5", "8,5", "9", "11", "25"].map((s) => (
           <button key={s} onClick={() => jump(parseTime(s))}>
             {en ? s.replace(",", ".") : s}
           </button>
@@ -252,6 +256,37 @@ export function ContinuousLayers({
           {t("Sincronizar com a tabela", "Sync with table")}
         </label>
       </div>
+      {grid === "integer" ? (
+        <div className="cl-row">
+          <label>
+            {t("Movimento", "Motion")}
+            <select
+              value={aligned ? "sync" : "harmonic"}
+              onChange={(e) => setLockTurns(e.target.value === "sync")}
+            >
+              <option value="sync">
+                {t("Sincronizado com os naturais", "Synced to integers")}
+              </option>
+              <option value="harmonic">{t("Harmônico", "Harmonic")}</option>
+            </select>
+          </label>
+          <label style={{ color: "#ff8796" }}>
+            <input
+              type="checkbox"
+              checked={showDelta}
+              onChange={(e) => setShowDelta(e.target.checked)}
+            />
+            {t("Comparar as pontas (Δ)", "Compare tips (Δ)")}
+          </label>
+        </div>
+      ) : (
+        <p>
+          {t(
+            "Camadas amostradas usam o movimento harmônico. Selecione Inteiras para comparar os modelos.",
+            "Sampled layers use harmonic motion. Select Integer to compare models.",
+          )}
+        </p>
+      )}
       <div className="cl-columns">
         <div className="cl-plot">
           <div className="cl-row">
@@ -294,7 +329,11 @@ export function ContinuousLayers({
               const pulse = Math.max(0, 1 - age / 0.22);
               const delta = Math.min(
                 Math.PI * 0.82,
-                ((x - a * a) * radians) / a,
+                aligned
+                  ? (Math.floor((x - a * a) / a) +
+                      ((whole + 1) % a === 0 ? x - whole : 0)) *
+                      radians
+                  : ((x - a * a) * radians) / a,
               );
               const [sx, sy] = point(r, angle - delta);
               return (
@@ -377,9 +416,19 @@ export function ContinuousLayers({
               )}
           </p>
         </div>
-        <ContinuousChain {...{ x, rows, held, active, select, compare, trail, en }}>
+        <ContinuousChain
+          {...{ x, rows, held, active, select, compare, trail, en, aligned }}
+          showDelta={grid === "integer" && showDelta}
+          nextColor={palette[rows.length % palette.length]}
+        >
           <div className="cl-number" onFocusCapture={() => play(false)}>
-            <NaturalInput key={whole} n={whole} select={jump} en={en} max={maxTime} />
+            <NaturalInput
+              key={whole}
+              n={whole}
+              select={jump}
+              en={en}
+              max={maxTime}
+            />
           </div>
         </ContinuousChain>
         <div className="cl-inspect">
@@ -387,7 +436,11 @@ export function ContinuousLayers({
             <strong style={{ color: current.color }}>
               a = {fmt(active, 6)}
             </strong>
-            <span>θ = (x − a²) · 90° / a</span>
+            <span>
+              {aligned
+                ? t("Giro entre inteiros", "Turn between integers")
+                : "θ = (x − a²) · 90° / a"}
+            </span>
           </div>
           <div className="cl-stats">
             <div>
@@ -412,7 +465,11 @@ export function ContinuousLayers({
           <div className="cl-list">
             <div>
               <span>a</span>
-              <span>{t("Contínua", "Continuous")}</span>
+              <span>
+                {aligned
+                  ? t("Síncrona", "Synced")
+                  : t("Contínua", "Continuous")}
+              </span>
               {compare && <span>n = {Math.floor(x)}</span>}
               <span>x/a</span>
             </div>
