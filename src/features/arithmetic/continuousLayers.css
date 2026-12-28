@@ -178,3 +178,32 @@
     padding: 0;
   }
 }
+.cl-chain button[aria-pressed="true"] {
+  color: #a5f3fc;
+  background: #083344;
+  border-color: #0891b2;
+}
+.cl-chain button {
+  font: 12px sans-serif;
+  flex: 1;
+  padding: 5px;
+}
+.cl-chain p {
+  margin-top: 6px;
+}
+.cl-columns .cl-inspect {
+  grid-column: 1/-1;
+}
+@media (min-width: 1001px) {
+  .cl-columns .cl-inspect {
+    display: grid;
+    grid-template-columns: minmax(200px, 1fr) minmax(270px, 1.4fr);
+    column-gap: 16px;
+    align-content: start;
+  }
+  .cl-inspect .cl-list {
+    grid-column: 2;
+    grid-row: 1/4;
+    margin: 0;
+  }
+}

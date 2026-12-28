@@ -37,3 +37,26 @@ test("continuous and held phases coincide at integer occupations", () => {
       if (d.active) expect(p.angle).toBeCloseTo(((d.k % 4) * Math.PI) / 2);
     }
 });
+
+import { continuousChain } from "../continuousLayers";
+test("moving chain inherits parent rotation only after birth", () => {
+  const birth = continuousChain(4, [1, 2]);
+  expect(birth.re).toBeCloseTo(1);
+  expect(birth.im).toBeCloseTo(-1);
+  const moving = continuousChain(5, [1, 2]);
+  expect(moving.re).toBeCloseTo(1 - Math.SQRT1_2);
+  expect(moving.im).toBeCloseTo(Math.SQRT1_2);
+  expect(moving.steps[1].from).toEqual(moving.steps[0].to);
+  expect(continuousChain(5, [1, 2], false).re).toBeCloseTo(1 + Math.SQRT1_2);
+});
+test("all sampled links are unit length and start facing east", () => {
+  for (const grid of ["fraction", "real"] as const) {
+    const layers = sampleLayers(6, grid, 4);
+    const x = layers[layers.length - 1] ** 2;
+    const { steps } = continuousChain(x, layers);
+    for (const { to, from } of steps)
+      expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeCloseTo(1);
+    const last = steps[steps.length - 1];
+    expect(last.to.x - last.from.x).toBeCloseTo(1);
+  }
+});

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { ContinuousChain } from "./ContinuousChain";
+import { useEffect, useRef, useState } from "react";
 import {
   continuousPhase,
   sampleLayers,
@@ -25,7 +26,15 @@ const point = (r: number, angle: number) => [
   -r * Math.sin(angle),
 ];
 
-export function ContinuousLayers({ n, en }: { n: number; en: boolean }) {
+export function ContinuousLayers({
+  n,
+  en,
+  go,
+}: {
+  n: number;
+  en: boolean;
+  go: (n: number) => void;
+}) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const [x, setX] = useState(Math.min(n, maxTime));
   const [playing, play] = useState(false);
@@ -37,12 +46,25 @@ export function ContinuousLayers({ n, en }: { n: number; en: boolean }) {
   const [trail, setTrail] = useState(true);
   const [compare, setCompare] = useState(true);
   const [focus, select] = useState(1);
+  const [sync, setSync] = useState(n <= maxTime);
+  const lastColumn = useRef(n);
+  const whole = Math.floor(x);
   useEffect(() => {
-    setX(Math.min(n, maxTime));
-    play(false);
-    edit(null);
-    invalid(false);
-  }, [n]);
+    const changed = lastColumn.current !== n;
+    lastColumn.current = n;
+    if (!sync) return;
+    if (changed) {
+      // The table echoes our own requests. Keep the fractional clock running.
+      if (n === whole) return;
+      play(false);
+      edit(null);
+      invalid(false);
+      if (n > maxTime) setSync(false);
+      else setX(n);
+    } else if (whole !== n) {
+      go(whole);
+    }
+  }, [n, sync, whole, go]);
   useEffect(() => {
     if (!playing) return;
     let id: number,
@@ -220,6 +242,14 @@ export function ContinuousLayers({ n, en }: { n: number; en: boolean }) {
           />{" "}
           {t("Comparar com o discreto", "Compare with discrete")}
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={sync}
+            onChange={(e) => setSync(e.target.checked)}
+          />
+          {t("Sincronizar com a tabela", "Sync with table")}
+        </label>
       </div>
       <div className="cl-columns">
         <div className="cl-plot">
@@ -346,6 +376,9 @@ export function ContinuousLayers({ n, en }: { n: number; en: boolean }) {
               )}
           </p>
         </div>
+        <ContinuousChain
+          {...{ x, rows, held, active, select, compare, trail, en }}
+        />
         <div className="cl-inspect">
           <div className="cl-row">
             <strong style={{ color: current.color }}>
@@ -406,9 +439,18 @@ export function ContinuousLayers({ n, en }: { n: number; en: boolean }) {
         </div>
       </div>
       <p>
+        {sync
+          ? t(
+              "A tabela acompanha n = ⌊x⌋. Selecione uma coluna para mudar o tempo.",
+              "The table follows n = ⌊x⌋. Select a column to seek.",
+            )
+          : t(
+              "Tempo independente da tabela. Ao sincronizar, a tabela vai para ⌊x⌋.",
+              "Independent time. Enabling sync moves the table to ⌊x⌋.",
+            )}{" "}
         {t(
-          "Tempo independente da tabela (1 a 1000). A comparação usa apenas camadas inteiras no último natural. Ângulos locais em uma volta.",
-          "Time is independent of the table (1 to 1000). Comparison uses only integer layers at the preceding integer. Local angles modulo one turn.",
+          "Intervalo de 1 a 1000. A tabela de fases mostra ângulos locais.",
+          "Range from 1 to 1000. The phase table shows local angles.",
         )}
       </p>
     </div>
