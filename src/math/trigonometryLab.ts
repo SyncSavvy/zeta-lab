@@ -28,15 +28,44 @@ import {
 import { layerDials, layerVectorPath } from "./layerRotation";
 import { evaluateLayerCell, getColumnSummary } from "./arithmeticLayers";
 import { getCanonicalDivisorPairs } from "./arithmeticGeometry";
+import {
+  evaluatePerpendicularSystem,
+  REFERENCE_ZERO_ANGLE_RAD,
+} from "./perpendicularFrames";
 
 export type TrigPointerSource =
   | "manual"
   | "continuous_dynamics"
+  | "perpendicular_frames"
   | "discrete_dynamics"
   | "arithmetic_layers"
   | "orbital_system"
   | "vector_path"
   | "divisor_pair";
+
+export type TrigReferenceFrame = "global" | "local" | "previous_layer";
+
+export interface PerpendicularPointerMeta {
+  ownPhaseRad: number;
+  inheritedAngleRad: number;
+  initialOffsetRad: number;
+  absoluteAngleRad: number;
+  relativeToPrevRad: number;
+  ownVelocityRad: number;
+  accumulatedVelocityRad: number;
+  ownTurns: number;
+  accumulatedTurns: number;
+  accumulatedTurnsSinceBirth: number;
+  localSin: number;
+  localCos: number;
+  absSin: number;
+  absCos: number;
+  harmonicH: number;
+  birthAngleRad: number;
+  dotWithPrev: number;
+  detWithPrev: number;
+  isReferenceZero?: boolean;
+}
 
 export type TrigLabMode =
   | "unit_circle"
@@ -99,6 +128,8 @@ export interface TrigPointerSnapshot {
   /** Optional auxiliary info (e.g. x/a ratio or divisor pair [a, b]) */
   ratioXOverA?: number | null;
   divisorPair?: [number, number] | null;
+  /** Detailed perpendicular frame decomposition when source === "perpendicular_frames" */
+  perpendicularMeta?: PerpendicularPointerMeta | null;
 }
 
 export interface ExactSpecialAngle {
@@ -926,6 +957,189 @@ export function extractDivisorPairPointers(nInput: number): TrigPointerSnapshot[
       divisorPair: [p.d, p.dBar],
     };
   });
+}
+
+/**
+ * Extracts full-precision pointers from Perpendicular Reference Frames (Referenciais perpendiculares).
+ * Optionally includes the auxiliary Layer 0 ("Referencial zero", Θ_0 = -90°) for inspection
+ * without counting it as an arithmetic layer or altering the tip.
+ */
+export function extractPerpendicularPointers(
+  xInput: number,
+  includeReferenceZero = false
+): TrigPointerSnapshot[] {
+  const sys = evaluatePerpendicularSystem(xInput);
+  const resMag = sys.length;
+  const resAngle =
+    resMag < EPS ? null : normalizePrincipalRad(Math.atan2(sys.im, sys.re));
+
+  const pointers: TrigPointerSnapshot[] = [];
+
+  if (includeReferenceZero) {
+    const z0 = sys.referenceZero;
+    pointers.push({
+      id: "perp-0",
+      source: "perpendicular_frames",
+      xOrN: sys.x,
+      isRealX: true,
+      layerA: 0,
+      accumulatedRad: REFERENCE_ZERO_ANGLE_RAD,
+      principalRad: z0.principalRad,
+      quarterTurns: -1,
+      radius: 1,
+      color: "#94a3b8",
+      labelPt: "Referencial zero (auxiliar)",
+      labelEn: "Reference zero (auxiliary)",
+      modelLabelPt: "Referenciais perpendiculares — Condição de contorno (Camada 0)",
+      modelLabelEn: "Perpendicular reference frames — Boundary condition (Layer 0)",
+      referenceFramePt: "Orientação predecessora fixa Θ₀ = −90° (não é camada aritmética)",
+      referenceFrameEn: "Fixed predecessor orientation Θ₀ = −90° (not an arithmetic layer)",
+      occupancy: "manual",
+      angularVelocityRad: 0,
+      localAngleRad: 0,
+      relativeToPrevRad: null,
+      chainStepAngleRad: z0.principalRad,
+      resultantAngleRad: resAngle,
+      resultantMagnitude: resMag,
+      isZeroVector: false,
+      ratioXOverA: null,
+      divisorPair: null,
+      perpendicularMeta: {
+        ownPhaseRad: 0,
+        inheritedAngleRad: REFERENCE_ZERO_ANGLE_RAD,
+        initialOffsetRad: 0,
+        absoluteAngleRad: REFERENCE_ZERO_ANGLE_RAD,
+        relativeToPrevRad: 0,
+        ownVelocityRad: 0,
+        accumulatedVelocityRad: 0,
+        ownTurns: 0,
+        accumulatedTurns: -0.25,
+        accumulatedTurnsSinceBirth: 0,
+        localSin: 0,
+        localCos: 1,
+        absSin: -1,
+        absCos: 0,
+        harmonicH: 0,
+        birthAngleRad: REFERENCE_ZERO_ANGLE_RAD,
+        dotWithPrev: 1,
+        detWithPrev: 0,
+        isReferenceZero: true,
+      },
+    });
+  }
+
+  for (const st of sys.steps) {
+    pointers.push({
+      id: `perp-${st.a}`,
+      source: "perpendicular_frames",
+      xOrN: sys.x,
+      isRealX: true,
+      layerA: st.a,
+      accumulatedRad: st.absoluteAngleRad,
+      principalRad: st.absolutePrincipalRad,
+      quarterTurns: null,
+      radius: 1,
+      color: getContinuousLayerColor(st.a),
+      labelPt: `Camada a = ${st.a}`,
+      labelEn: `Layer a = ${st.a}`,
+      modelLabelPt: "Referenciais perpendiculares (experimental)",
+      modelLabelEn: "Perpendicular reference frames (experimental)",
+      referenceFramePt:
+        "Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x) · nascimento perpendicular à camada anterior",
+      referenceFrameEn:
+        "Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x) · born perpendicular to previous layer",
+      occupancy: st.isMultiple ? "occupied" : "continuous",
+      angularVelocityRad: st.accumulatedVelocityRad,
+      localAngleRad: st.ownPhasePrincipalRad,
+      relativeToPrevRad: st.relativeToPrevPrincipalRad,
+      chainStepAngleRad: st.absolutePrincipalRad,
+      resultantAngleRad: resAngle,
+      resultantMagnitude: resMag,
+      isZeroVector: false,
+      ratioXOverA: sys.x / st.a,
+      divisorPair: null,
+      perpendicularMeta: {
+        ownPhaseRad: st.ownPhaseRad,
+        inheritedAngleRad: st.inheritedAngleRad,
+        initialOffsetRad: st.initialOffsetRad,
+        absoluteAngleRad: st.absoluteAngleRad,
+        relativeToPrevRad: st.relativeToPrevRad,
+        ownVelocityRad: st.ownVelocityRad,
+        accumulatedVelocityRad: st.accumulatedVelocityRad,
+        ownTurns: st.ownTurns,
+        accumulatedTurns: st.accumulatedTurns,
+        accumulatedTurnsSinceBirth: st.accumulatedTurnsSinceBirth,
+        localSin: st.localSin,
+        localCos: st.localCos,
+        absSin: st.absSin,
+        absCos: st.absCos,
+        harmonicH: st.harmonicH,
+        birthAngleRad: st.birthAngleRad,
+        dotWithPrev: st.dotWithPrev,
+        detWithPrev: st.detWithPrev,
+        isReferenceZero: false,
+      },
+    });
+  }
+
+  return pointers;
+}
+
+/**
+ * Resolves the active accumulated angle (rad) and frame caption for a pointer
+ * under [Referencial global], [Referencial local], or [Referencial da camada anterior].
+ */
+export function resolvePointerAngleForFrame(
+  pointer: TrigPointerSnapshot,
+  frame: TrigReferenceFrame
+): {
+  angleRad: number;
+  frameTitlePt: string;
+  frameTitleEn: string;
+} {
+  const pm = pointer.perpendicularMeta;
+  if (pm && !pm.isReferenceZero) {
+    if (frame === "local") {
+      return {
+        angleRad: pm.ownPhaseRad,
+        frameTitlePt: "Referencial local (fase própria φₐ desde o nascimento perpendicular)",
+        frameTitleEn: "Local frame (own phase φₐ measured from perpendicular birth)",
+      };
+    }
+    if (frame === "previous_layer") {
+      return {
+        angleRad: pm.relativeToPrevRad,
+        frameTitlePt: "Referencial da camada anterior (π/2 + φₐ em relação a Θₐ₋₁)",
+        frameTitleEn: "Previous layer frame (π/2 + φₐ relative to Θₐ₋₁)",
+      };
+    }
+    return {
+      angleRad: pm.absoluteAngleRad,
+      frameTitlePt: "Referencial global (orientação absoluta Θₐ no plano cartesiano)",
+      frameTitleEn: "Global frame (absolute orientation Θₐ in Cartesian plane)",
+    };
+  }
+
+  // Generic pointer fallback across other sources
+  if (frame === "local" && pointer.localAngleRad !== null) {
+    return {
+      angleRad: pointer.localAngleRad,
+      frameTitlePt: "Referencial local (fase própria da camada)",
+      frameTitleEn: "Local frame (layer's own phase)",
+    };
+  }
+  if (frame === "previous_layer" && pointer.relativeToPrevRad !== null) {
+    return {
+      angleRad: pointer.relativeToPrevRad,
+      frameTitlePt: "Referencial da camada anterior (diferença relativa)",
+      frameTitleEn: "Previous layer frame (relative difference)",
+    };
+  }
+  return {
+    angleRad: pointer.accumulatedRad,
+    frameTitlePt: pointer.referenceFramePt,
+    frameTitleEn: pointer.referenceFrameEn,
+  };
 }
 
 /**

@@ -20,6 +20,7 @@ import type {
   TrigPointerSnapshot,
   TrigPointerSource,
   TrigRadiusMode,
+  TrigReferenceFrame,
 } from "../math/trigonometryLab";
 import { KNOWN_ZEROS } from "../math/specialFunctions";
 import {
@@ -57,12 +58,26 @@ export interface ReturnOriginSnapshot {
   selectedPairIndex: number;
 }
 
+export type ContinuousMotionModel = "harmonic" | "synced" | "perpendicular";
+
+export interface PerpendicularOverlayFlags {
+  showZeroRef: boolean;
+  showLocalFrames: boolean;
+  showLocalAxes: boolean;
+  showRelativeAngles: boolean;
+  showAbsoluteAngles: boolean;
+  showBirthArcs: boolean;
+  showPerpMarks: boolean;
+  compareOriginal: boolean;
+}
+
 export interface ContinuousDynamicsSharedState {
   x: number;
   playing: boolean;
   speed: number;
   grid: ContinuousGrid;
   resolution: number;
+  continuousModel: ContinuousMotionModel;
   lockTurns: boolean;
   showDelta: boolean;
   trail: boolean;
@@ -70,6 +85,7 @@ export interface ContinuousDynamicsSharedState {
   movingChain: boolean;
   focusLayer: number;
   syncWithTable: boolean;
+  perpOverlays: PerpendicularOverlayFlags;
 }
 
 export interface TrigOriginContext {
@@ -88,6 +104,7 @@ export interface TrigOriginContext {
 export interface TrigLabSharedState {
   source: TrigPointerSource;
   mode: TrigLabMode;
+  referenceFrame: TrigReferenceFrame;
   layerA: number;
   manualAngleDeg: number;
   radiusMode: TrigRadiusMode;
@@ -431,6 +448,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     speed: 1,
     grid: "integer",
     resolution: 2,
+    continuousModel: "harmonic",
     lockTurns: false,
     showDelta: false,
     trail: true,
@@ -438,11 +456,22 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     movingChain: true,
     focusLayer: 1,
     syncWithTable: true,
+    perpOverlays: {
+      showZeroRef: false,
+      showLocalFrames: true,
+      showLocalAxes: false,
+      showRelativeAngles: false,
+      showAbsoluteAngles: true,
+      showBirthArcs: true,
+      showPerpMarks: true,
+      compareOriginal: false,
+    },
   });
 
   const [trigLab, setTrigLab] = useState<TrigLabSharedState>({
     source: "continuous_dynamics",
     mode: "triangle",
+    referenceFrame: "global",
     layerA: 1,
     manualAngleDeg: 45,
     radiusMode: "unit",
@@ -488,6 +517,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ...prev,
         source: snapshot.source,
         mode: initialMode,
+        referenceFrame: "global",
         layerA: snapshot.layerA,
         synced: true,
         pinnedSnapshot: null,

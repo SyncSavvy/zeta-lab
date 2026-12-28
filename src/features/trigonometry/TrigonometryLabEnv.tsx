@@ -11,11 +11,14 @@ import {
   extractDiscretePointers,
   extractDivisorPairPointers,
   extractOrbitalPointers,
+  extractPerpendicularPointers,
   extractVectorPathPointers,
+  resolvePointerAngleForFrame,
   type TrigLabMode,
   type TrigPointerSnapshot,
   type TrigPointerSource,
   type TrigRadiusMode,
+  type TrigReferenceFrame,
 } from "../../math/trigonometryLab";
 import { useObservatory } from "../../state/ObservatoryContext";
 import { TrigUnitCircleSvg } from "./TrigUnitCircleSvg";
@@ -24,12 +27,19 @@ import { TrigRotationsSpinPanel } from "./TrigRotationsSpinPanel";
 
 const SOURCE_OPTIONS: { id: TrigPointerSource; pt: string; en: string }[] = [
   { id: "continuous_dynamics", pt: "Dinâmica contínua", en: "Continuous dynamics" },
+  { id: "perpendicular_frames", pt: "Referenciais perpendiculares", en: "Perpendicular reference frames" },
   { id: "discrete_dynamics", pt: "Dinâmica discreta", en: "Discrete dynamics" },
   { id: "arithmetic_layers", pt: "Camadas aritméticas", en: "Arithmetic layers" },
   { id: "orbital_system", pt: "Sistema orbital", en: "Orbital system" },
   { id: "vector_path", pt: "Caminho vetorial", en: "Vector path" },
   { id: "divisor_pair", pt: "Pares divisores (a, b)", en: "Divisor pairs (a, b)" },
   { id: "manual", pt: "Ângulo manual", en: "Manual angle" },
+];
+
+const REFERENCE_FRAMES: { id: TrigReferenceFrame; pt: string; en: string }[] = [
+  { id: "global", pt: "Referencial global", en: "Global frame" },
+  { id: "local", pt: "Referencial local", en: "Local frame" },
+  { id: "previous_layer", pt: "Referencial da camada anterior", en: "Previous layer frame" },
 ];
 
 const LAB_MODES: { id: TrigLabMode; pt: string; en: string }[] = [
@@ -68,6 +78,7 @@ export const TrigonometryLabEnv: React.FC = () => {
   const {
     source,
     mode,
+    referenceFrame,
     layerA,
     manualAngleDeg,
     radiusMode,
@@ -110,6 +121,7 @@ export const TrigonometryLabEnv: React.FC = () => {
         }));
       } else if (
         source === "continuous_dynamics" ||
+        source === "perpendicular_frames" ||
         source === "orbital_system" ||
         source === "vector_path"
       ) {
@@ -125,11 +137,6 @@ export const TrigonometryLabEnv: React.FC = () => {
               : prevX + dt * continuousDynamics.speed
           );
         }
-      } else {
-        // Discrete / layers / divisor pairs: advance integer smoothly every ~0.75s
-        if (dt > 0) {
-          // handled by interval below
-        }
       }
       rafId = requestAnimationFrame(tick);
     };
@@ -137,6 +144,7 @@ export const TrigonometryLabEnv: React.FC = () => {
     if (
       source === "manual" ||
       source === "continuous_dynamics" ||
+      source === "perpendicular_frames" ||
       source === "orbital_system" ||
       source === "vector_path"
     ) {
@@ -168,6 +176,7 @@ export const TrigonometryLabEnv: React.FC = () => {
 
   const isContinuousSource =
     source === "continuous_dynamics" ||
+    source === "perpendicular_frames" ||
     source === "orbital_system" ||
     source === "vector_path";
 
@@ -186,6 +195,11 @@ export const TrigonometryLabEnv: React.FC = () => {
           aligned,
           movingChain: continuousDynamics.movingChain,
         });
+      case "perpendicular_frames":
+        return extractPerpendicularPointers(
+          activeX,
+          continuousDynamics.perpOverlays.showZeroRef
+        );
       case "orbital_system":
         return extractOrbitalPointers({
           x: activeX,
@@ -218,6 +232,7 @@ export const TrigonometryLabEnv: React.FC = () => {
     activeN,
     continuousDynamics.grid,
     continuousDynamics.resolution,
+    continuousDynamics.perpOverlays.showZeroRef,
     aligned,
     continuousDynamics.movingChain,
   ]);
@@ -231,6 +246,12 @@ export const TrigonometryLabEnv: React.FC = () => {
   // Respect pinned pointer if user clicked [Fixar ponteiro]
   const activePointer = pinnedSnapshot ?? livePointer;
 
+  // Resolve angle dynamically under [Referencial global] / [Referencial local] / [Referencial da camada anterior]
+  const resolvedFrame = useMemo(
+    () => resolvePointerAngleForFrame(activePointer, referenceFrame),
+    [activePointer, referenceFrame]
+  );
+
   // Effective radius according to radiusMode
   const effectiveRadius = activePointer.isZeroVector
     ? 0
@@ -241,8 +262,31 @@ export const TrigonometryLabEnv: React.FC = () => {
     : Math.max(0.01, customRadius);
 
   const evaluation = useMemo(
-    () => evaluateTrigonometry(activePointer.accumulatedRad, effectiveRadius),
-    [activePointer.accumulatedRad, effectiveRadius]
+    () => evaluateTrigonometry(resolvedFrame.angleRad, effectiveRadius),
+    [resolvedFrame.angleRad, effectiveRadius]
+  );
+
+  // Sibling pointers projected into the active reference frame for consistent circle/table display
+  const framePointers = useMemo(
+    () =>
+      livePointers.map((p) => {
+        const res = resolvePointerAngleForFrame(p, referenceFrame);
+        const ev = evaluateTrigonometry(res.angleRad, 1);
+        return {
+          ...p,
+          accumulatedRad: res.angleRad,
+          principalRad: ev.principalRad,
+        };
+      }),
+    [livePointers, referenceFrame]
+  );
+  const frameActivePointer = useMemo(
+    () => ({
+      ...activePointer,
+      accumulatedRad: resolvedFrame.angleRad,
+      principalRad: evaluation.principalRad,
+    }),
+    [activePointer, resolvedFrame.angleRad, evaluation.principalRad]
   );
 
   const divisorPairs = useMemo(() => getParesDivisores(activeN), [activeN]);
@@ -560,12 +604,13 @@ export const TrigonometryLabEnv: React.FC = () => {
                 >
                   ▶
                 </button>
-                {continuousDynamics.grid === "integer" && (
+                {source === "continuous_dynamics" && continuousDynamics.grid === "integer" && (
                   <select
                     aria-label={t("Modelo contínuo", "Continuous model")}
                     value={continuousDynamics.lockTurns ? "synced" : "harmonic"}
                     onChange={(e) =>
                       patchContinuousDynamics({
+                        continuousModel: e.target.value === "synced" ? "synced" : "harmonic",
                         lockTurns: e.target.value === "synced",
                       })
                     }
@@ -574,6 +619,22 @@ export const TrigonometryLabEnv: React.FC = () => {
                     <option value="harmonic">{t("Harmônico original", "Original harmonic")}</option>
                     <option value="synced">{t("Sincronizado", "Synced to integers")}</option>
                   </select>
+                )}
+                {source === "perpendicular_frames" && (
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-sans text-slate-300 cursor-pointer ml-1">
+                    <input
+                      type="checkbox"
+                      className="accent-amber-400"
+                      checked={continuousDynamics.perpOverlays.showZeroRef}
+                      onChange={(e) =>
+                        patchContinuousDynamics((prev) => ({
+                          ...prev,
+                          perpOverlays: { ...prev.perpOverlays, showZeroRef: e.target.checked },
+                        }))
+                      }
+                    />
+                    <span>{t("Referencial zero", "Reference zero")}</span>
+                  </label>
                 )}
               </div>
             ) : (
@@ -672,6 +733,34 @@ export const TrigonometryLabEnv: React.FC = () => {
                 />
               )}
             </div>
+            {/* Reference Frame Switcher (Section 6: Global / Local / Previous Layer) */}
+            {source !== "manual" && (
+              <div
+                className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-slate-800/70 w-full font-mono text-[11px]"
+                role="group"
+                aria-label={t("Referencial de análise", "Analysis reference frame")}
+              >
+                <span className="text-slate-400 mr-1">{t("Referencial:", "Frame:")}</span>
+                {REFERENCE_FRAMES.map((rf) => (
+                  <button
+                    key={rf.id}
+                    type="button"
+                    aria-pressed={referenceFrame === rf.id}
+                    onClick={() => patchTrigLab({ referenceFrame: rf.id })}
+                    className={`px-2.5 py-1 rounded-md border cursor-pointer transition ${
+                      referenceFrame === rf.id
+                        ? "bg-amber-500/20 border-amber-400/60 text-amber-200 font-semibold"
+                        : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {en ? rf.en : rf.pt}
+                  </button>
+                ))}
+                <span className="text-slate-400 font-sans text-[11px] ml-auto">
+                  {en ? resolvedFrame.frameTitleEn : resolvedFrame.frameTitlePt}
+                </span>
+              </div>
+            )}
           </div>
 
           {pinnedSnapshot && (
@@ -700,8 +789,8 @@ export const TrigonometryLabEnv: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.85fr)_minmax(0,1.25fr)] gap-3.5 items-start">
               <TrigUnitCircleSvg
                 evaluation={evaluation}
-                pointer={activePointer}
-                allPointers={livePointers}
+                pointer={frameActivePointer}
+                allPointers={framePointers}
                 showTriangle={true}
                 showChord={showChord}
                 showSiblingPointers={showSiblings}
@@ -712,7 +801,7 @@ export const TrigonometryLabEnv: React.FC = () => {
               />
               <TrigRotationsSpinPanel
                 evaluation={evaluation}
-                pointer={activePointer}
+                pointer={frameActivePointer}
                 en={en}
               />
             </div>
@@ -724,8 +813,8 @@ export const TrigonometryLabEnv: React.FC = () => {
             <div className="space-y-3">
               <TrigUnitCircleSvg
                 evaluation={evaluation}
-                pointer={activePointer}
-                allPointers={livePointers}
+                pointer={frameActivePointer}
+                allPointers={framePointers}
                 showTriangle={mode !== "unit_circle"}
                 showChord={showChord}
                 showSiblingPointers={showSiblings && mode !== "unit_circle"}
@@ -950,13 +1039,103 @@ export const TrigonometryLabEnv: React.FC = () => {
 
               {/* Reference frame & provenance note */}
               <div className="text-[11px] text-slate-400 leading-relaxed flex flex-wrap items-center justify-between gap-2">
-                <span>{en ? activePointer.referenceFrameEn : activePointer.referenceFramePt}</span>
+                <span>{en ? resolvedFrame.frameTitleEn : resolvedFrame.frameTitlePt}</span>
                 {activePointer.ratioXOverA !== null && activePointer.ratioXOverA !== undefined && (
                   <span className="font-mono text-emerald-300">
                     {activePointer.isRealX ? "x/a" : "n/a"} = {fmt(activePointer.ratioXOverA, en, 4)}
                   </span>
                 )}
               </div>
+
+              {/* Dedicated 12-Metric Decomposition for Perpendicular Reference Frames (Section 6) */}
+              {activePointer.perpendicularMeta && (
+                <div className="rounded-lg bg-[#090f1a] border border-amber-500/35 p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] uppercase tracking-wider font-mono font-semibold text-amber-300">
+                      {t(
+                        "Decomposição — Referenciais Perpendiculares",
+                        "Decomposition — Perpendicular Reference Frames"
+                      )}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-cyan-200">
+                      H_{activePointer.layerA} = {fmt(activePointer.perpendicularMeta.harmonicH, en, 5)}
+                    </span>
+                  </div>
+
+                  {(() => {
+                    const pm = activePointer.perpendicularMeta!;
+                    const toDeg = (r: number) => `${fmt((r * 180) / Math.PI, en, 2)}°`;
+                    return (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 font-mono text-[10.5px]">
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Fase própria φₐ", "Own phase φₐ")}</div>
+                            <div className="text-cyan-200 font-semibold">{toDeg(pm.ownPhaseRad)}</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Orientação herdada Θₐ₋₁", "Inherited Θₐ₋₁")}</div>
+                            <div className="text-slate-200 font-semibold">{toDeg(pm.inheritedAngleRad)}</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Deslocamento inicial", "Initial offset")}</div>
+                            <div className="text-amber-300 font-semibold">
+                              {pm.isReferenceZero ? "0°" : "+90° (π/2)"}
+                            </div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Orientação absoluta Θₐ", "Absolute Θₐ")}</div>
+                            <div className="text-white font-semibold">{toDeg(pm.absoluteAngleRad)}</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Vel. própria ωₐ", "Own vel. ωₐ")}</div>
+                            <div className="text-sky-300">{fmt(pm.ownVelocityRad, en, 4)} rad/u</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Vel. acumulada Ωₐ", "Accum. vel. Ωₐ")}</div>
+                            <div className="text-emerald-300">{fmt(pm.accumulatedVelocityRad, en, 4)} rad/u</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Voltas próprias", "Own turns")}</div>
+                            <div className="text-slate-200">{fmt(pm.ownTurns, en, 4)}</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Voltas acumuladas", "Accum. turns")}</div>
+                            <div className="text-slate-200">{fmt(pm.accumulatedTurns, en, 4)}</div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Ortogonalidade", "Orthogonality")}</div>
+                            <div className="text-amber-200">
+                              v·v₋₁={fmt(pm.dotWithPrev, en, 3)} · det={fmt(pm.detWithPrev, en, 3)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 font-mono text-[10.5px]">
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Seno e cosseno locais (φₐ)", "Local sin & cos (φₐ)")}</div>
+                            <div className="text-cyan-200">
+                              sen={fmt(pm.localSin, en, 4)} · cos={fmt(pm.localCos, en, 4)}
+                            </div>
+                          </div>
+                          <div className="bg-[#080d16] border border-slate-800 rounded p-1.5">
+                            <div className="text-[9.5px] text-slate-500">{t("Seno e cosseno absolutos (Θₐ)", "Absolute sin & cos (Θₐ)")}</div>
+                            <div className="text-amber-200">
+                              sen={fmt(pm.absSin, en, 4)} · cos={fmt(pm.absCos, en, 4)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="bg-[#080d16] border border-slate-800 rounded p-2 overflow-x-auto">
+                          <MathView
+                            math={`R(\\Theta_${activePointer.layerA}) = \\begin{bmatrix} ${fmt(pm.absCos, true, 3)} & ${fmt(-pm.absSin, true, 3)} \\\\ ${fmt(pm.absSin, true, 3)} & ${fmt(pm.absCos, true, 3)} \\end{bmatrix} = R(\\Theta_{${Math.max(0, activePointer.layerA - 1)}})\\,R\\!\\left(\\tfrac{\\pi}{2}\\right)\\,R(\\varphi_${activePointer.layerA})`}
+                            className="text-[11px] text-amber-100"
+                          />
+                        </div>
+                      </>
+                    );
+                  })()}
+                </div>
+              )}
             </aside>
           </div>
         )}
@@ -974,8 +1153,8 @@ export const TrigonometryLabEnv: React.FC = () => {
         {/* BOTTOM PANEL: Synchronized Sin/Cos Curves & Comparative Pointer Table (Section 11) */}
         <TrigSineCosineChart
           evaluation={evaluation}
-          pointer={activePointer}
-          pointers={livePointers}
+          pointer={frameActivePointer}
+          pointers={framePointers}
           radius={effectiveRadius}
           en={en}
           onSelectPointer={handleSelectPointer}

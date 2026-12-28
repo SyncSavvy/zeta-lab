@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MathView } from "../../components/MathView";
 import { ContinuousChain } from "./ContinuousChain";
+import { PerpendicularChain } from "./PerpendicularChain";
 import {
   continuousPhase,
   syncedPhase,
@@ -9,13 +10,19 @@ import {
   parseTime,
   type Grid,
 } from "../../math/continuousLayers";
+import { evaluatePerpendicularSystem } from "../../math/perpendicularFrames";
 import { layerDials } from "../../math/layerRotation";
 import {
   evaluateTrigonometry,
   extractContinuousPointers,
+  extractPerpendicularPointers,
   getContinuousLayerColor,
 } from "../../math/trigonometryLab";
-import { useObservatory } from "../../state/ObservatoryContext";
+import {
+  useObservatory,
+  type ContinuousMotionModel,
+  type PerpendicularOverlayFlags,
+} from "../../state/ObservatoryContext";
 import "./continuousLayers.css";
 
 const INTEGER_PRESETS = [
@@ -59,21 +66,41 @@ export function ContinuousLayers({
     speed,
     grid,
     resolution: res,
-    lockTurns,
+    continuousModel,
     showDelta,
     trail,
     compareDiscrete: compare,
     movingChain,
     focusLayer: focus,
     syncWithTable: sync,
+    perpOverlays,
   } = continuousDynamics;
 
   const [input, edit] = useState<string | null>(null);
   const [error, invalid] = useState(false);
   const [presetSelectValue, setPresetSelectValue] = useState("");
-  const aligned = grid === "integer" && lockTurns;
+  const isPerp = grid === "integer" && continuousModel === "perpendicular";
+  const aligned = grid === "integer" && continuousModel === "synced";
   const lastColumn = useRef(n);
   const whole = Math.floor(x);
+
+  const setModel = (model: ContinuousMotionModel) => {
+    patchContinuousDynamics({
+      continuousModel: model,
+      lockTurns: model === "synced",
+      focusLayer: model === "perpendicular" ? Math.max(1, Math.floor(focus)) : focus,
+    });
+  };
+
+  const togglePerpOverlay = (key: keyof PerpendicularOverlayFlags) => {
+    patchContinuousDynamics((prev) => ({
+      ...prev,
+      perpOverlays: {
+        ...prev.perpOverlays,
+        [key]: !prev.perpOverlays[key],
+      },
+    }));
+  };
 
   // Sync x cleanly with parent table column without breaking fractional exploration
   useEffect(() => {
@@ -134,20 +161,50 @@ export function ContinuousLayers({
   }
 
   const layers = useMemo(() => sampleLayers(x, grid, res), [x, grid, res]);
-  const active = layers.includes(focus) ? focus : 1;
+  const perpSystem = useMemo(
+    () => (isPerp ? evaluatePerpendicularSystem(x) : null),
+    [isPerp, x]
+  );
+  const active =
+    isPerp && perpOverlays.showZeroRef && focus === 0
+      ? 0
+      : layers.includes(focus)
+      ? focus
+      : 1;
   const held = useMemo(() => layerDials(Math.floor(x)).dials, [x]);
 
   const rows = useMemo(() => {
     const rootX = Math.sqrt(Math.max(1, x));
+    if (isPerp && perpSystem) {
+      return perpSystem.steps.map((st) => {
+        const r = 18 + (96 * st.a) / rootX;
+        const color = getContinuousLayerColor(st.a);
+        const [cx, cy] = point(r, st.absolutePrincipalRad);
+        const ref = held[st.a - 1];
+        return {
+          a: st.a,
+          angle: st.absolutePrincipalRad,
+          ownAngle: st.ownPhasePrincipalRad,
+          age: st.turnAge,
+          multiple: st.isMultiple,
+          r,
+          color,
+          cx,
+          cy,
+          ref,
+          perpStep: st,
+        };
+      });
+    }
     return layers.map((a) => {
       const p = aligned ? syncedPhase(a, x) : continuousPhase(a, x);
       const r = 18 + (96 * a) / rootX;
       const color = getContinuousLayerColor(a);
       const [cx, cy] = point(r, p.angle);
       const ref = Number.isInteger(a) ? held[a - 1] : undefined;
-      return { ...p, a, r, color, cx, cy, ref };
+      return { ...p, ownAngle: p.angle, a, r, color, cx, cy, ref, perpStep: null };
     });
-  }, [layers, x, aligned, held]);
+  }, [layers, x, aligned, held, isPerp, perpSystem]);
 
   const current = rows.find((d) => d.a === active) ?? rows[0];
   const integerLayerCount = Math.floor(Math.sqrt(Math.max(1, x)));
@@ -157,17 +214,19 @@ export function ContinuousLayers({
     return s;
   }, [integerLayerCount]);
 
-  // Full-precision continuous pointers for exact trigonometric preview & Lab handoff
+  // Full-precision pointers for exact trigonometric preview & Lab handoff
   const fullPointers = useMemo(
     () =>
-      extractContinuousPointers({
-        x,
-        grid,
-        resolution: res,
-        aligned,
-        movingChain,
-      }),
-    [x, grid, res, aligned, movingChain]
+      isPerp
+        ? extractPerpendicularPointers(x, perpOverlays.showZeroRef)
+        : extractContinuousPointers({
+            x,
+            grid,
+            resolution: res,
+            aligned,
+            movingChain,
+          }),
+    [isPerp, perpOverlays.showZeroRef, x, grid, res, aligned, movingChain]
   );
 
   const activePointer =
@@ -200,8 +259,12 @@ export function ContinuousLayers({
         selectedNatural: whole,
         continuousX: x,
         layerA: targetLayerA,
-        labelPt: `Dinâmica contínua (x = ${fmtLocale(x, false, 4)}, a = ${fmtLocale(targetLayerA, false, 4)})`,
-        labelEn: `Continuous dynamics (x = ${fmtLocale(x, true, 4)}, a = ${fmtLocale(targetLayerA, true, 4)})`,
+        labelPt: isPerp
+          ? `Referenciais perpendiculares (x = ${fmtLocale(x, false, 4)}, a = ${targetLayerA})`
+          : `Dinâmica contínua (x = ${fmtLocale(x, false, 4)}, a = ${fmtLocale(targetLayerA, false, 4)})`,
+        labelEn: isPerp
+          ? `Perpendicular frames (x = ${fmtLocale(x, true, 4)}, a = ${targetLayerA})`
+          : `Continuous dynamics (x = ${fmtLocale(x, true, 4)}, a = ${fmtLocale(targetLayerA, true, 4)})`,
       },
       "triangle"
     );
@@ -469,25 +532,33 @@ export function ContinuousLayers({
 
         {grid === "integer" && (
           <div
-            className="inline-flex items-center gap-1"
+            className="inline-flex flex-wrap items-center gap-1"
             role="group"
             aria-label={t("Modelo contínuo", "Continuous model")}
           >
             <button
               type="button"
-              className={segClass(!aligned)}
-              aria-pressed={!aligned}
-              onClick={() => patchContinuousDynamics({ lockTurns: false })}
+              className={segClass(continuousModel === "harmonic")}
+              aria-pressed={continuousModel === "harmonic"}
+              onClick={() => setModel("harmonic")}
             >
               {t("Harmônico original", "Original harmonic")}
             </button>
             <button
               type="button"
-              className={segClass(aligned)}
-              aria-pressed={aligned}
-              onClick={() => patchContinuousDynamics({ lockTurns: true })}
+              className={segClass(continuousModel === "synced")}
+              aria-pressed={continuousModel === "synced"}
+              onClick={() => setModel("synced")}
             >
               {t("Sincronizado com os naturais", "Synced to integers")}
+            </button>
+            <button
+              type="button"
+              className={segClass(continuousModel === "perpendicular")}
+              aria-pressed={continuousModel === "perpendicular"}
+              onClick={() => setModel("perpendicular")}
+            >
+              {t("Referenciais perpendiculares", "Perpendicular reference frames")}
             </button>
           </div>
         )}
@@ -502,18 +573,20 @@ export function ContinuousLayers({
             />
             <span>{t("Rastros", "Trails")}</span>
           </label>
-          <label className="inline-flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              className="accent-cyan-400"
-              checked={compare}
-              onChange={(e) =>
-                patchContinuousDynamics({ compareDiscrete: e.target.checked })
-              }
-            />
-            <span>{t("Comparar com o discreto", "Compare with discrete")}</span>
-          </label>
-          {grid === "integer" && (
+          {!isPerp && (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="accent-cyan-400"
+                checked={compare}
+                onChange={(e) =>
+                  patchContinuousDynamics({ compareDiscrete: e.target.checked })
+                }
+              />
+              <span>{t("Comparar com o discreto", "Compare with discrete")}</span>
+            </label>
+          )}
+          {grid === "integer" && !isPerp && (
             <label className="inline-flex items-center gap-1.5 cursor-pointer text-rose-300">
               <input
                 type="checkbox"
@@ -540,11 +613,47 @@ export function ContinuousLayers({
         </div>
       </div>
 
+      {/* Dedicated Overlay Controls when "Referenciais perpendiculares" is active (Sections 3 & 4) */}
+      {isPerp && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-[#090f1a] border border-amber-500/30 px-3 py-2 text-[11px] text-slate-300">
+          <span className="font-mono text-amber-300 font-semibold">
+            {t("Camadas geométricas:", "Geometric overlays:")}
+          </span>
+          {(
+            [
+              ["showZeroRef", t("Mostrar referencial zero", "Show reference zero")],
+              ["showLocalFrames", t("Referenciais locais", "Local frames")],
+              ["showLocalAxes", t("Eixos locais X e Y", "Local X & Y axes")],
+              ["showRelativeAngles", t("Ângulos relativos", "Relative angles")],
+              ["showAbsoluteAngles", t("Ângulos absolutos", "Absolute angles")],
+              ["showBirthArcs", t("Arcos de nascimento", "Birth arcs")],
+              ["showPerpMarks", t("Marcação de perpendicularidade", "Perpendicularity marks")],
+              ["compareOriginal", t("Comparar com modelo original", "Compare with original model")],
+            ] as [keyof PerpendicularOverlayFlags, string][]
+          ).map(([key, label]) => (
+            <label
+              key={key}
+              className={`inline-flex items-center gap-1.5 cursor-pointer ${
+                key === "compareOriginal" ? "text-rose-300" : ""
+              }`}
+            >
+              <input
+                type="checkbox"
+                className={key === "compareOriginal" ? "accent-rose-400" : "accent-amber-400"}
+                checked={perpOverlays[key]}
+                onChange={() => togglePerpOverlay(key)}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+      )}
+
       {grid !== "integer" && (
         <p className="text-[11px] text-slate-400">
           {t(
-            "Camadas amostradas usam o movimento harmônico. Selecione Inteiras para comparar com o modelo sincronizado.",
-            "Sampled layers use harmonic motion. Select Integer to compare against the synced model.",
+            "Camadas fracionárias ou reais usam o movimento harmônico. Os modelos Sincronizado e Referenciais perpendiculares exigem camadas inteiras (predecessor a − 1 bem definido).",
+            "Fractional or sampled real layers use harmonic motion. Synced and Perpendicular reference frames require integer layers (well-defined predecessor a − 1).",
           )}
         </p>
       )}
@@ -686,15 +795,48 @@ export function ContinuousLayers({
                   </g>
                 );
               })}
+              {isPerp && perpOverlays.showZeroRef && (
+                <g
+                  onClick={() => patchContinuousDynamics({ focusLayer: 0 })}
+                  style={{ cursor: "pointer" }}
+                >
+                  <title>
+                    {t("Referencial zero (auxiliar): Θ₀ = −90°", "Reference zero (auxiliary): Θ₀ = −90°")}
+                  </title>
+                  <line
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={34}
+                    stroke={active === 0 ? "#e2e8f0" : "#94a3b8"}
+                    strokeWidth={active === 0 ? 2 : 1.3}
+                    strokeDasharray="3 3"
+                  />
+                  <circle cx={0} cy={34} r={3.2} fill="#94a3b8" />
+                  <path
+                    d="M 0 22 A 22 22 0 0 0 22 0"
+                    fill="none"
+                    stroke="#94a3b8"
+                    strokeWidth="1.1"
+                    strokeDasharray="2 2"
+                  />
+                </g>
+              )}
               <circle r="4.5" fill="#fbbf24" />
             </svg>
 
             <p className="text-[11px] text-slate-400">
-              {t(
-                "O halo dourado marca cada novo giro de 90°.",
-                "Gold marks each new 90° turn.",
-              )}{" "}
-              {compare &&
+              {isPerp
+                ? t(
+                    "No modelo perpendicular, as órbitas exibem a orientação absoluta Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
+                    "In the perpendicular model, orbits display absolute orientation Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
+                  )
+                : t(
+                    "O halo dourado marca cada novo giro de 90°.",
+                    "Gold marks each new 90° turn.",
+                  )}{" "}
+              {!isPerp &&
+                compare &&
                 t(
                   "Círculos vazios mostram as fases retidas do discreto.",
                   "Hollow circles show held discrete phases.",
@@ -703,6 +845,17 @@ export function ContinuousLayers({
 
             {/* Layer Legend matching LayerOrbitalPaths */}
             <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
+              {isPerp && perpOverlays.showZeroRef && (
+                <button
+                  type="button"
+                  onClick={() => patchContinuousDynamics({ focusLayer: 0 })}
+                  className={`whitespace-nowrap cursor-pointer rounded px-1 py-0.5 text-slate-400 transition ${
+                    active === 0 ? "bg-slate-800/90 ring-1 ring-slate-600 text-slate-200" : "hover:bg-slate-900"
+                  }`}
+                >
+                  ◇ Ref.0 · −90°
+                </button>
+              )}
               {rows.slice(0, 12).map((d) => (
                 <button
                   key={d.a}
@@ -722,22 +875,34 @@ export function ContinuousLayers({
             </div>
           </div>
 
-          {/* RIGHT: Vector Path (no floating counter inside!) */}
-          <ContinuousChain
-            x={x}
-            rows={rows}
-            held={held}
-            active={active}
-            select={(a) => patchContinuousDynamics({ focusLayer: a })}
-            compare={compare}
-            trail={trail}
-            en={en}
-            aligned={aligned}
-            moving={movingChain}
-            setMoving={(v) => patchContinuousDynamics({ movingChain: v })}
-            showDelta={grid === "integer" && showDelta}
-            nextColor={getContinuousLayerColor(rows.length + 1)}
-          />
+          {/* RIGHT: Vector Path (PerpendicularChain when experimental perpendicular mode active) */}
+          {isPerp && perpSystem ? (
+            <PerpendicularChain
+              x={x}
+              sys={perpSystem}
+              active={active}
+              select={(a) => patchContinuousDynamics({ focusLayer: a })}
+              trail={trail}
+              overlays={perpOverlays}
+              en={en}
+            />
+          ) : (
+            <ContinuousChain
+              x={x}
+              rows={rows}
+              held={held}
+              active={active}
+              select={(a) => patchContinuousDynamics({ focusLayer: a })}
+              compare={compare}
+              trail={trail}
+              en={en}
+              aligned={aligned}
+              moving={movingChain}
+              setMoving={(v) => patchContinuousDynamics({ movingChain: v })}
+              showDelta={grid === "integer" && showDelta}
+              nextColor={getContinuousLayerColor(rows.length + 1)}
+            />
+          )}
         </div>
       </div>
 
@@ -746,40 +911,64 @@ export function ContinuousLayers({
         {/* Active layer summary + inline trig preview + "Analisar trigonometria" */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong className="font-mono text-sm" style={{ color: current.color }}>
-              a = {fmt(active, 6)}
+            <strong
+              className="font-mono text-sm"
+              style={{ color: active === 0 ? "#94a3b8" : current.color }}
+            >
+              {active === 0 ? t("Referencial zero (auxiliar)", "Reference zero (auxiliary)") : `a = ${fmt(active, 6)}`}
             </strong>
             <span className="font-mono text-[11px] text-slate-400">
-              {aligned
+              {isPerp
+                ? active === 0
+                  ? "Θ₀ = −90° (↓)"
+                  : "Θₐ = Θₐ₋₁ + 90° + φₐ"
+                : aligned
                 ? t("Giro entre inteiros", "Turn between integers")
                 : "θ = (x − a²) · 90° / a"}
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5 font-mono">
-            <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
-              <div className="text-[10px] text-slate-400">{t("Fase", "Phase")}</div>
-              <div className="text-sm font-semibold text-white mt-0.5">
-                {deg(current.angle)}
+          {isPerp && active === 0 ? (
+            <div className="rounded-md bg-[#0e1521] border border-slate-700/80 p-2.5 text-[11px] text-slate-300 leading-relaxed">
+              {t(
+                "Condição de contorno experimental (Θ₀ = −90°, ↓): interpreta a 1ª seta como rotação inicial de +90° (→). Não entra na contagem de camadas, não altera a ponta nem participa de divisibilidade.",
+                "Experimental boundary condition (Θ₀ = −90°, ↓): interprets the 1st arrow as an initial +90° turn (→). Excluded from layer count, resultant tip, and divisibility.",
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1.5 font-mono">
+              <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
+                <div className="text-[10px] text-slate-400">
+                  {isPerp ? t("Absoluta Θₐ", "Absolute Θₐ") : t("Fase", "Phase")}
+                </div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {deg(current.angle)}
+                </div>
+              </div>
+              <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
+                <div className="text-[10px] text-slate-400">
+                  {isPerp ? t("Própria φₐ", "Own φₐ") : t("Nascimento", "Birth")}
+                </div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {isPerp ? deg(current.ownAngle) : fmt(active * active)}
+                </div>
+              </div>
+              <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
+                <div className="text-[10px] text-slate-400">
+                  {isPerp ? t("Harmônico Hₐ", "Harmonic Hₐ") : t("Próximo giro", "Next turn")}
+                </div>
+                <div className="text-sm font-semibold text-white mt-0.5">
+                  {isPerp && current.perpStep
+                    ? fmtLocale(current.perpStep.harmonicH, en, 4)
+                    : fmt(
+                        active * active +
+                          (Math.floor((x - active * active) / active + 1e-10) + 1) *
+                            active,
+                      )}
+                </div>
               </div>
             </div>
-            <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
-              <div className="text-[10px] text-slate-400">{t("Nascimento", "Birth")}</div>
-              <div className="text-sm font-semibold text-white mt-0.5">
-                {fmt(active * active)}
-              </div>
-            </div>
-            <div className="rounded-md bg-[#0e1521] border border-slate-800 px-2 py-1.5 text-center">
-              <div className="text-[10px] text-slate-400">{t("Próximo giro", "Next turn")}</div>
-              <div className="text-sm font-semibold text-white mt-0.5">
-                {fmt(
-                  active * active +
-                    (Math.floor((x - active * active) / active + 1e-10) + 1) *
-                      active,
-                )}
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Quick live trig readout for the selected pointer */}
           {activeTrigEval && (
@@ -837,17 +1026,66 @@ export function ContinuousLayers({
               <thead className="sticky top-0 z-10 bg-[#101c2e] text-[10px] text-slate-400 font-sans">
                 <tr className="border-b border-slate-800">
                   <th className="py-1.5 px-2 text-left font-medium">{t("Camada a", "Layer a")}</th>
+                  {isPerp && (
+                    <th className="py-1.5 px-2 text-right font-medium">{t("Própria φₐ", "Own φₐ")}</th>
+                  )}
                   <th className="py-1.5 px-2 text-right font-medium">
-                    {aligned ? t("Síncrona", "Synced") : t("Contínua", "Continuous")}
+                    {isPerp
+                      ? t("Absoluta Θₐ", "Absolute Θₐ")
+                      : aligned
+                      ? t("Síncrona", "Synced")
+                      : t("Contínua", "Continuous")}
                   </th>
-                  {compare && (
+                  {!isPerp && compare && (
                     <th className="py-1.5 px-2 text-right font-medium">n = {whole}</th>
                   )}
-                  <th className="py-1.5 px-2 text-right font-medium">x/a</th>
+                  <th className="py-1.5 px-2 text-right font-medium">
+                    {isPerp ? "Hₐ" : "x/a"}
+                  </th>
                   <th className="py-1.5 px-2 text-right font-medium">{t("Ação", "Action")}</th>
                 </tr>
               </thead>
               <tbody>
+                {isPerp && perpOverlays.showZeroRef && (
+                  <tr
+                    onClick={() => patchContinuousDynamics({ focusLayer: 0 })}
+                    className={`border-b border-slate-800/70 cursor-pointer transition ${
+                      active === 0
+                        ? "bg-slate-800/70 text-slate-100"
+                        : "hover:bg-slate-800/40 text-slate-400"
+                    }`}
+                  >
+                    <td className="py-1.5 px-2 text-left whitespace-nowrap">
+                      <span>◇ Ref. 0</span>
+                    </td>
+                    <td className="py-1.5 px-2 text-right whitespace-nowrap text-slate-500">—</td>
+                    <td className="py-1.5 px-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          patchContinuousDynamics({ focusLayer: 0 });
+                        }}
+                        className="px-1.5 py-0.5 rounded border border-slate-600 bg-slate-900 text-slate-300 cursor-pointer"
+                      >
+                        −90°
+                      </button>
+                    </td>
+                    <td className="py-1.5 px-2 text-right whitespace-nowrap text-slate-500">—</td>
+                    <td className="py-1.5 px-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openInTrigLab(0);
+                        }}
+                        className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:border-cyan-500/60 hover:text-cyan-200 text-[10px] text-slate-300 cursor-pointer transition"
+                      >
+                        {t("Analisar", "Analyze")} ∿
+                      </button>
+                    </td>
+                  </tr>
+                )}
                 {rows.map((d) => {
                   const isActive = active === d.a;
                   return (
@@ -865,6 +1103,11 @@ export function ContinuousLayers({
                           ● {fmt(d.a)}
                         </span>
                       </td>
+                      {isPerp && (
+                        <td className="py-1.5 px-2 text-right whitespace-nowrap text-slate-300">
+                          {deg(d.ownAngle)}
+                        </td>
+                      )}
                       <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         <button
                           type="button"
@@ -885,16 +1128,18 @@ export function ContinuousLayers({
                           {deg(d.angle)}
                         </button>
                       </td>
-                      {compare && (
+                      {!isPerp && compare && (
                         <td className="py-1.5 px-2 text-right text-slate-400 whitespace-nowrap">
                           {d.ref ? `${(d.ref.k % 4) * 90}°` : "—"}
                         </td>
                       )}
                       <td
                         className="py-1.5 px-2 text-right whitespace-nowrap"
-                        style={{ color: d.multiple ? "#61edbd" : undefined }}
+                        style={{ color: !isPerp && d.multiple ? "#61edbd" : undefined }}
                       >
-                        {fmt(x / d.a)}
+                        {isPerp && d.perpStep
+                          ? fmtLocale(d.perpStep.harmonicH, en, 4)
+                          : fmt(x / d.a)}
                       </td>
                       <td className="py-1.5 px-2 text-right whitespace-nowrap">
                         <button
