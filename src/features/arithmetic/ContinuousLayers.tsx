@@ -12,6 +12,12 @@ import {
 import { layerDials } from "../../math/layerRotation";
 import "./continuousLayers.css";
 
+const timePresets = [
+  "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+  "15", "20", "30", "40", "50", "100", "500",
+  "√2", "π", "e", "4,5", "8,5", "11", "25",
+];
+
 const palette = [
   "#22d3ee",
   "#ba9eff",
@@ -140,7 +146,7 @@ export function ContinuousLayers({
           </label>
           <button>{t("Ir", "Go")}</button>
         </form>
-        {["1", "√2", "π", "e", "4,5", "8,5", "9", "11", "25"].map((s) => (
+        {timePresets.map((s) => (
           <button key={s} onClick={() => jump(parseTime(s))}>
             {en ? s.replace(",", ".") : s}
           </button>
