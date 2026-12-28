@@ -14,6 +14,13 @@ import type {
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
 import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
+import type { Grid as ContinuousGrid } from "../math/continuousLayers";
+import type {
+  TrigLabMode,
+  TrigPointerSnapshot,
+  TrigPointerSource,
+  TrigRadiusMode,
+} from "../math/trigonometryLab";
 import { KNOWN_ZEROS } from "../math/specialFunctions";
 import {
   type ComplexCameraState,
@@ -48,6 +55,46 @@ export interface ReturnOriginSnapshot {
   selectedPoint: Complex;
   selectedNatural: number;
   selectedPairIndex: number;
+}
+
+export interface ContinuousDynamicsSharedState {
+  x: number;
+  playing: boolean;
+  speed: number;
+  grid: ContinuousGrid;
+  resolution: number;
+  lockTurns: boolean;
+  showDelta: boolean;
+  trail: boolean;
+  compareDiscrete: boolean;
+  movingChain: boolean;
+  focusLayer: number;
+  syncWithTable: boolean;
+}
+
+export interface TrigOriginContext {
+  fromEnv: WorkspaceEnv;
+  hash: string;
+  arithmeticRep: ArithmeticRepresentation;
+  euclideanSubMode?: "plane" | "radii" | "layers";
+  layersContinuous?: boolean;
+  selectedNatural: number;
+  continuousX: number;
+  layerA: number;
+  labelPt: string;
+  labelEn: string;
+}
+
+export interface TrigLabSharedState {
+  source: TrigPointerSource;
+  mode: TrigLabMode;
+  layerA: number;
+  manualAngleDeg: number;
+  radiusMode: TrigRadiusMode;
+  customRadius: number;
+  synced: boolean;
+  pinnedSnapshot: TrigPointerSnapshot | null;
+  origin: TrigOriginContext | null;
 }
 
 /** Default initial region around the first positive zero ρ₁ with full critical strip context. */
@@ -215,6 +262,26 @@ interface ObservatoryContextValue {
   phasesSelectedN: number;
   setPhasesSelectedN: (n: number) => void;
 
+  // Shared Continuous Dynamics & Real-Time Trigonometry Pointer State
+  continuousDynamics: ContinuousDynamicsSharedState;
+  patchContinuousDynamics: (
+    patch:
+      | Partial<ContinuousDynamicsSharedState>
+      | ((prev: ContinuousDynamicsSharedState) => ContinuousDynamicsSharedState)
+  ) => void;
+  trigLab: TrigLabSharedState;
+  patchTrigLab: (
+    patch:
+      | Partial<TrigLabSharedState>
+      | ((prev: TrigLabSharedState) => TrigLabSharedState)
+  ) => void;
+  openTrigonometryFromPointer: (
+    snapshot: TrigPointerSnapshot,
+    origin: TrigOriginContext,
+    initialMode?: TrigLabMode
+  ) => void;
+  returnFromTrigonometry: () => void;
+
   // Cross-environment bridges & return preservation
   returnOrigin: ReturnOriginSnapshot | null;
   openPhasesFromObservatory: () => void;
@@ -357,6 +424,95 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     useState<ArithmeticRepresentation | null>(null);
   const [phasesSelectedN, setPhasesSelectedN] = useState<number>(12);
   const [returnOrigin, setReturnOrigin] = useState<ReturnOriginSnapshot | null>(null);
+
+  const [continuousDynamics, setContinuousDynamics] = useState<ContinuousDynamicsSharedState>({
+    x: 12,
+    playing: false,
+    speed: 1,
+    grid: "integer",
+    resolution: 2,
+    lockTurns: false,
+    showDelta: false,
+    trail: true,
+    compareDiscrete: false,
+    movingChain: true,
+    focusLayer: 1,
+    syncWithTable: true,
+  });
+
+  const [trigLab, setTrigLab] = useState<TrigLabSharedState>({
+    source: "continuous_dynamics",
+    mode: "triangle",
+    layerA: 1,
+    manualAngleDeg: 45,
+    radiusMode: "unit",
+    customRadius: 2,
+    synced: true,
+    pinnedSnapshot: null,
+    origin: null,
+  });
+
+  const patchContinuousDynamics = useCallback(
+    (
+      patch:
+        | Partial<ContinuousDynamicsSharedState>
+        | ((prev: ContinuousDynamicsSharedState) => ContinuousDynamicsSharedState)
+    ) => {
+      setContinuousDynamics((prev) =>
+        typeof patch === "function" ? patch(prev) : { ...prev, ...patch }
+      );
+    },
+    []
+  );
+
+  const patchTrigLab = useCallback(
+    (
+      patch:
+        | Partial<TrigLabSharedState>
+        | ((prev: TrigLabSharedState) => TrigLabSharedState)
+    ) => {
+      setTrigLab((prev) =>
+        typeof patch === "function" ? patch(prev) : { ...prev, ...patch }
+      );
+    },
+    []
+  );
+
+  const openTrigonometryFromPointer = useCallback(
+    (
+      snapshot: TrigPointerSnapshot,
+      origin: TrigOriginContext,
+      initialMode: TrigLabMode = "triangle"
+    ) => {
+      setTrigLab((prev) => ({
+        ...prev,
+        source: snapshot.source,
+        mode: initialMode,
+        layerA: snapshot.layerA,
+        synced: true,
+        pinnedSnapshot: null,
+        origin,
+      }));
+      setEnv("trigonometry");
+    },
+    []
+  );
+
+  const returnFromTrigonometry = useCallback(() => {
+    const origin = trigLab.origin;
+    if (!origin) return;
+    setSelectedNaturalState(origin.selectedNatural);
+    setArithmeticRep(origin.arithmeticRep);
+    setContinuousDynamics((prev) => ({
+      ...prev,
+      x: origin.continuousX,
+      focusLayer: origin.layerA >= 1 ? origin.layerA : prev.focusLayer,
+    }));
+    if (origin.hash && typeof window !== "undefined") {
+      window.history.replaceState(window.history.state, "", origin.hash);
+    }
+    setEnv(origin.fromEnv);
+  }, [trigLab.origin]);
 
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(savedPrefs.inspectorOpen);
   const [inspectorWidth, setInspectorWidth] = useState<number>(savedPrefs.inspectorWidth);
@@ -749,6 +905,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       "arithmetic",
       "primes",
       "trigonometry",
+      "circular",
       "research",
       "phases",
       "dynamics",
@@ -821,6 +978,12 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setArithmeticCompareRep,
     phasesSelectedN,
     setPhasesSelectedN,
+    continuousDynamics,
+    patchContinuousDynamics,
+    trigLab,
+    patchTrigLab,
+    openTrigonometryFromPointer,
+    returnFromTrigonometry,
     returnOrigin,
     openPhasesFromObservatory,
     openPhasesFromArithmetic,

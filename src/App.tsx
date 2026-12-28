@@ -24,6 +24,11 @@ const TrigSpinMode = React.lazy(() =>
     default: m.TrigSpinMode,
   }))
 );
+const TrigonometryLabEnv = React.lazy(() =>
+  import("./features/trigonometry/TrigonometryLabEnv").then((m) => ({
+    default: m.TrigonometryLabEnv,
+  }))
+);
 const ResearchLabEnv = React.lazy(() =>
   import("./features/research/ResearchLabEnv").then((m) => ({
     default: m.ResearchLabEnv,
@@ -44,6 +49,7 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
   { id: "primes", icon: "ℙ", key: "navPrimes" },
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
+  { id: "circular", icon: "◌", key: "navCircular" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
   { id: "modular", icon: "▦", key: "navModular" },
@@ -66,6 +72,8 @@ const WorkspaceShell: React.FC = () => {
       if (section === "#dynamics") setEnv("dynamics");
       if (section === "#research") setEnv("research");
       if (section === "#modular") setEnv("modular");
+      if (section === "#circular") setEnv("circular");
+      if (section === "#trigonometria" || section === "#trig") setEnv("trigonometry");
       if (section === "#raios" || section === "#plano" || section === "#camadas") {
         const n = Number(new URLSearchParams(query).get("n"));
         setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
@@ -188,7 +196,8 @@ const WorkspaceShell: React.FC = () => {
           {env === "observatory" && <ComplexObservatoryEnv />}
           {env === "arithmetic" && <ArithmeticGeometryEnv />}
           {env === "primes" && <PrimeObservatoryEnv />}
-          {env === "trigonometry" && <TrigSpinMode />}
+          {env === "trigonometry" && <TrigonometryLabEnv />}
+          {env === "circular" && <TrigSpinMode />}
           {env === "research" && <ResearchLabEnv />}
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}

@@ -1,27 +1,16 @@
-.clab {
-  font-size: 12px;
-  color: #c3d2e6;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-.cl-modes,
-.cl-row,
-.clab form,
-.clab label,
-.cl-slider {
+/* Shared mode switcher styles for Discrete & Continuous Layer Dynamics.
+   Layout, cards, borders, typography and controls reuse Zeta Lab / Discrete Dynamics classes. */
+.cl-modes {
   display: flex;
   align-items: center;
   gap: 7px;
   flex-wrap: wrap;
-}
-.cl-modes {
   border-bottom: 1px solid #26374e;
   padding-bottom: 9px;
 }
-.cl-modes button,
-.clab :is(button, select, input[type="text"]) {
-  padding: 6px 10px;
+
+.cl-modes button {
+  padding: 6px 11px;
   min-height: 34px;
   background: #0a1120;
   color: #c4d6eb;
@@ -29,202 +18,24 @@
   border-radius: 8px;
   cursor: pointer;
   font-size: 12px;
+  font-weight: 500;
+  transition: border-color 0.14s, background 0.14s, color 0.14s;
 }
-.clab input[type="text"] {
-  width: 9em;
-  cursor: text;
-  font-family: monospace;
-}
-.clab input {
-  accent-color: #22d3ee;
-}
-.clab button:hover,
+
 .cl-modes button:hover {
   border-color: #23bdd9;
+  color: #ffffff;
 }
-.cl-modes button[aria-pressed="true"],
-.clab button.cl-play,
-.clab .cl-list button[aria-pressed="true"] {
+
+.cl-modes button[aria-pressed="true"] {
   background: #083344;
   border-color: #0891b2;
   color: #a5f3fc;
 }
-.clab button:disabled {
-  opacity: 0.45;
-}
-.clab [role="alert"] {
-  color: #fda4af;
-}
-.cl-slider {
-  flex-wrap: nowrap;
-  font: 11px monospace;
-}
-.cl-slider input {
-  min-width: 0;
-  flex: 1;
-  cursor: pointer;
-}
-.cl-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(275px, 1fr);
-  gap: 10px;
-}
-.cl-plot,
-.cl-inspect {
-  background: #080f1c;
-  border: 1px solid #23354d;
-  border-radius: 12px;
-  padding: 12px;
-  min-width: 0;
-}
-.cl-plot {
-  background: radial-gradient(ellipse at center, #102136, #080f1c 72%);
-}
-.cl-columns .cl-row {
-  justify-content: space-between;
-  font: 11px monospace;
-  color: #a1b4cb;
-}
-.cl-columns strong {
-  font-size: 15px;
-  color: #8deaff;
-}
-.cl-plot svg {
-  width: 100%;
-  max-height: 320px;
-  display: block;
-  margin: auto;
-}
-.clab p {
-  font-size: 11px;
-  color: #a1b4cb;
-  line-height: 1.5;
-}
-.cl-stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  margin: 12px 0;
-}
-.cl-stats div {
-  padding: 8px 4px;
-  text-align: center;
-  border-radius: 6px;
-  background: #111e30;
-  font-size: 10px;
-}
-.cl-stats b {
-  display: block;
-  font: 14px monospace;
-  color: white;
-  margin-top: 4px;
-}
-.cl-list {
-  overflow: auto;
-  max-height: 240px;
-  margin-bottom: 10px;
-}
-.cl-list > div,
-.cl-list button {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  align-items: center;
-  width: 100%;
-  padding: 6px 2px;
-  text-align: right;
-  font: 11px monospace;
-  border: 1px solid transparent;
-  border-bottom-color: #202e41;
-  border-radius: 3px;
-}
-.cl-list span:first-child {
-  text-align: left;
-}
-.cl-list > div {
-  position: sticky;
-  top: 0;
-  background: #101c2c;
-  color: #99acc8;
-  font: 10px sans-serif;
-}
-@media (max-width: 1000px) {
-  .cl-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
+
 @media (max-width: 640px) {
-  .cl-modes button,
-  .clab :is(button, select, input[type="text"]),
-  .clab label {
-    min-height: 44px;
-    padding: 5px 6px;
-  }
-  .clab input[type="text"] {
-    font-size: 16px;
-  }
   .cl-modes button {
+    min-height: 40px;
     flex: 1;
   }
-  .cl-plot,
-  .cl-inspect {
-    padding: 7px;
-  }
-  .cl-list button {
-    font-size: 10px;
-    padding: 4px 1px;
-  }
-  .clab label {
-    padding: 0;
-  }
-}
-.cl-chain button[aria-pressed="true"] {
-  color: #a5f3fc;
-  background: #083344;
-  border-color: #0891b2;
-}
-.cl-chain button {
-  font: 12px sans-serif;
-  flex: 1;
-  padding: 5px;
-}
-.cl-chain p {
-  margin-top: 6px;
-}
-.cl-columns .cl-inspect {
-  grid-column: 1/-1;
-}
-@media (min-width: 1001px) {
-  .cl-columns .cl-inspect {
-    display: grid;
-    grid-template-columns: minmax(200px, 1fr) minmax(270px, 1.4fr);
-    column-gap: 16px;
-    align-content: start;
-  }
-  .cl-inspect .cl-list {
-    grid-column: 2;
-    grid-row: 1/4;
-    margin: 0;
-  }
-}
-.cl-number {
-  display: flex;
-  justify-content: center;
-  margin: 4px 0 12px;
-}
-.cl-number .geo-number {
-  height: 46px;
-  flex-wrap: nowrap;
-  gap: 0;
-  font: 16px monospace;
-}
-.cl-number .geo-tool {
-  flex: none;
-  width: 44px;
-  min-height: 44px;
-  border: 0;
-  background: transparent;
-}
-.cl-number .geo-tool:hover {
-  background: #183044;
 }

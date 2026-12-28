@@ -28,6 +28,7 @@ import { HyperbolicLogView } from "./HyperbolicLogView";
 import { OrbitalModel3D } from "./OrbitalModel3D";
 import { SharedCirclesExplorer } from "./SharedCirclesExplorer";
 import { PairTriangleVisualizer } from "../../components/PairTriangleVisualizer";
+import { extractDivisorPairPointers } from "../../math/trigonometryLab";
 import { RiemannZetaCard } from "../../components/RiemannZetaCard";
 import { SolutionsCards } from "../../components/SolutionsCards";
 import { PrimeFactorTree } from "../../components/PrimeFactorTree";
@@ -36,7 +37,7 @@ import { RadiusExplorer } from "./RadiusExplorer";
 import "./geometry.css";
 import { MathView } from "../../components/MathView";
 
-type ArithTab = "geometry2d" | "trigonometry" | "zeta" | "shared" | "complete";
+type ArithTab = "geometry2d" | "zeta" | "shared" | "complete";
 type FilterType = "all" | "primes" | "squares" | "cubes" | "interprimes" | "twins" | "pythagorean";
 
 export const ArithmeticGeometryEnv: React.FC = () => {
@@ -53,6 +54,8 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     setArithmeticCompareRep,
     sendGaussianToObservatory,
     openPhasesFromArithmetic,
+    openTrigonometryFromPointer,
+    continuousDynamics,
   } = useObservatory();
 
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
@@ -69,7 +72,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const en = lang === "en";
   const tabs: [ArithTab, string][] = [
     ["geometry2d", en ? "2D geometry" : "Geometria 2D"],
-    ["trigonometry", en ? "Trigonometry" : "Trigonometria"],
     ["zeta", "Zeta"],
     ["shared", en ? "Shared circles" : "Circunferências compartilhadas"],
     ["complete", en ? "Full view" : "Visão completa"],
@@ -431,6 +433,32 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 className="px-3 py-1.5 rounded-lg bg-teal-500/15 hover:bg-teal-500/25 text-teal-300 border border-teal-500/35 text-xs font-mono cursor-pointer transition"
               >
                 {lang === "pt" ? "Ver fatores em fase →" : "View factors in phase →"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const pts = extractDivisorPairPointers(n);
+                  const target = pts[selectedPairIndex] ?? pts[0];
+                  if (!target) return;
+                  openTrigonometryFromPointer(
+                    target,
+                    {
+                      fromEnv: "arithmetic",
+                      hash: window.location.hash || `#plano?n=${n}`,
+                      arithmeticRep,
+                      euclideanSubMode,
+                      selectedNatural: n,
+                      continuousX: continuousDynamics.x,
+                      layerA: target.layerA,
+                      labelPt: `Geometria Aritmética (n = ${n})`,
+                      labelEn: `Arithmetic Geometry (n = ${n})`,
+                    },
+                    "triangle"
+                  );
+                }}
+                className="px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/35 text-xs font-mono cursor-pointer transition"
+              >
+                {lang === "pt" ? "Analisar trigonometria →" : "Analyze trigonometry →"}
               </button>
               {activePair && (
                 <button
@@ -936,15 +964,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 </div>
               );
             })()}
-
-            {activeTab === "trigonometry" && (
-              <PairTriangleVisualizer
-                key={n}
-                n={n}
-                pares={pares}
-                initialPairIndex={selectedPairIndex}
-              />
-            )}
 
             {activeTab === "zeta" && (
               <RiemannZetaCard

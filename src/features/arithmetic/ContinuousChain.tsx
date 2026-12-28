@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   continuousChain,
   syncedChain,
@@ -17,7 +17,8 @@ interface Props {
   aligned: boolean;
   showDelta: boolean;
   nextColor: string;
-  children: React.ReactNode;
+  moving: boolean;
+  setMoving: (moving: boolean) => void;
   x: number;
   rows: { a: number; color: string; age: number }[];
   held: LayerDial[];
@@ -27,13 +28,23 @@ interface Props {
   trail: boolean;
   en: boolean;
 }
+
 const fmt = (v: number) => String(+v.toFixed(3));
 const ticks = Array.from({ length: 9 }, (_, i) => i - 4);
+
+const buttonClass = (active: boolean) =>
+  `px-2.5 py-1.5 rounded-md border cursor-pointer text-[11px] leading-tight transition ${
+    active
+      ? "bg-cyan-950 text-cyan-200 border-cyan-600 font-medium"
+      : "bg-slate-950/60 border-slate-700 text-slate-400 hover:text-white hover:border-slate-500"
+  }`;
+
 export function ContinuousChain({
   aligned,
   showDelta,
   nextColor,
-  children,
+  moving,
+  setMoving,
   x,
   rows,
   held,
@@ -44,7 +55,6 @@ export function ContinuousChain({
   en,
 }: Props) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
-  const [moving, setMoving] = useState(true);
   const layers = rows.map((d) => d.a);
   const harmonic = continuousChain(x, layers, moving);
   const synced = aligned || showDelta ? syncedChain(x, moving) : null;
@@ -59,6 +69,7 @@ export function ContinuousChain({
       ? compareLayerChains(target)
       : null;
   const start = Math.min(n, maxTime - 1);
+
   // Hold the harmonic layer set through the left limit. At a square the
   // actual endpoint is a separate dot, never a fictitious connecting line.
   const curve = useMemo(() => {
@@ -72,8 +83,10 @@ export function ContinuousChain({
       ).length;
     });
   }, [showDelta, start, moving]);
+
   const peak = Math.max(1, ...curve, delta?.length ?? 0);
   const ref = compare ? layerVectorPath(held, "chain", "born", moving) : null;
+
   // A newborn arrow adds a unit to the endpoint. Never draw a trail across that jump.
   const birth = layers[layers.length - 1] ** 2;
   const span = Math.max(
@@ -94,6 +107,7 @@ export function ContinuousChain({
           return { x: re, y: im };
         })
       : [];
+
   const vertices = [
     ...chain.steps,
     ...(other?.steps ?? []),
@@ -107,29 +121,45 @@ export function ContinuousChain({
   );
   const scale = 124 / extent;
   const stride = Math.ceil(extent / 4);
-  const screen = ({ x, y }: { x: number; y: number }) => ({
-    x: x * scale,
-    y: -y * scale,
+  const screen = ({ x: px, y: py }: { x: number; y: number }) => ({
+    x: px * scale,
+    y: -py * scale,
   });
   const tip = screen({ x: chain.re, y: chain.im });
+
   return (
-    <div className="cl-plot cl-chain">
-      <div className="cl-row">
-        {[true, false].map((value) => (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-slate-200 font-medium">
+          {t("Caminho vetorial", "Vector path")}
+        </span>
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label={t("Referencial do caminho vetorial", "Vector path frame")}
+        >
           <button
-            key={String(value)}
             type="button"
-            aria-pressed={moving === value}
-            onClick={() => setMoving(value)}
+            className={buttonClass(moving)}
+            aria-pressed={moving}
+            onClick={() => setMoving(true)}
           >
-            {value
-              ? t("Ponta a ponta", "Tip to tail")
-              : t("Ponta a ponta fixa", "Fixed tip to tail")}
+            {t("Ponta a ponta", "Tip to tail")}
           </button>
-        ))}
+          <button
+            type="button"
+            className={buttonClass(!moving)}
+            aria-pressed={!moving}
+            onClick={() => setMoving(false)}
+          >
+            {t("Ponta a ponta fixa", "Fixed tip to tail")}
+          </button>
+        </div>
       </div>
+
       <svg
         viewBox="-146 -146 292 292"
+        className="w-full max-h-[340px] block mx-auto"
         role="img"
         aria-label={t("Cadeia contínua de setas", "Continuous arrow chain")}
       >
@@ -140,8 +170,8 @@ export function ContinuousChain({
             <g key={k}>
               <path
                 d={`M-135 ${u}h270 M${u} -135v270`}
-                stroke={k ? "#1c2b41" : "#526783"}
-                strokeWidth=".8"
+                stroke={k ? "#1e293b" : "#475569"}
+                strokeWidth={k ? "0.7" : "1.1"}
               />
               {k !== 0 && (
                 <text
@@ -188,10 +218,17 @@ export function ContinuousChain({
             fill="none"
           />
         )}
+        <Arrow
+          from={{ x: 0, y: 0 }}
+          to={tip}
+          stroke="#f8fafc"
+          dashed
+          opacity={0.55}
+        />
         {chain.steps.map((d, i) => {
           const { color, age } = rows[i] ?? { color: nextColor, age: Infinity };
-          const from = screen(d.from),
-            to = screen(d.to);
+          const from = screen(d.from);
+          const to = screen(d.to);
           return (
             <g
               key={d.a}
@@ -214,7 +251,7 @@ export function ContinuousChain({
                 x2={to.x}
                 y2={to.y}
                 stroke={d.a === active ? color : "transparent"}
-                opacity=".22"
+                opacity=".25"
                 strokeWidth="9"
               />
               <Arrow from={from} to={to} stroke={color} />
@@ -236,7 +273,10 @@ export function ContinuousChain({
             />
           </g>
         )}
-        <circle r="2.7" fill="white" />
+        <circle r="2.7" fill="#f8fafc" />
+        <text x={6} y={11} fontSize="8.5" fill="#94a3b8">
+          0
+        </text>
         <circle
           cx={tip.x}
           cy={tip.y}
@@ -246,17 +286,34 @@ export function ContinuousChain({
           fill="none"
         />
       </svg>
-      {children}
-      <div className="cl-row">
-        <strong>
-          {t("Ponta", "Tip")} ({fmt(chain.re)}, {fmt(chain.im)})
-        </strong>
+
+      {/* Unified metrics footer matching Discrete Dynamics (LayerOrbitalPaths) */}
+      <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200 text-[11.5px]">
         <span>
-          {t("Distância", "Distance")} {fmt(chain.length)}
+          {moving ? t("Ponta", "Tip") : "R"} = ({fmt(chain.re)}, {fmt(chain.im)})
+        </span>
+        <span>
+          {moving ? t("Distância", "Distance") : "|R|"} = {fmt(chain.length)}
+        </span>
+        <span>
+          {t("Vetores", "Vectors")}: {chain.steps.length}
         </span>
       </div>
+
+      <p className="text-[11px] text-slate-400 leading-relaxed">
+        {moving
+          ? t(
+              "Cada seta nasce para a direita e acompanha os giros das anteriores desde a². O tracejado liga a origem à ponta.",
+              "Each arrow starts pointing right and inherits earlier turns since a². The dashed line connects origin to tip.",
+            )
+          : t(
+              "Cada seta começa na ponta da anterior e mantém a direção local de sua própria camada. O tracejado indica a resultante.",
+              "Each arrow starts at the previous tip and keeps its own layer's local direction. The dashed line shows the resultant.",
+            )}
+      </p>
+
       {aligned && (
-        <p style={{ color: nextColor }}>
+        <p className="text-[11px]" style={{ color: nextColor }}>
           {growing
             ? t(
                 `Camada ${chain.steps.length} em formação · ${fmt(100 * (x - n))}%`,
@@ -268,8 +325,9 @@ export function ContinuousChain({
               )}
         </p>
       )}
+
       {square?.birth && square.joints.length === 0 && (
-        <p style={{ color: "#8deaff" }}>
+        <p className="text-[11px] text-cyan-200">
           {target - 1} → {target} ·{" "}
           {t(
             "As setas anteriores giram juntas 90°. Só a nova camada revela o par",
@@ -278,25 +336,19 @@ export function ContinuousChain({
           {Math.sqrt(target)} × {Math.sqrt(target)}.
         </p>
       )}
+
       {delta && (
-        <div
-          style={{
-            marginTop: 10,
-            borderTop: "1px solid #334155",
-            paddingTop: 8,
-          }}
-        >
-          <div className="cl-row">
-            <strong style={{ color: "#ff8796" }}>
-              |Δ| = {fmt(delta.length)}
-            </strong>
-            <span>
+        <div className="mt-2 pt-2 border-t border-slate-800 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+            <strong className="text-rose-300">|Δ| = {fmt(delta.length)}</strong>
+            <span className="text-slate-400">
               Δ ({fmt(delta.x)}, {fmt(delta.y)}) ·{" "}
               {delta.degrees === null ? "—" : fmt(delta.degrees) + "°"}
             </span>
           </div>
           <svg
             viewBox="0 0 300 62"
+            className="w-full block"
             role="img"
             aria-label={t(
               "Distância entre pontas no intervalo",
@@ -340,7 +392,7 @@ export function ContinuousChain({
               </text>
             </g>
           </svg>
-          <p>
+          <p className="text-[11px] text-slate-400">
             {t(
               "Seta vermelha do sincronizado ao harmônico. O tracejado rosa mostra o outro modelo.",
               "Red arrow from synced to harmonic. Pink dashes show the other model.",
@@ -348,22 +400,6 @@ export function ContinuousChain({
           </p>
         </div>
       )}
-      <p>
-        {moving
-          ? t(
-              "Cada seta herda os giros anteriores desde o nascimento.",
-              "Each arrow inherits earlier rotations from its birth.",
-            )
-          : t(
-              "Cada seta usa sua fase local.",
-              "Each arrow uses its local phase.",
-            )}{" "}
-        {compare &&
-          t(
-            "Tracejado: cadeia discreta inteira.",
-            "Dashed: discrete integer chain.",
-          )}
-      </p>
     </div>
   );
 }
