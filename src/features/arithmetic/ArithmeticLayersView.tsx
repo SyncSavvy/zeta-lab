@@ -78,6 +78,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const [customEnd, setCustomEnd] = useState("60");
 
   // Display & Navigation state
+  const [continuous, setContinuous] = useState(() => new URLSearchParams(window.location.hash.split("?")[1]).get("path") === "continuous");
   const [naturalPath, setNaturalPath] = useState(() =>
     new URLSearchParams(window.location.hash.split("?")[1]).get("path") === "natural"
   );
@@ -88,8 +89,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   useEffect(() => {
     if (window.location.hash.split("?")[0] !== "#camadas") return;
     const suffix = displayMode === "radical" ? "" : `&mode=${displayMode}`;
-    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${naturalPath ? "&path=natural" : ""}`);
-  }, [displayMode, globalN, naturalPath]);
+    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${continuous ? "&path=continuous" : naturalPath ? "&path=natural" : ""}`);
+  }, [displayMode, globalN, naturalPath, continuous]);
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
   const formula = mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
@@ -1655,6 +1656,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             </div>
             {(arc || mode) && (
               <LayerDials
+                continuous={continuous} setContinuous={setContinuous}
                 naturalPath={naturalPath} setNaturalPath={setNaturalPath}
                 n={selectedColumn ?? startN}
                 start={startN}

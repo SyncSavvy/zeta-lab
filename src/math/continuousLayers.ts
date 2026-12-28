@@ -1,0 +1,74 @@
+export const maxTime = 1000;
+export type Grid = "integer" | "fraction" | "real";
+
+// Restricted grammar: numbers, constants, square roots, arithmetic and parentheses.
+export function parseTime(input: string): number | null {
+  if (!input || input.length > 80) return null;
+  const source = input
+    .toLowerCase()
+    .replaceAll(",", ".")
+    .replaceAll("π", "pi")
+    .replaceAll("√", "sqrt")
+    .replaceAll("×", "*")
+    .replaceAll("÷", "/");
+  const tokens = source.match(/\d+\.?\d*|\.\d+|sqrt|pi|\S/g) ?? [];
+  let i = 0;
+  function atom(): number {
+    const s = tokens[i++];
+    if (s === "(") {
+      const v = sum();
+      return tokens[i++] === ")" ? v : NaN;
+    }
+    if (s === "-") return -atom();
+    if (s === "+") return atom();
+    if (s === "sqrt") return Math.sqrt(atom());
+    if (s === "pi") return Math.PI;
+    if (s === "e") return Math.E;
+    return Number(s);
+  }
+  function product() {
+    let v = atom();
+    while (["*", "/", "pi", "e", "sqrt", "("].includes(tokens[i])) {
+      if (tokens[i] === "/") {
+        i++;
+        v /= atom();
+      } else {
+        if (tokens[i] === "*") i++;
+        v *= atom();
+      }
+    }
+    return v;
+  }
+  function sum() {
+    let v = product();
+    while (tokens[i] === "+" || tokens[i] === "-")
+      v += tokens[i++] === "+" ? product() : -product();
+    return v;
+  }
+  const x = sum();
+  return i === tokens.length && x >= 1 && x <= maxTime ? x : null;
+}
+
+export function sampleLayers(x: number, grid: Grid, resolution: number) {
+  const layers: number[] = [];
+  for (let j = 1; j * j <= x; j++) layers.push(j);
+  if (grid === "integer") return layers;
+  // Keep the integer landmarks in both finer grids for direct comparison.
+  const step = (grid === "real" ? Math.SQRT2 : 1) / resolution;
+  for (let j = 1; j * step <= Math.sqrt(x) + 1e-12; j++) {
+    const a = j * step;
+    if (a > 1 && !Number.isInteger(a)) layers.push(a);
+  }
+  return layers.sort((a, b) => a - b);
+}
+
+export function continuousPhase(a: number, x: number) {
+  const turns = Math.max(0, (x - a * a) / a);
+  const nearest = Math.round(turns);
+  const q = Math.abs(turns - nearest) < 1e-10 ? nearest : turns;
+  return {
+    angle: ((q % 4) * Math.PI) / 2,
+    age: q < 1 ? Infinity : (q - Math.floor(q)) * a,
+    multiple: Math.abs(x / a - Math.round(x / a)) < 1e-10,
+  };
+}

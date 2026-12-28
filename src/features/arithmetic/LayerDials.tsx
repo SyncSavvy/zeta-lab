@@ -1,3 +1,4 @@
+import { ContinuousLayers } from "./ContinuousLayers";
 import { useState, useEffect } from "react";
 import { MathView } from "../../components/MathView";
 import { layerDials } from "../../math/layerRotation";
@@ -9,6 +10,7 @@ export function LayerDials({
   end,
   en,
   go,
+  continuous, setContinuous,
   spiral, naturalPath, setNaturalPath,
 }: {
   n: number;
@@ -16,6 +18,7 @@ export function LayerDials({
   end: number;
   en: boolean;
   go: (n: number, a?: number) => void;
+  continuous: boolean; setContinuous: (enabled: boolean) => void;
   spiral: boolean; naturalPath: boolean; setNaturalPath: (enabled: boolean) => void;
 }) {
   const [play, setPlay] = useState(false);
@@ -60,6 +63,15 @@ export function LayerDials({
   const arrowClass = "min-h-12 min-w-12 sm:min-h-8 sm:min-w-8 rounded-lg border border-slate-600 bg-slate-800/70 text-base text-white cursor-pointer hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-cyan-400";
   return (
     <section className="bg-[#0e1521] rounded-xl border border-[#233044] p-3 space-y-2 text-xs text-slate-300">
+      <div className="cl-modes">
+        {[false, true].map(value => (
+          <button type="button" key={String(value)} aria-pressed={continuous === value}
+            onClick={() => { setPlay(false); resetDraft(); setContinuous(value); }}>
+            {value ? t("Dinâmica contínua", "Continuous dynamics") : t("Dinâmica discreta", "Discrete dynamics")}
+          </button>
+        ))}
+      </div>
+      {continuous ? <ContinuousLayers n={n} en={en} /> : <>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="w-full text-sm text-white font-semibold sm:w-auto">
           {t("Osciladores das camadas", "Layer oscillators")}
@@ -247,6 +259,7 @@ export function LayerDials({
             " Individual scales, up to the last 3 turns.",
           )}
       </p>
+      </>}
     </section>
   );
 }
