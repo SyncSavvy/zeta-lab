@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Renderer, type ViewMode } from "../render/canvas";
 import { type NumberProfile, isPrime } from "../math/engine";
 import { NumberDetailsOverlay } from "./NumberDetailsOverlay";
+import { useObservatory } from "../state/ObservatoryContext";
 
 
 const MAX_N = 10000;
 export function TrigSpinMode() {
+  const { lang } = useObservatory();
+  const en = lang === "en";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<Renderer | null>(null);
 
@@ -77,13 +80,22 @@ export function TrigSpinMode() {
   const density = ((primeCount / n) * 100).toFixed(1);
 
   return (
-    <div className="flex-1 flex overflow-hidden relative">
+    <div className="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden relative">
       {/* Side Panel */}
-      <aside className="w-80 shrink-0 bg-zinc-950/80 border-r border-zinc-800/80 flex flex-col overflow-y-auto">
+      <aside className="w-full md:w-80 shrink-0 bg-zinc-950/80 border-b md:border-b-0 md:border-r border-zinc-800/80 flex flex-col md:overflow-y-auto">
+        {/* Section Identity Header */}
+        <div className="px-4 py-3 border-b border-zinc-800/60 bg-zinc-900/40">
+          <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300">
+            {en
+              ? "Circular Distribution of Natural Numbers"
+              : "Distribuição Circular dos Naturais"}
+          </h2>
+        </div>
+
         {/* N input */}
         <div className="p-4 border-b border-zinc-800/60">
           <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block mb-2 font-medium">
-            Quantidade de Números (N)
+            {en ? "Number Count (N)" : "Quantidade de Números (N)"}
           </label>
           <div className="flex items-center gap-2">
             <input
@@ -123,7 +135,7 @@ export function TrigSpinMode() {
         {/* View Mode */}
         <div className="p-4 border-b border-zinc-800/60">
           <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block mb-2 font-medium">
-            Modo de Visualização
+            {en ? "View Mode" : "Modo de Visualização"}
           </label>
           <div className="grid grid-cols-3 gap-1 bg-zinc-900 p-1 rounded-lg border border-zinc-800 font-mono text-xs">
             <button
@@ -133,7 +145,7 @@ export function TrigSpinMode() {
                 viewMode === "circle" ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40" : "text-zinc-400 hover:text-white"
               }`}
             >
-              Círculo
+              {en ? "Circle" : "Círculo"}
             </button>
             <button
               type="button"
@@ -142,7 +154,7 @@ export function TrigSpinMode() {
                 viewMode === "spiral" ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40" : "text-zinc-400 hover:text-white"
               }`}
             >
-              Espiral
+              {en ? "Spiral" : "Espiral"}
             </button>
             <button
               type="button"
@@ -151,7 +163,7 @@ export function TrigSpinMode() {
                 viewMode === "complex" ? "bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40" : "text-zinc-400 hover:text-white"
               }`}
             >
-              Complexo
+              {en ? "Complex" : "Complexo"}
             </button>
           </div>
         </div>
@@ -287,7 +299,7 @@ export function TrigSpinMode() {
       </aside>
 
       {/* Canvas Area */}
-      <div className="flex-1 relative overflow-hidden bg-[#0a0a0f]">
+      <div className="flex-1 min-h-[380px] relative overflow-hidden bg-[#0a0a0f]">
         <canvas ref={canvasRef} className="w-full h-full block cursor-crosshair" />
 
         {/* Canvas HUD */}
@@ -310,7 +322,7 @@ export function TrigSpinMode() {
         </div>
 
         {/* Bottom Legend */}
-        <div className="absolute bottom-4 left-4 px-3.5 py-2 rounded-xl bg-zinc-900/80 backdrop-blur border border-zinc-800 flex items-center gap-4 text-xs font-mono">
+        <div className="absolute bottom-3 left-3 right-3 sm:right-auto px-3 py-2 rounded-xl bg-zinc-900/80 backdrop-blur border border-zinc-800 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow"></span>
             <span className="text-zinc-300">Primo</span>

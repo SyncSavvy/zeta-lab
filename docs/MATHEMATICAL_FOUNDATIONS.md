@@ -76,3 +76,17 @@
   - Chord distances $D_a(n)$ are strictly distinguished from diagonal circle radii.
 - **Periodicity vs. Linear Growth (Exploratory Pulse Mode):**
   The occupation indicators $P_a(n) = \mathbf{1}_{a \mid n,\, n \ge a^2}$ are periodic with period $a$ after $n = a^2$ (with full coincidences among selected layers governed by $\operatorname{lcm}$), whereas the chord distances $D_a(a^2 + ak) = k\sqrt{2}$ grow linearly without periodicity. The pulse/wave visualization is presented strictly as an exploratory analogy on classical divisibility and not as a proven discovery about the origin of primes.
+
+## 7. Perpendicular Reference Frames (`src/math/perpendicularFrames.ts`) & Trigonometry Laboratory (`src/math/trigonometryLab.ts`)
+
+- **Experimental Geometric Hypothesis (Integer Layers $a \ge 1$):**
+  Each born integer layer $a$ ($b_a = a^2 \le x$) develops its own local phase $\varphi_a(x) = \frac{\pi}{2a}(x - a^2)$ with own angular velocity $\omega_a = \frac{\pi}{2a}$ ($\omega_a / \omega_1 = 1/a$), while its angular zero at birth is offset by $+\pi/2$ relative to the preceding layer's reference frame:
+  $$\Theta_0(x) = -\frac{\pi}{2}, \qquad \Theta_a(x) = \Theta_{a-1}(x) + \frac{\pi}{2} + \varphi_a(x), \qquad v_a = (\cos\Theta_a, \operatorname{sen}\Theta_a), \qquad P_a = P_{a-1} + v_a.$$
+- **Harmonic Accumulated Velocity & Exact Birth Orthogonality:**
+  Differentiating with respect to $x$ yields the accumulated angular velocity $\Omega_a = \frac{d\Theta_a}{dx} = \frac{\pi}{2} H_a$, where $H_a = \sum_{j=1}^{a} \frac{1}{j}$ is the $a$-th harmonic number. At every exact birth $x = a^2$ ($a \ge 1$), $\varphi_a(a^2) = 0$ implies $\Theta_a(a^2) - \Theta_{a-1}(a^2) = \frac{\pi}{2}$, hence $v_a \cdot v_{a-1} = 0$ and $\det(v_{a-1}, v_a) = +1$.
+- **Auxiliary Reference Zero (Layer 0):**
+  $\Theta_0 = -\frac{\pi}{2}$ ($\downarrow$) is treated strictly as an experimental geometric boundary condition so layer $1$ at $x = 1$ ($\Theta_1 = 0$, $\rightarrow$) can be read as a $+90^\circ$ turn from $\Theta_0$. It is excluded from arithmetic layer counts, resultant tip coordinates $P_m$, and divisibility calculations.
+- **Comparison Against Original Harmonic Chain:**
+  For $a \in \{1, 2\}$, $\Theta_a(x) \equiv \theta_{\mathrm{orig}, a}(x) \pmod{2\pi}$ because $\Theta_2(4) = 2\pi \equiv 0$. Starting at $x = 9$ ($a = 3$), layer $3$ is born perpendicular to layer $2$ ($315^\circ + 90^\circ = 45^\circ$) rather than along $+X$ ($0^\circ$), introducing a persistent birth offset $\Theta_a(a^2) \pmod{2\pi}$ and distinct tip trajectories ($|\Delta(9)| \approx 0.765$). Both models share $\Omega_a = \frac{\pi}{2} H_a$, but are not geometrically equivalent for $a \ge 3$.
+- **Trigonometry & Spin Conventions:**
+  The centralized laboratory evaluates all six trigonometric functions directly from full IEEE-754 radians with exact symbolic matching on special angles, explicit `"Undefined"` reporting on axis singularities, separation of signed projections $(X, Y)$ from geometric leg lengths $(|X|, |Y|, r)$, explicit degenerate-triangle reporting on cardinal axes, and a separate mathematical $SU(2)$ spin-1/2 ($4\pi$ period) mode distinct from $SO(2)$ geometric rotations ($2\pi$ period).

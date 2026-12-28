@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { MathView } from "../../components/MathView";
 import { layerDials } from "../../math/layerRotation";
 import { LayerOrbitalPaths } from "./LayerOrbitalPaths";
+import { extractDiscretePointers } from "../../math/trigonometryLab";
+import { useObservatory } from "../../state/ObservatoryContext";
 
 export function LayerDials({
   n,
@@ -25,7 +27,34 @@ export function LayerDials({
   const [speed, setSpeed] = useState(1);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalidDraft, setInvalidDraft] = useState(false);
+  const { openTrigonometryFromPointer, arithmeticRep, continuousDynamics } = useObservatory();
   const { dials, re, im } = layerDials(n);
+  const openDiscreteTrig = (layerA = 1) => {
+    setPlay(false);
+    const pointers = extractDiscretePointers(n, !naturalPath, "born");
+    const snap = pointers.find((p) => p.layerA === layerA) ?? pointers[0];
+    if (!snap) return;
+    const hash =
+      typeof window !== "undefined" && window.location.hash.startsWith("#camadas")
+        ? window.location.hash
+        : `#camadas?n=${n}&mode=rotation${naturalPath ? "&path=natural" : ""}`;
+    openTrigonometryFromPointer(
+      snap,
+      {
+        fromEnv: "arithmetic",
+        hash,
+        arithmeticRep,
+        euclideanSubMode: "layers",
+        layersContinuous: false,
+        selectedNatural: n,
+        continuousX: continuousDynamics.x,
+        layerA: snap.layerA,
+        labelPt: `Dinâmica discreta (n = ${n}, a = ${snap.layerA})`,
+        labelEn: `Discrete dynamics (n = ${n}, a = ${snap.layerA})`,
+      },
+      "triangle"
+    );
+  };
   const partialSum = dials.reduce((sum, { a }) => sum + 1 / (a * a), 0);
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const step = (dir: number) =>
@@ -141,6 +170,14 @@ export function LayerDials({
           {t("Soma unitária", "Unit sum")} Σ iᵏ = {re} {im < 0 ? "−" : "+"}{" "}
           {Math.abs(im)}i
         </span>
+        <button
+          type="button"
+          onClick={() => openDiscreteTrig(1)}
+          className="px-2.5 py-1.5 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 font-mono text-[11px] cursor-pointer transition"
+          title={t("Analisar ponteiros em Trigonometria & Spin", "Analyze pointers in Trigonometry & Spin")}
+        >
+          ∿ {t("Analisar trigonometria", "Analyze trigonometry")}
+        </button>
         <details className="ml-auto max-w-full rounded-lg border border-cyan-900/60 bg-[#090e18] px-3 py-2">
           <summary className="cursor-pointer text-cyan-200">
             <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2 align-middle text-sm">

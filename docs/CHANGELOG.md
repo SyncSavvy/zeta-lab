@@ -1,5 +1,29 @@
 # Changelog — Riemann Zeta Observatory
 
+## [3.5.0] — 2026-12-28
+### Added
+- **Centralized Trigonometry & Spin Laboratory (`src/math/trigonometryLab.ts`, `src/features/trigonometry/`):**
+  - New centralized trigonometric and angular pointer laboratory with four modes: **Círculo trigonométrico**, **Triângulo trigonométrico**, **Análise de ponteiros**, and **Rotações e Spin**.
+  - Extensible source adapters pulling full-precision angles directly from **Dinâmica contínua**, **Dinâmica discreta**, **Camadas aritméticas**, **Sistema orbital**, **Caminho vetorial**, **Pares divisores** (reusing `PairTriangleVisualizer`), and **Ângulo manual**.
+  - Interactive 1:1 trigonometric circle and right triangle (`TrigUnitCircleSvg.tsx`) with unit (`r = 1`), original, and custom radius switching, explicit separation of signed projections `(X, Y)` from geometric leg lengths `(|X|, |Y|, r)`, exact symbolic values (`π/6`, `π/4`, `π/3`, `π/2`, `π`, `3π/2`, `2π`, `√2/2`, `√3/2`), clean `"Indefinida"` handling on cardinal axes without `NaN`/`Infinity`, and explicit degenerate-triangle rendering on `0°, 90°, 180°, 270°`.
+  - Rotations, reference frames, complex representation `z = r e^(iθ)`, interactive 2×2 rotation matrix `R(θ)` visualizer, and separate mathematical **Spin-1/2 (`SU(2)`, period 4π)** mode (`TrigRotationsSpinPanel.tsx`).
+  - Synchronized `sin(θ)` / `cos(θ)` graph and comparative pointer table (`TrigSineCosineChart.tsx`), plus real-time shared synchronization controls (`Sincronizar`, `Animar/Pausar`, `Fixar ponteiro`, `Voltar à origem`).
+- **Independent Circular Distribution Section (`#circular`):**
+  - Separated the existing circular/spiral/complex natural number visualization (`TrigSpinMode.tsx`) into its own independent top-level navigation item **Distribuição Circular dos Naturais** (`Circular Distribution of Natural Numbers`), preserving all modes, divisor links, spin/parity, complex projections, prime highlights, statistics, and overlays.
+- **Validation:** Added `src/math/__tests__/trigonometryLab.test.ts` validating `x = 12` layers `a = 1, 2, 3`, non-degenerate special angles, negative/multi-turn angles, fractional `x`, rotation matrix `R(θ)`, spin-1/2 double cover, and null resultant vectors, plus `src/math/__tests__/perpendicularFrames.test.ts` validating `x = 1, 4, 9, 16, 25, 36, 49, 64, 81, 100` (117/117 Vitest tests passing) and multi-resolution Playwright QA (`1920×1080`, `1440×900`, `1366×768`, `390×844`, `360×800`).
+- **Experimental Perpendicular Reference Frames Model (`src/math/perpendicularFrames.ts`, `PerpendicularChain.tsx`):**
+  - Added optional **Referenciais perpendiculares** (`Perpendicular reference frames`) mode to Continuous Dynamics for integer layers alongside **Harmônico original** and **Sincronizado com os naturais**, with recursive orientation `Θ_0 = -π/2`, `Θ_a(x) = Θ_{a-1}(x) + π/2 + φ_a(x)` and accumulated harmonic velocity `Ω_a = (π/2) H_a`.
+  - Added optional auxiliary **Referencial zero** (`Θ_0 = -90°`) dashed visual boundary condition (excluded from layer counts, tip coordinates, and divisibility), local frame/axis overlays, birth 90° arcs, right-angle perpendicularity markers, and live experimental comparison against the original harmonic model (`|Δ|`, per-layer `Δθ`, and trajectory difference curve).
+  - Integrated `Referenciais perpendiculares` into **Trigonometria & Spin** with live reference-frame switching (`Referencial global`, `Referencial local`, `Referencial da camada anterior`) synchronized to the 1:1 triangle and a full 12-metric decomposition panel (`φ_a`, `Θ_{a-1}`, `+90°`, `Θ_a`, `ω_a`, `Ω_a`, own/accumulated turns, local/absolute sin & cos, transformation matrix, and `H_a`).
+
+### Changed
+- **Standardized Continuous Dynamics (`ContinuousLayers.tsx`, `ContinuousChain.tsx`, `continuousLayers.css`):**
+  - Aligned typography, spacing, borders, controls, and surfaces with Discrete Dynamics (`LayerDials.tsx` / `LayerOrbitalPaths.tsx`).
+  - Removed the floating counter inside the vector-chain plot and moved integer steppers, `x` real input, Play/Pause, compact preset dropdown (preserving all 24 integer/decimal/constant presets), collapsible formula indicator, and fine slider bar (`±0,01` + speed) to the unified `Osciladores das camadas` header.
+  - Unified the orbital and vector-chain charts under a single `"Sistema orbital e caminho vetorial"` panel while preserving all continuous-only models (`Harmônico original`, `Sincronizado com os naturais`, `Comparar com o discreto`, `Comparar as pontas (Δ)`, integer/fractional/sampled real grids, resolution, trails, and halos).
+  - Made the continuous phase table angles interactive with direct `"Analisar trigonometria"` navigation into **Trigonometria & Spin**.
+- **Navigation De-duplication:** Migrated `Arithmetic Geometry > Trigonometria` into **Trigonometria & Spin** and removed the duplicate tab from `ArithmeticGeometryEnv.tsx` while preserving link compatibility and bridging directly from the properties panel.
+
 ## Em revisão · Camadas & Fases
 
 Modo ln(b/a), painel sincronizado e retorno ao par selecionado. [Protocolo de QST-0004](RESEARCH.md#qst-0004--camadas--fases).
