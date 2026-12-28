@@ -207,3 +207,24 @@
     margin: 0;
   }
 }
+.cl-number {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 12px;
+}
+.cl-number .geo-number {
+  height: 46px;
+  flex-wrap: nowrap;
+  gap: 0;
+  font: 16px monospace;
+}
+.cl-number .geo-tool {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+}
+.cl-number .geo-tool:hover {
+  background: #183044;
+}

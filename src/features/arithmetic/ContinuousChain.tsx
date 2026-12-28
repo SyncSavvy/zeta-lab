@@ -4,6 +4,7 @@ import { layerVectorPath, type LayerDial } from "../../math/layerRotation";
 import { Arrow } from "./LayerOrbitalPaths";
 
 interface Props {
+  children: React.ReactNode;
   x: number;
   rows: { a: number; color: string; age: number }[];
   held: LayerDial[];
@@ -16,6 +17,7 @@ interface Props {
 const fmt = (v: number) => String(+v.toFixed(3));
 const ticks = Array.from({ length: 9 }, (_, i) => i - 4);
 export function ContinuousChain({
+  children,
   x,
   rows,
   held,
@@ -170,6 +172,7 @@ export function ContinuousChain({
           fill="none"
         />
       </svg>
+      {children}
       <div className="cl-row">
         <strong>
           {t("Ponta", "Tip")} ({fmt(chain.re)}, {fmt(chain.im)})
