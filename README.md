@@ -1,50 +1,91 @@
-# Riemann Zeta Observatory
+<p align="center">
+  <a href="https://syncsavvy.github.io/zeta-lab/"><img src="./.github/readme/zeta.svg" width="100%" alt="Zeta Lab — trajetória de ζ(½ + it) no plano complexo para t de 0 a 100. O ponto dourado marca a origem."></a>
+</p>
 
-*An Interactive Laboratory for Complex Analysis and Analytic Number Theory.*
+<p align="center">
+  <strong>Explore os números primos, desenhe pares de divisores e acompanhe a função zeta no plano complexo.</strong>
+</p>
 
-**Riemann Zeta Observatory** unifies the analytic complex-plane observatory originally prototyped in `older.html` (`Riemann_Zeta_Visualisation`) with the arithmetic geometry, divisor circles, Gaussian integers, trigonometry/spin, and set-theory investigations of `zeta-lab` inside a single modular React + TypeScript + Vite application.
+<p align="center">
+  <a href="https://syncsavvy.github.io/zeta-lab/"><strong>Abrir Zeta Lab</strong></a> &nbsp;·&nbsp;
+  <a href="https://syncsavvy.github.io/zeta-lab/#camadas?n=12&amp;mode=logRatio">Camadas &amp; Fases</a> &nbsp;·&nbsp;
+  <a href="https://syncsavvy.github.io/zeta-lab/#modular">Geometria Modular</a> &nbsp;·&nbsp;
+  <a href="https://syncsavvy.github.io/zeta-lab/#research">Caderno de pesquisa</a> &nbsp;·&nbsp;
+  <a href="https://syncsavvy.github.io/prime-research-lab/">Prime Research Lab</a>
+</p>
 
-## Key Environments
+<p align="center">
+  <a href="https://github.com/SyncSavvy/zeta-lab/actions/workflows/pages.yml"><img alt="Publicação no GitHub Pages" src="https://img.shields.io/github/actions/workflow/status/SyncSavvy/zeta-lab/pages.yml?branch=main&amp;label=Site&amp;labelColor=182943"></a>
+  <a href="./package.json"><img alt="React 19" src="https://img.shields.io/badge/React-19-61dafb?labelColor=182943"></a>
+  <a href="./package.json"><img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-75baff?labelColor=182943"></a>
+  <a href="./package.json"><img alt="Three.js e WebGL" src="https://img.shields.io/badge/Three.js-WebGL-bc9aff?labelColor=182943"></a>
+</p>
 
-1. **Complex Observatory** (`Alt+1`)
-   - Native Web Worker–accelerated 2D Domain Colouring (`Wegert Grid`, `3D Relief`, `Luminous`, `Phase Portrait`, `Modulus Magma`) with progressive preview → crisp rendering and zero-wait recoloring.
-   - Native Three.js WebGL **3D Complex Landscape** ($z = \operatorname{asinh}|f(s)|$) and **Riemann Sphere** ($\widehat{\mathbb{C}}$).
-   - Extensible **Function Registry** (11 complex functions: $\zeta, \eta, \Gamma, \xi, \zeta', \zeta'/\zeta, 1/\zeta, \pi^{-s/2}\Gamma(s/2)\zeta(s), \exp, \sin, \cos$) + synchronized side-by-side **Compare** mode.
-   - **Advanced Complex Inspector** with multi-point pinning, status classification (poles, removable singularities, undefined $\arg(0)$), $\zeta'(s)$, $\zeta(1-s)$, $\xi(s)$, functional-equation residual, and JSON / CSV / LaTeX export.
-   - **Critical Line Explorer** ($|\zeta(\frac{1}{2}+it)|$, Hardy's real-valued $Z(t)$, Gram points, Wave Superposition), **Output Trajectory** distinguishing $\sigma = \frac{1}{2}$ from arbitrary $\sigma$, and **Domain-to-Codomain Mapping + Argument Principle** contour estimator.
-2. **Arithmetic Geometry** (`Alt+2`)
-   - [Plane & 3D](https://syncsavvy.github.io/zeta-lab/#plano?n=29) is the default Euclidean view. The central indicators show all matching properties of the current natural number simultaneously. Select a label to see its criterion or example. The Pythagorean indicator tests for factor pairs with an integer hypotenuse, as in the number browser.
-   - [Euclidean radii explorer](https://syncsavvy.github.io/zeta-lab/#raios?n=16) — pick two distinct unordered factor pairs via the ranked bars, isolate their circle or pin it across integers. For pairs $(a,b),(c,d)$ with $ab=cd=n$, the centre is $(h,h)$ with $h=(a+b+c+d)/2$ and $r^2=(a^2+b^2+c^2+d^2)/2=2n+((b-a)^2+(d-c)^2)/2$. The square pair contributes a single plotted point. For more than 120 circles, only the background arcs are sampled; all ranks remain selectable. `Plano e 3D` retains the original origin-centred circles, movable triangle and orbital view.
-   - Interactive 2D divisor circles $x^2 + y^2 = R$, hyperbola $xy = n$, selected right-triangle overlay, synchronized 3D geometric orbital model, and KaTeX formulas for $r = \sqrt{R}$ and $\theta = \arctan(\bar{d}/d)$.
-   - **Shared Circles Explorer** ($R \leftrightarrow n$, Jacobi exact count $k(R)$, Brahmagupta–Fibonacci composition, exact `BigInt` difference-factorization vs divisor-spectrum bridge solvers).
-   - Preserves `PairTriangleVisualizer`, `RiemannZetaCard`, `SolutionsCards`, `PrimeFactorTree`, and `VonNeumannMode`, plus one-click transfer of $z = d + i\bar{d}$ to the Complex Observatory.
-3. **Prime Observatory** (`Alt+3`)
-   - Riemann Explicit Formula reconstruction of Chebyshev's $\psi_0(x)$ from conjugate zero pairs with truncation error and individual pair isolation.
-   - Prime counting & approximations ($\pi(x), x/\ln x, \operatorname{Li}(x), R(x), \theta(x), \psi(x), M(x)$), Interactive Euler Product $\prod (1-p^{-s})^{-1}$, Zero Statistics & $N(T)$ vs GUE Wigner surmise, and deterministic `BigInt` Miller–Rabin primality testing.
-4. **Trigonometria & Spin** (`Alt+4`)
-   - Preserves interactive unit-circle, arithmetic spiral, and complex-projection divisor-chord networks (with fixed click closure and listener cleanup).
-5. **Research Lab** (`Alt+5`)
-   - Reproducible experiment notebook with epistemological tags, state capture & restoration, and JSON / Markdown export, seeded with investigations from `ia.md` and `docs/matemática/INVESTIGACAO_MATEMATICA.md`.
-6. **Arithmetic Phases / Fases Aritméticas** (`Alt+6`)
-   - Synchronized two-plane observatory (1:1 conformal input plane $s = \sigma + it$ with vertical zero panorama + independent output plane for tip-to-tail phasor walks and Euler–Maclaurin asymptotic spirals), adapted from `SyncSavvy/prime-research-lab@54e18260438baa7e57f814c63d62cd28e3c3980f`.
-   - Supports four modes (Partial Dirichlet, Alternating Eta $\eta(s)$, Analytic Continuation $\zeta(s)$ with certified vs. heuristic error separation, and Primes $\Omega=1$ vs. Semiprimes $\Omega=2$ with least-prime-factor cutoff), 3-stop guided trail, multiplicative composite decomposition ($n = 12 = 2^2 \cdot 3$, $\Phi(12)$, divisor pairs, and exact `BigInt` neighbor comparison $12 \to 13$ vs. $20 \to 21$), and bidirectional bridges with Complex Observatory and Arithmetic Geometry.
+## Para onde vão quatro pontos quando passamos de 12 para 13?
 
-## Commands
+Marque os pontos de coordenadas inteiras positivas na hipérbole $xy=n$. Cada divisor $x$ de $n$ determina exatamente um ponto $(x,n/x)$. Clique em uma figura para abrir o caso no laboratório.
+
+<p align="center">
+  <a href="https://syncsavvy.github.io/zeta-lab/#plano?n=12"><img src="./.github/readme/12.svg" width="386" alt="12 tem seis divisores. Os pares (1,12), (2,6) e (3,4) e seus reflexos pertencem à hipérbole."></a>
+  <a href="https://syncsavvy.github.io/zeta-lab/#plano?n=13"><img src="./.github/readme/13.svg" width="386" alt="13 é primo. Só (1,13) e (13,1) aparecem na hipérbole."></a>
+</p>
+
+Em **12**, os pares $2 × 6$ e $3 × 4$ acrescentam dois pontos cada, porque trocar a ordem dos fatores reflete o ponto na diagonal. Em **13**, restam apenas as duas ordens de $1 × 13$. É assim que um primo aparece nesse desenho.
+
+**Experimente com [16](https://syncsavvy.github.io/zeta-lab/#plano?n=16).** Antes de contar, tente prever o que acontece com o reflexo de $(4,4)$.
+
+<details>
+<summary>Conferir a resposta</summary>
+
+São cinco pontos. Os pares $(1,16)$ e $(2,8)$ têm reflexos distintos. Já $(4,4)$ está na diagonal e coincide com seu reflexo. Todo quadrado perfeito tem um número ímpar de divisores positivos pelo mesmo motivo.
+
+[Explorar os raios de 16](https://syncsavvy.github.io/zeta-lab/#raios?n=16)
+
+</details>
+
+## Dos pares de fatores às fases
+
+Abra [Camadas & Fases com 12](https://syncsavvy.github.io/zeta-lab/#camadas?n=12&mode=logRatio) e compare $(1,12)$, $(2,6)$ e $(3,4)$. O produto permanece igual a 12, mas a razão entre os fatores diminui. A tabela mede essa separação por $u=\ln(b/a)$, com $a\leq b$.
+
+Para $s=\sigma+it$, a diferença entre as fases de $a^{-s}$ e $b^{-s}$ é $t\,u$ módulo $2\pi$. Ao variar $t$, observe qual dos três pares completa primeiro uma volta relativa.
+
+[Consultar o protocolo do experimento](./docs/RESEARCH.md#qst-0004--camadas--fases) · [Explorar a dinâmica dos primos](https://syncsavvy.github.io/zeta-lab/#dynamics)
+
+## Como ler a capa
+
+Cada ponto da curva representa **um valor de ζ**. A coordenada horizontal é a parte real do resultado e a vertical é a parte imaginária. A entrada percorre a linha crítica $s=1/2+it$, com $t$ de 0 a 100. Quando a curva passa pela origem dourada, a função vale zero.
+
+No **Complex Observatory**, compare a trajetória de saída com o gráfico de $|\zeta(1/2+it)|$ perto de $t=14{,}135$. A aproximação da origem em uma vista corresponde a um vale na outra. A figura usa 2.001 amostras numéricas. Para avaliar a precisão, consulte os [métodos numéricos](./docs/NUMERICAL_METHODS.md).
+
+## Guia do laboratório
+
+| Atalho | Ambiente | Experimento |
+| :---: | --- | --- |
+| <kbd>Alt</kbd> + <kbd>1</kbd> | Complex Observatory | Compare ζ e Γ por cores, em relevo 3D ou na esfera de Riemann. |
+| <kbd>Alt</kbd> + <kbd>2</kbd> | Arithmetic Geometry | Selecione um par de divisores e acompanhe o triângulo no plano e em 3D. |
+| <kbd>Alt</kbd> + <kbd>3</kbd> | Prime Observatory | Compare a contagem de primos com suas aproximações e isole a contribuição de um par de zeros na fórmula explícita. |
+| <kbd>Alt</kbd> + <kbd>4</kbd> | Trigonometria & Spin | Acompanhe rotações no círculo unitário e explore as cordas dos divisores. |
+| <kbd>Alt</kbd> + <kbd>5</kbd> | [Research Lab](https://syncsavvy.github.io/zeta-lab/#research) | Registre uma observação, restaure o estado do experimento e exporte o caderno em JSON ou Markdown. |
+| <kbd>Alt</kbd> + <kbd>6</kbd> | Fases Aritméticas | Some os vetores ponta a ponta e compare as somas parciais de Dirichlet com a série alternada de η. |
+| <kbd>Alt</kbd> + <kbd>7</kbd> | [Geometria Modular](https://syncsavvy.github.io/zeta-lab/#modular) | Procure padrões de divisibilidade nas colunas e identifique interseções entre camadas. |
+
+## Executar localmente
+
+Use Node.js 24, a mesma versão do [fluxo de publicação](./.github/workflows/pages.yml).
 
 ```bash
-npm install
+git clone https://github.com/SyncSavvy/zeta-lab.git
+cd zeta-lab
+npm ci
 npm run dev
-npm test
-npm run build
-npm run preview
 ```
 
-## Documentation
+Abra o endereço exibido pelo Vite. Para validar uma alteração, execute `npm test` e `npm run build`. Depois, use `npm run preview` para conferir a versão compilada.
 
-- [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Stage 0 audit & migration plan
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Modular architecture & data flow
-- [docs/MATHEMATICAL_FOUNDATIONS.md](docs/MATHEMATICAL_FOUNDATIONS.md) — Formal definitions & theorems
-- [docs/NUMERICAL_METHODS.md](docs/NUMERICAL_METHODS.md) — Algorithms, precision & limitations
-- [docs/VALIDATION.md](docs/VALIDATION.md) — Mathematical test suite & acceptance verification
-- [docs/RESEARCH.md](docs/RESEARCH.md) — Continuity of mathematical investigations
-- [docs/CHANGELOG.md](docs/CHANGELOG.md) — Evolution log
+## Documentação
+
+- **Matemática** · [Fundamentos](./docs/MATHEMATICAL_FOUNDATIONS.md) · [Métodos numéricos](./docs/NUMERICAL_METHODS.md) · [Validação](./docs/VALIDATION.md)
+- **Projeto** · [Arquitetura](./docs/ARCHITECTURE.md) · [Plano de implementação](./docs/IMPLEMENTATION_PLAN.md) · [Histórico](./docs/CHANGELOG.md)
+- **Pesquisa** · [Experimentos](./docs/RESEARCH.md) · [Biblioteca do Prime Research Lab](https://syncsavvy.github.io/prime-research-lab/library/) · [Demonstrações](https://syncsavvy.github.io/prime-research-lab/provas/)
+
+<p align="center"><a href="https://syncsavvy.github.io/zeta-lab/"><strong>Explorar o Zeta Lab ↗</strong></a></p>
