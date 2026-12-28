@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   continuousChain,
   syncedChain,
@@ -14,6 +14,8 @@ import {
 import { Arrow } from "./LayerOrbitalPaths";
 
 interface Props {
+  moving: boolean;
+  setMoving: (value: boolean) => void;
   aligned: boolean;
   showDelta: boolean;
   nextColor: string;
@@ -30,7 +32,7 @@ interface Props {
 const fmt = (v: number) => String(+v.toFixed(3));
 const ticks = Array.from({ length: 9 }, (_, i) => i - 4);
 export function ContinuousChain({
-  aligned,
+  moving, setMoving, aligned,
   showDelta,
   nextColor,
   children,
@@ -44,7 +46,6 @@ export function ContinuousChain({
   en,
 }: Props) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
-  const [moving, setMoving] = useState(true);
   const layers = rows.map((d) => d.a);
   const harmonic = continuousChain(x, layers, moving);
   const synced = aligned || showDelta ? syncedChain(x, moving) : null;

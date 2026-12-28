@@ -1,3 +1,4 @@
+import { GeometryComparison } from "./GeometryComparison";
 import { NaturalInput } from "./GeometryControls";
 import { ContinuousChain } from "./ContinuousChain";
 import { useEffect, useRef, useState } from "react";
@@ -51,6 +52,7 @@ export function ContinuousLayers({
   const [error, invalid] = useState(false);
   const [grid, setGrid] = useState<Grid>("integer");
   const [lockTurns, setLockTurns] = useState(false);
+  const [moving, setMoving] = useState(true);
   const [showDelta, setShowDelta] = useState(false);
   const aligned = grid === "integer" && lockTurns;
   const [res, setRes] = useState(2);
@@ -290,7 +292,7 @@ export function ContinuousLayers({
               checked={showDelta}
               onChange={(e) => setShowDelta(e.target.checked)}
             />
-            {t("Comparar as pontas (Δ)", "Compare tips (Δ)")}
+            {t("Comparar as pontas (Δ) · Geometrias comparadas", "Compare tips (Δ) · Geometry comparison")}
           </label>
         </div>
       ) : (
@@ -431,7 +433,7 @@ export function ContinuousLayers({
           </p>
         </div>
         <ContinuousChain
-          {...{ x, rows, held, active, select, compare, trail, en, aligned }}
+          {...{ moving, setMoving, x, rows, held, active, select, compare, trail, en, aligned }}
           showDelta={grid === "integer" && showDelta}
           nextColor={palette[rows.length % palette.length]}
         >
@@ -512,6 +514,9 @@ export function ContinuousLayers({
           </p>
         </div>
       </div>
+      {grid === "integer" && showDelta && (
+        <GeometryComparison {...{x, moving, en, jump, active, select}} />
+      )}
       <p>
         {sync
           ? t(

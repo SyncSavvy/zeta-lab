@@ -1,5 +1,9 @@
 # Changelog — Riemann Zeta Observatory
 
+## Geometrias comparadas · 2026-12-28
+
+Painel opcional na dinâmica contínua, com energia, Fourier, varredura, modelos auxiliares e exportação. [Protocolo](GEOMETRIAS_COMPARADAS.md).
+
 ## Em revisão · Camadas & Fases
 
 Modo ln(b/a), painel sincronizado e retorno ao par selecionado. [Protocolo de QST-0004](RESEARCH.md#qst-0004--camadas--fases).

@@ -30,3 +30,7 @@ A célula ocupada de ordem a representa um par a ≤ b, ab = n. A tabela mostra 
 3. Selecionar 3 × 4 e usar Abrir na tabela para transportar a seleção. Voltar à Geometria restaura o ponto original.
 4. Em 9, selecionar 1 × 9 e t = π/u. Espera-se |Lₜ| próximo de zero e Fₜ próximo de −1. Em 360 o painel fica fixado, pois o gráfico de soma parcial aceita até 80 termos.
 5. Para cada mudança, verificar os casos acima em desktop e celular, rodar npm test e npm run build e registrar separadamente estado científico, regressões, limites e publicação. Preservar os modos anteriores e seus links. Encaminhar hipóteses ao Prime Research Lab antes de promovê-las.
+
+## Geometrias comparadas · QST-0004
+
+[Modelo, prova proposta e roteiro de reprodução](GEOMETRIAS_COMPARADAS.md). Estado científico em revisão independente.
