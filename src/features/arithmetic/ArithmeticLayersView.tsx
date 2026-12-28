@@ -49,6 +49,7 @@ const DENSITY_BASE: Record<CellDensity, { w: number; h: number; font: number }> 
 
 const DISPLAY_MODES: { id: LayerDisplayMode; pt: string; en: string }[] = [
   { id: "radical", pt: "Radical (14√2)", en: "Radical (14√2)" },
+  { id: "logRatio", pt: "Fases · ln(b/a)", en: "Phases · ln(b/a)" },
   { id: "arc", pt: "Arco (π/2)", en: "Arc (π/2)" },
   { id: "degrees", pt: "Graus", en: "Degrees" },
   { id: "rotation", pt: "Rotação", en: "Rotation" },
@@ -93,7 +94,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   }, [displayMode, globalN, naturalPath, continuous]);
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
-  const formula = mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
+  const logMode = displayMode === "logRatio";
+  const formula = logMode ? "u = ln(b/a) · θ = tu" : mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
   const [density, setDensity] = useState<CellDensity>("normal");
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
@@ -748,7 +750,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       : undefined;
 
     const valText = formatLayerCellValue(cell, displayMode, en);
-    const measurement = mode ? valText : arc ? `L=${valText}` : `d=${cell.exactLabel}`;
+    const measurement = logMode ? `u≈${valText}` : mode ? valText : arc ? `L=${valText}` : `d=${cell.exactLabel}`;
 
     const style: React.CSSProperties = {
       position: "absolute",
@@ -764,7 +766,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       borderRight: `1px solid ${borderCol}`,
       borderBottom: `1px solid ${borderCol}`,
       color: textCol,
-      fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * Math.max(1, valText.length))) : fontSize,
+      fontSize: arc || mode || logMode ? Math.min(fontSize, (cellW - 5) / (0.65 * Math.max(1, valText.length))) : fontSize,
       boxShadow: ringShadow,
       opacity: patternDim ? 0.28 : 1,
     };
@@ -1092,7 +1094,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 aria-pressed={displayMode === m.id}
                 onClick={() => {
                   setDisplayMode(m.id);
-                  if ((m.id === "arc" || m.id in rotations) && subView === "waves") setSubView("table");
+                  if ((m.id === "logRatio" || m.id === "arc" || m.id in rotations) && subView === "waves") setSubView("table");
                 }}
                 className={`px-2 py-0.5 rounded border cursor-pointer transition ${
                   displayMode === m.id
@@ -1296,7 +1298,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-amber-300">
                     <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
-                    {mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
+                    {logMode ? "u = 0 (n = a²)" : mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
                   </span>
                 </div>
               </div>
@@ -1358,7 +1360,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                           height: HEADER_MAX_ROW_H,
                         }}
                         className="flex items-center justify-between px-2 bg-[#0c1828] border-r border-[#23354f] text-cyan-300 font-mono text-[11px] font-semibold cursor-pointer hover:bg-[#112238]"
-                        title={mode ? "a = 1 · k = n − 1" : arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
+                        title={logMode ? "u = ln n" : mode ? "a = 1 · k = n − 1" : arc ? "L₁(n) = (n−1)π/2" : t("Camada a = 1: comprimento máximo D₁(n) = (n−1)√2", "Layer a = 1: maximum chord D₁(n) = (n−1)√2")}
                       >
                         <span>{t("Máx (a=1)", "Max (a=1)")}</span>
                       </button>
@@ -1390,7 +1392,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                               left: LEFT_COL_W + ci * cellW,
                               width: cellW,
                               height: HEADER_MAX_ROW_H,
-                              fontSize: arc || mode ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
+                              fontSize: arc || mode || logMode ? Math.min(fontSize, (cellW - 5) / (0.65 * val.length)) : fontSize,
                               backgroundColor: cell.isBirth
                                 ? "rgba(245, 158, 11, 0.24)"
                                 : isCol

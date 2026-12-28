@@ -1,3 +1,4 @@
+import { logRatio } from "./relativePhases";
 import {phase, type RotationMode} from "./layerRotation";
 /**
  * Arithmetic Layers (Camadas Aritméticas) — Pure Mathematical Core
@@ -29,6 +30,7 @@ export type LayerCellState = "before_birth" | "empty" | "occupied";
 
 export type LayerDisplayMode =
   | "radical"
+  | "logRatio"
   | "arc"
   | RotationMode
   | "coeff"
@@ -435,6 +437,11 @@ export function formatLayerCellValue(
       return phase(cell.k)[mode];
     case "radical":
       return cell.exactLabel;
+    case "logRatio": {
+      const u = logRatio(cell.a, cell.a + cell.k);
+      const label = u === 0 ? "0" : u.toFixed(4);
+      return en ? label : label.replace(".", ",");
+    }
     case "arc": {
       // Quarter circle centered at (a,a), radius k = b - a.
       const k = cell.k;

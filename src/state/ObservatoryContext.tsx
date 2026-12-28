@@ -1,3 +1,4 @@
+import { getParesDivisores } from "../math/divisor";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CameraFramingMode,
@@ -39,6 +40,7 @@ export interface ObservatoryOverlays {
 }
 
 export interface ReturnOriginSnapshot {
+  layerA?: number;
   fromEnv: WorkspaceEnv;
   activeFunction: FunctionId;
   camera: ComplexCameraState;
@@ -216,7 +218,7 @@ interface ObservatoryContextValue {
   // Cross-environment bridges & return preservation
   returnOrigin: ReturnOriginSnapshot | null;
   openPhasesFromObservatory: () => void;
-  openPhasesFromArithmetic: (n: number) => void;
+  openPhasesFromArithmetic: (n: number, layerA?: number) => void;
   returnToOrigin: () => void;
   clearReturnOrigin: () => void;
   sendGaussianToObservatory: (d: number, dBar: number, fn?: FunctionId) => void;
@@ -642,7 +644,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [activeFunction, camera, cameraMode, selectedPoint, selectedNatural, selectedPairIndex]);
 
   const openPhasesFromArithmetic = useCallback(
-    (n: number) => {
+    (n: number, layerA?: number) => {
       setReturnOrigin({
         fromEnv: "arithmetic",
         activeFunction,
@@ -650,9 +652,10 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         cameraMode,
         selectedPoint: { ...selectedPoint },
         selectedNatural: n,
-        selectedPairIndex,
+        layerA,
+        selectedPairIndex: layerA ? getParesDivisores(n).findIndex(([a]) => a === layerA) : selectedPairIndex,
       });
-      setPhasesSelectedN(Math.max(1, Math.min(120, Math.floor(n))));
+      if (!layerA || n <= 80) setPhasesSelectedN(Math.max(1, Math.min(120, Math.floor(n))));
       setEnv("phases");
     },
     [activeFunction, camera, cameraMode, selectedPoint, selectedPairIndex]

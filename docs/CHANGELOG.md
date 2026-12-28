@@ -1,5 +1,9 @@
 # Changelog — Riemann Zeta Observatory
 
+## Em revisão · Camadas & Fases
+
+Modo ln(b/a), painel sincronizado e retorno ao par selecionado. [Protocolo de QST-0004](RESEARCH.md#qst-0004--camadas--fases).
+
 ## [3.4.0] — 2026-12-21
 ### Added
 - **Arithmetic Layers (`Camadas Aritméticas` — `src/math/arithmeticLayers.ts`, `ArithmeticLayersView.tsx`, `ArithmeticLayersInspector.tsx`, `ArithmeticLayersWavePanel.tsx`):**

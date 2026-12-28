@@ -1,3 +1,4 @@
+import { RelativePhases } from "../phases/RelativePhases";
 import {phase,type RotationMode} from "../../math/layerRotation";
 import React, { useMemo } from "react";
 import { MathView } from "../../components/MathView";
@@ -200,6 +201,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
       {cell ? (
         cell.state === "occupied" && cell.b !== null && cell.k !== null && cell.d !== null && cell.c !== null ? (
           <div className="space-y-2.5">
+            <RelativePhases n={cell.n} layer={cell.a} inspector />
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 font-mono">
                 <span
