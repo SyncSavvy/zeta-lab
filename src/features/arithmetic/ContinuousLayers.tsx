@@ -44,12 +44,12 @@ export function ContinuousLayers({
   const [input, edit] = useState<string | null>(null);
   const [error, invalid] = useState(false);
   const [grid, setGrid] = useState<Grid>("integer");
-  const [lockTurns, setLockTurns] = useState(true);
-  const [showDelta, setShowDelta] = useState(true);
+  const [lockTurns, setLockTurns] = useState(false);
+  const [showDelta, setShowDelta] = useState(false);
   const aligned = grid === "integer" && lockTurns;
   const [res, setRes] = useState(2);
   const [trail, setTrail] = useState(true);
-  const [compare, setCompare] = useState(true);
+  const [compare, setCompare] = useState(false);
   const [focus, select] = useState(1);
   const [sync, setSync] = useState(n <= maxTime);
   const lastColumn = useRef(n);
@@ -258,18 +258,26 @@ export function ContinuousLayers({
       </div>
       {grid === "integer" ? (
         <div className="cl-row">
-          <label>
-            {t("Movimento", "Motion")}
-            <select
-              value={aligned ? "sync" : "harmonic"}
-              onChange={(e) => setLockTurns(e.target.value === "sync")}
+          <div
+            className="cl-modes"
+            role="group"
+            aria-label={t("Movimento", "Motion")}
+          >
+            <button
+              type="button"
+              aria-pressed={!aligned}
+              onClick={() => setLockTurns(false)}
             >
-              <option value="sync">
-                {t("Sincronizado com os naturais", "Synced to integers")}
-              </option>
-              <option value="harmonic">{t("Harmônico", "Harmonic")}</option>
-            </select>
-          </label>
+              {t("Harmônico original", "Original harmonic")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={aligned}
+              onClick={() => setLockTurns(true)}
+            >
+              {t("Sincronizado com os naturais", "Synced to integers")}
+            </button>
+          </div>
           <label style={{ color: "#ff8796" }}>
             <input
               type="checkbox"
