@@ -1,3 +1,4 @@
+import { RelativePhases } from "./RelativePhases";
 import { entry, nearest, windowZeros, MAX_HEIGHT, loadHeights } from "./phaseCatalog";
 import { PhaseGeometry } from "./PhaseGeometry";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -130,7 +131,12 @@ export const ArithmeticPhaseEnv: React.FC = () => {
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<PhaseObservatoryMode>("zeta");
-  const [maxN, setMaxN] = useState<number>(30);
+  const [maxN, setMaxN] = useState<number>(() =>
+    returnOrigin?.layerA && phasesSelectedN <= 80 ? Math.max(30, phasesSelectedN) : 30
+  );
+  const [pinnedLarge, setPinnedLarge] = useState(() =>
+    returnOrigin?.layerA && returnOrigin.selectedNatural > 80 ? returnOrigin.selectedNatural : null
+  );
   const [minFactorCutoff, setMinFactorCutoff] = useState<number>(0);
   const [showSpiralOverlay, setShowSpiralOverlay] = useState<boolean>(true);
   const [showRawDifference, setShowRawDifference] = useState<boolean>(false);
@@ -1450,6 +1456,16 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           controlsStrip
         )}
 
+        {pinnedLarge && (
+          <div className="text-xs text-amber-200">
+            {lang === "pt" ? "Camadas fixadas fora da soma parcial" : "Layers pinned outside partial sum"} · n = {pinnedLarge} · N = {maxN} ·{" "}
+            <button className="underline cursor-pointer" onClick={() => setPinnedLarge(null)}>
+              {lang === "pt" ? "Seguir a seleção" : "Follow selection"} (n = {activeN})
+            </button>
+          </div>
+        )}
+        <RelativePhases n={pinnedLarge ?? activeN}
+          layer={returnOrigin?.selectedNatural === (pinnedLarge ?? activeN) ? returnOrigin?.layerA : undefined} />
         <PhaseGeometry t={s.im} pt={lang==="pt"}/>
         {/* Main Stage: Desktop Draggable Split Two-Plane Stage OR Mobile Synchronized Tabs */}
         {isMobile ? (
