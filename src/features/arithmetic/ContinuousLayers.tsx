@@ -1,3 +1,4 @@
+import { NaturalInput } from "./GeometryControls";
 import { ContinuousChain } from "./ContinuousChain";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -376,9 +377,11 @@ export function ContinuousLayers({
               )}
           </p>
         </div>
-        <ContinuousChain
-          {...{ x, rows, held, active, select, compare, trail, en }}
-        />
+        <ContinuousChain {...{ x, rows, held, active, select, compare, trail, en }}>
+          <div className="cl-number" onFocusCapture={() => play(false)}>
+            <NaturalInput key={whole} n={whole} select={jump} en={en} max={maxTime} />
+          </div>
+        </ContinuousChain>
         <div className="cl-inspect">
           <div className="cl-row">
             <strong style={{ color: current.color }}>

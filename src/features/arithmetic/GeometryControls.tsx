@@ -34,11 +34,11 @@ export function Tool({ icon, label, onClick, pressed, disabled, children }: {
   </button>;
 }
 
-export function NaturalInput({ n, select, en }: {
-  n: number; select: (value: number) => void; en: boolean;
+export function NaturalInput({ n, select, en, max = 1_000_000 }: {
+  n: number; select: (value: number) => void; en: boolean; max?: number;
 }) {
   const [draft, setDraft] = useState(String(n));
-  const valid = /^\d+$/.test(draft) && +draft >= 1 && +draft <= 1_000_000;
+  const valid = /^\d+$/.test(draft) && +draft >= 1 && +draft <= max;
   function commit() {
     if (valid && +draft !== n) select(+draft);
     setDraft(String(valid ? +draft : n));
@@ -52,7 +52,7 @@ export function NaturalInput({ n, select, en }: {
         onBlur={commit} aria-invalid={!valid} maxLength={7}
         style={{ width: `${Math.max(2, draft.length)}ch` }} />
     </label>
-    <Tool icon="right" label={en ? "Next number" : "Próximo número"} disabled={n >= 1_000_000} onClick={() => select(n + 1)} />
-    {!valid && <span role="alert">{en ? "Enter 1 to 1,000,000" : "Digite de 1 a 1.000.000"}</span>}
+    <Tool icon="right" label={en ? "Next number" : "Próximo número"} disabled={n >= max} onClick={() => select(n + 1)} />
+    {!valid && <span role="alert">{en ? `Enter 1 to ${max.toLocaleString("en-US")}` : `Digite de 1 a ${max.toLocaleString("pt-BR")}`}</span>}
   </form>;
 }
