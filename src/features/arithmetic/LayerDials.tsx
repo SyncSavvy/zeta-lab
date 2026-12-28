@@ -71,7 +71,7 @@ export function LayerDials({
           </button>
         ))}
       </div>
-      {continuous ? <ContinuousLayers n={n} en={en} /> : <>
+      {continuous ? <ContinuousLayers n={n} en={en} go={go} /> : <>
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="w-full text-sm text-white font-semibold sm:w-auto">
           {t("Osciladores das camadas", "Layer oscillators")}

@@ -72,3 +72,25 @@ export function continuousPhase(a: number, x: number) {
     multiple: Math.abs(x / a - Math.round(x / a)) < 1e-10,
   };
 }
+
+// At birth each link faces east. Only rotations since a² are inherited.
+// The moving frame turns at the sum of the sampled angular velocities.
+export function continuousChain(
+  x: number,
+  layers: readonly number[],
+  moving = true,
+) {
+  let rate = 0,
+    re = 0,
+    im = 0;
+  const steps = layers.map((a) => {
+    rate += 1 / a;
+    const q = Math.max(0, x - a * a) * (moving ? rate : 1 / a);
+    const angle = ((q % 4) * Math.PI) / 2;
+    const from = { x: re, y: im };
+    re += Math.cos(angle);
+    im += Math.sin(angle);
+    return { a, from, to: { x: re, y: im } };
+  });
+  return { steps, re, im, length: Math.hypot(re, im) };
+}

@@ -13,7 +13,7 @@ const fmt = (x: number) => Number.isInteger(x) ? String(x) : x.toFixed(3);
 
 type Point = { x: number; y: number };
 
-function Arrow({ from, to, stroke, dashed = false, opacity = 1 }: {
+export function Arrow({ from, to, stroke, dashed = false, opacity = 1 }: {
   from: Point; to: Point; stroke: string; dashed?: boolean; opacity?: number;
 }) {
   const dx = to.x - from.x, dy = to.y - from.y;
