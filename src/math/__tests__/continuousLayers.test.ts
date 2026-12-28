@@ -60,3 +60,77 @@ test("all sampled links are unit length and start facing east", () => {
     expect(last.to.x - last.from.x).toBeCloseTo(1);
   }
 });
+
+import { syncedChain, syncedPhase, tipDifference } from "../continuousLayers";
+import { layerVectorPath } from "../layerRotation";
+
+test("synced vertices and clocks agree at every integer in the UI", () => {
+  for (let n = 1; n <= 1000; n++) {
+    const { dials } = layerDials(n);
+    for (const moving of [true, false]) {
+      const ref = layerVectorPath(dials, "chain", "born", moving);
+      expect(syncedChain(n, moving)).toEqual(ref);
+    }
+    expect(
+      dials.every(
+        ({ a, k }) => syncedPhase(a, n).angle === ((k % 4) * Math.PI) / 2,
+      ),
+    ).toBe(true);
+  }
+});
+test("birth grows east and is continuous on both sides of every square", () => {
+  for (const moving of [true, false]) {
+    for (let a = 2; a <= 31; a++) {
+      const n = a * a;
+      const last = syncedChain(n - 0.5, moving).steps[a - 1];
+      expect(last.to.x - last.from.x).toBeCloseTo(0.5);
+      expect(last.to.y).toBe(last.from.y);
+      for (const b of [n - 1, n]) {
+        for (const sign of [-1, 1]) {
+          expect(
+            tipDifference(
+              syncedChain(b + sign * 1e-9, moving),
+              syncedChain(b, moving),
+            ).length,
+          ).toBeLessThan(1e-6);
+        }
+      }
+    }
+  }
+});
+test("prime steps rotate rigidly and a simultaneous turn is preserved", () => {
+  const prime = syncedChain(10.5);
+  const prev = syncedChain(10);
+  prime.steps.forEach(({ to }, i) => {
+    const { x, y } = prev.steps[i].to;
+    expect(to.x).toBeCloseTo((x - y) * Math.SQRT1_2);
+    expect(to.y).toBeCloseTo((x + y) * Math.SQRT1_2);
+  });
+  expect(syncedPhase(2, 10.5).angle).toBe((3 * Math.PI) / 2);
+  expect(syncedPhase(2, 11.5).angle).toBe((7 * Math.PI) / 4);
+  expect(
+    syncedChain(11.5).steps[2].to.x - syncedChain(11.5).steps[2].from.x,
+  ).toBeCloseTo(Math.SQRT1_2);
+});
+test("delta points from synced to harmonic and has no angle at zero", () => {
+  const diff = (x: number) =>
+    tipDifference(
+      continuousChain(x, sampleLayers(x, "integer", 1)),
+      syncedChain(x),
+    );
+  expect(diff(6).degrees).toBeNull();
+  expect(diff(9).x).toBeCloseTo(Math.SQRT1_2);
+  expect(diff(9).y).toBeCloseTo(1 - Math.SQRT1_2);
+  expect(diff(9).degrees).toBeCloseTo(22.5);
+});
+
+test("8 to 9 rotates existing arrows rigidly and adds the 3 × 3 layer", () => {
+  const eight = syncedChain(8);
+  const nine = syncedChain(9);
+  eight.steps.forEach(({ to }, i) => {
+    expect(nine.steps[i].to.x).toBeCloseTo(-to.y);
+    expect(nine.steps[i].to.y).toBeCloseTo(to.x);
+  });
+  expect(nine.steps[2].from).toEqual({ x: 1, y: -1 });
+  expect(nine.steps[2].to).toEqual({ x: 2, y: -1 });
+});

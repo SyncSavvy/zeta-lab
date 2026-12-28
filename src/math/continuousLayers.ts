@@ -1,3 +1,5 @@
+import { layerDials, layerVectorPath } from "./layerRotation";
+
 export const maxTime = 1000;
 export type Grid = "integer" | "fraction" | "real";
 
@@ -93,4 +95,54 @@ export function continuousChain(
     return { a, from, to: { x: re, y: im } };
   });
   return { steps, re, im, length: Math.hypot(re, im) };
+}
+
+// Only the last unit of time before a multiple advances a local dial.
+export function syncedPhase(a: number, x: number) {
+  const n = Math.floor(x);
+  const k = Math.floor(n / a) - a;
+  const q = k + ((n + 1) % a === 0 ? x - n : 0);
+  return {
+    angle: ((q % 4) * Math.PI) / 2,
+    age: k > 0 ? x - (k + a) * a : Infinity,
+    multiple: x % a === 0,
+  };
+}
+
+// Use the discrete renderer's unwrapped turns, including simultaneous events.
+// Its newborn already faces east. Only its length needs interpolation.
+export function syncedChain(x: number, moving = true) {
+  const n = Math.floor(x);
+  const end = Math.ceil(x);
+  const progress = x === n ? 1 : x - n;
+  const path = layerVectorPath(
+    layerDials(end).dials,
+    "chain",
+    "born",
+    moving,
+    progress,
+    n,
+  );
+  const last = path.steps[path.steps.length - 1];
+  if (end !== n && last.a ** 2 === end) {
+    last.to.x = last.from.x + progress;
+    path.re = last.to.x;
+    path.length = Math.hypot(path.re, path.im);
+  }
+  return path;
+}
+
+type Tip = { re: number; im: number };
+export function tipDifference(harmonic: Tip, synced: Tip) {
+  const x = harmonic.re - synced.re,
+    y = harmonic.im - synced.im;
+  const length = Math.hypot(x, y);
+  return length < 1e-10
+    ? { x: 0, y: 0, length: 0, degrees: null }
+    : {
+        x,
+        y,
+        length,
+        degrees: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360,
+      };
 }
