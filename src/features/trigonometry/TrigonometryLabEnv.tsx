@@ -326,10 +326,27 @@ export const TrigonometryLabEnv: React.FC = () => {
   };
 
   const handleDragCircle = (degVal: number) => {
+    if (source !== "manual") return;
     setLabAnimating(false);
     patchTrigLab({
-      source: "manual",
       manualAngleDeg: degVal,
+      pinnedSnapshot: null,
+    });
+  };
+
+  const handleSourceChange = (nextSource: TrigPointerSource) => {
+    setLabAnimating(false);
+    setXDraft(null);
+    const supportsFrames =
+      nextSource === "perpendicular_frames" ||
+      nextSource === "continuous_dynamics" ||
+      nextSource === "discrete_dynamics" ||
+      nextSource === "orbital_system" ||
+      nextSource === "vector_path";
+    patchTrigLab({
+      source: nextSource,
+      layerA: 1,
+      referenceFrame: supportsFrames ? referenceFrame : "global",
       pinnedSnapshot: null,
     });
   };
@@ -496,28 +513,30 @@ export const TrigonometryLabEnv: React.FC = () => {
 
           {/* Row 2: Data Source, Value (x / n / manual θ), Layer Selector & Radius Mode */}
           <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-800/80 text-xs">
-            {/* Origin Source Selector */}
-            <label className="inline-flex items-center gap-1.5 text-slate-400">
-              <span>{t("Origem", "Source")}</span>
+            {/* Origin Source Selector (unwrapped label + explicit dark option contrast + clean state reset) */}
+            <div className="inline-flex items-center gap-1.5 text-slate-400">
+              <label htmlFor="trig-origin-select" className="cursor-pointer">
+                {t("Origem", "Source")}
+              </label>
               <select
+                id="trig-origin-select"
                 aria-label={t("Origem dos dados", "Data source")}
                 value={source}
-                onChange={(e) => {
-                  setLabAnimating(false);
-                  patchTrigLab({
-                    source: e.target.value as TrigPointerSource,
-                    pinnedSnapshot: null,
-                  });
-                }}
-                className="rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 font-medium cursor-pointer"
+                onChange={(e) => handleSourceChange(e.target.value as TrigPointerSource)}
+                style={{ backgroundColor: "#090f1a", color: "#f1f5f9" }}
+                className="rounded-md border border-slate-600 px-2.5 py-1.5 text-slate-100 font-medium cursor-pointer focus:border-cyan-400 focus:outline-none"
               >
                 {SOURCE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
+                  <option
+                    key={opt.id}
+                    value={opt.id}
+                    style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}
+                  >
                     {en ? opt.en : opt.pt}
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
 
             {/* Value Control tailored to Source */}
             {source === "manual" ? (
@@ -549,11 +568,14 @@ export const TrigonometryLabEnv: React.FC = () => {
                       pinnedSnapshot: null,
                     });
                   }}
-                  className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200 cursor-pointer"
+                  style={{ backgroundColor: "#090f1a", color: "#f1f5f9" }}
+                  className="rounded-md border border-slate-700 px-2 py-1 text-slate-200 cursor-pointer"
                 >
-                  <option value="">{t("Ângulos notáveis…", "Special angles…")}</option>
+                  <option value="" style={{ backgroundColor: "#0b1220", color: "#94a3b8" }}>
+                    {t("Ângulos notáveis…", "Special angles…")}
+                  </option>
                   {MANUAL_PRESETS_DEG.map((d) => (
-                    <option key={d} value={d}>
+                    <option key={d} value={d} style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
                       {d}°
                     </option>
                   ))}
@@ -614,10 +636,15 @@ export const TrigonometryLabEnv: React.FC = () => {
                         lockTurns: e.target.value === "synced",
                       })
                     }
-                    className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-[11px] text-cyan-200 cursor-pointer"
+                    style={{ backgroundColor: "#090f1a", color: "#a5f3fc" }}
+                    className="rounded-md border border-slate-700 px-2 py-1 text-[11px] cursor-pointer"
                   >
-                    <option value="harmonic">{t("Harmônico original", "Original harmonic")}</option>
-                    <option value="synced">{t("Sincronizado", "Synced to integers")}</option>
+                    <option value="harmonic" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+                      {t("Harmônico original", "Original harmonic")}
+                    </option>
+                    <option value="synced" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+                      {t("Sincronizado", "Synced to integers")}
+                    </option>
                   </select>
                 )}
                 {source === "perpendicular_frames" && (
@@ -673,24 +700,32 @@ export const TrigonometryLabEnv: React.FC = () => {
 
             {/* Layer / Pointer Selector */}
             {source !== "manual" && livePointers.length > 0 && (
-              <label className="inline-flex items-center gap-1.5 text-slate-400">
-                <span>{t("Ponteiro", "Pointer")}</span>
+              <div className="inline-flex items-center gap-1.5 text-slate-400">
+                <label htmlFor="trig-pointer-select" className="cursor-pointer">
+                  {t("Ponteiro", "Pointer")}
+                </label>
                 <select
+                  id="trig-pointer-select"
                   aria-label={t("Selecionar camada ou ponteiro", "Select layer or pointer")}
                   value={livePointer.id}
                   onChange={(e) => {
                     const found = livePointers.find((p) => p.id === e.target.value);
                     if (found) handleSelectPointer(found);
                   }}
-                  className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-slate-100 cursor-pointer"
+                  style={{ backgroundColor: "#090f1a", color: "#f1f5f9" }}
+                  className="rounded-md border border-slate-700 px-2 py-1.5 font-mono text-slate-100 cursor-pointer"
                 >
                   {livePointers.map((p) => (
-                    <option key={p.id} value={p.id}>
+                    <option
+                      key={p.id}
+                      value={p.id}
+                      style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}
+                    >
                       {en ? p.labelEn : p.labelPt}
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
             )}
 
             {/* Radius Mode Switch: r=1 | r original | r custom */}
@@ -794,7 +829,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                 showTriangle={true}
                 showChord={showChord}
                 showSiblingPointers={showSiblings}
-                interactiveDrag={true}
+                interactiveDrag={source === "manual"}
                 en={en}
                 onDragAngleDeg={handleDragCircle}
                 onSelectPointer={handleSelectPointer}
@@ -818,7 +853,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                 showTriangle={mode !== "unit_circle"}
                 showChord={showChord}
                 showSiblingPointers={showSiblings && mode !== "unit_circle"}
-                interactiveDrag={true}
+                interactiveDrag={source === "manual"}
                 en={en}
                 onDragAngleDeg={handleDragCircle}
                 onSelectPointer={handleSelectPointer}

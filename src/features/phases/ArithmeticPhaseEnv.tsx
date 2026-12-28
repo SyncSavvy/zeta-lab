@@ -25,6 +25,14 @@ import {
   formatPhaseComplex,
 } from "../../math/arithmeticPhase";
 import {
+  type PhaseFrameMode,
+  type PhaseInitialCondition,
+  type PhaseLengthMode,
+  type PhaseRotationLaw,
+  buildRotationLawWalk,
+} from "../../math/phaseRotationLaws";
+import { maxTime as CONTINUOUS_MAX_TIME } from "../../math/continuousLayers";
+import {
   type ComplexCameraState,
   type PlotSurfaceMetrics,
   clamp,
@@ -108,6 +116,22 @@ function radToDeg(rad: number): number {
   return (rad * 180) / Math.PI;
 }
 
+const ROTATION_LAW_OPTIONS: { id: PhaseRotationLaw; pt: string; en: string }[] = [
+  { id: "logarithmic", pt: "Logarítmica original · θₐ(t) = −t ln(a)", en: "Original logarithmic · θₐ(t) = −t ln(a)" },
+  { id: "harmonic_individual", pt: "Harmônica individual · θₐ(t) = πt/(2a)", en: "Individual harmonic · θₐ(t) = πt/(2a)" },
+  { id: "harmonic_accumulated", pt: "Harmônica acumulada · θₐ(t) = (π/2)Hₐt", en: "Accumulated harmonic · θₐ(t) = (π/2)Hₐt" },
+  { id: "perpendicular", pt: "Referenciais perpendiculares", en: "Perpendicular reference frames" },
+  { id: "mirror_continuous", pt: "Espelhar Dinâmica Contínua", en: "Mirror Continuous Dynamics" },
+];
+
+const INITIAL_COND_OPTIONS: { id: PhaseInitialCondition; pt: string; en: string }[] = [
+  { id: "model_original", pt: "Original do modelo", en: "Model original" },
+  { id: "aligned_zero", pt: "Todas alinhadas em 0°", en: "All aligned at 0°" },
+  { id: "perpendicular_birth", pt: "Nascimento perpendicular", en: "Perpendicular birth" },
+];
+
+const ANIM_SPEED_OPTIONS = [0.25, 0.5, 1, 2, 4] as const;
+
 export const ArithmeticPhaseEnv: React.FC = () => {
   const {
     lang,
@@ -124,6 +148,8 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     setSelectedNatural,
     setEnv,
     setComputeMetrics,
+    continuousDynamics,
+    patchContinuousDynamics,
   } = useObservatory();
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -131,6 +157,12 @@ export const ArithmeticPhaseEnv: React.FC = () => {
   const splitContainerRef = useRef<HTMLDivElement>(null);
 
   const [mode, setMode] = useState<PhaseObservatoryMode>("zeta");
+  const [rotationLaw, setRotationLaw] = useState<PhaseRotationLaw>("logarithmic");
+  const [initialCondition, setInitialCondition] = useState<PhaseInitialCondition>("model_original");
+  const [lengthMode, setLengthMode] = useState<PhaseLengthMode>("dirichlet_weight");
+  const [frameMode, setFrameMode] = useState<PhaseFrameMode>("accumulated");
+  const [animSpeed, setAnimSpeed] = useState<number>(1);
+  const [syncContinuous, setSyncContinuous] = useState<boolean>(false);
   const [maxN, setMaxN] = useState<number>(() =>
     returnOrigin?.layerA && phasesSelectedN <= 80 ? Math.max(30, phasesSelectedN) : 30
   );
@@ -192,7 +224,54 @@ export const ArithmeticPhaseEnv: React.FC = () => {
   }>(() => ({ stack: [inputCamera], index: 0 }));
 
   const s = selectedPoint;
+  const activeT = syncContinuous ? continuousDynamics.x : s.im;
+  const isExperimentalLaw =
+    rotationLaw !== "logarithmic" ||
+    initialCondition !== "model_original" ||
+    lengthMode !== "dirichlet_weight";
   const activeN = Math.min(maxN, Math.max(1, phasesSelectedN));
+
+  const setTimeValue = useCallback(
+    (nextT: number) => {
+      if (syncContinuous) {
+        const clampedX = clamp(nextT, 1, CONTINUOUS_MAX_TIME);
+        patchContinuousDynamics({ x: clampedX, playing: false });
+        setSelectedPoint({ re: selectedPoint.re, im: clampedX });
+      } else {
+        setSelectedPoint({ re: selectedPoint.re, im: clamp(nextT, -MAX_HEIGHT, MAX_HEIGHT) });
+      }
+    },
+    [syncContinuous, patchContinuousDynamics, setSelectedPoint, selectedPoint.re]
+  );
+
+  const handleRotationLawChange = useCallback(
+    (nextLaw: PhaseRotationLaw) => {
+      setIsAnimating(false);
+      setRotationLaw(nextLaw);
+      if (nextLaw === "logarithmic") {
+        setInitialCondition("model_original");
+        setLengthMode("dirichlet_weight");
+        setSyncContinuous(false);
+      } else {
+        setLengthMode("unit");
+        if (nextLaw === "mirror_continuous") {
+          setFrameMode(continuousDynamics.movingChain ? "accumulated" : "fixed");
+          setInitialCondition("model_original");
+        } else if (nextLaw === "harmonic_individual") {
+          setFrameMode("fixed");
+        } else {
+          setFrameMode("accumulated");
+        }
+      }
+    },
+    [continuousDynamics.movingChain]
+  );
+
+  const handleResetTimeZero = useCallback(() => {
+    setIsAnimating(false);
+    if (syncContinuous) setSyncContinuous(false);
+    setSelectedPoint({ re: selectedPoint.re, im: 0 });
+  }, [syncContinuous, setSelectedPoint, selectedPoint.re]);
 
   // Responsive breakpoint listener
   useEffect(() => {
@@ -253,15 +332,37 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       }
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
-      setSelectedPoint({
-        re: selectedPoint.re,
-        im: selectedPoint.im + dt * 0.6 > MAX_HEIGHT ? 0 : Number((selectedPoint.im + dt * 0.6).toFixed(4)),
-      });
+      const step = dt * 0.6 * animSpeed;
+      if (syncContinuous) {
+        const nextX =
+          continuousDynamics.x + step > CONTINUOUS_MAX_TIME
+            ? 1
+            : Number((continuousDynamics.x + step).toFixed(4));
+        patchContinuousDynamics({ x: nextX });
+        setSelectedPoint({ re: selectedPoint.re, im: nextX });
+      } else {
+        setSelectedPoint({
+          re: selectedPoint.re,
+          im:
+            selectedPoint.im + step > MAX_HEIGHT
+              ? 0
+              : Number((selectedPoint.im + step).toFixed(4)),
+        });
+      }
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [isAnimating, selectedPoint.re, selectedPoint.im, setSelectedPoint]);
+  }, [
+    isAnimating,
+    animSpeed,
+    syncContinuous,
+    continuousDynamics.x,
+    patchContinuousDynamics,
+    selectedPoint.re,
+    selectedPoint.im,
+    setSelectedPoint,
+  ]);
 
   const updateInputCamera = useCallback(
     (next: ComplexCameraState, options?: { pushHistory?: boolean }) => {
@@ -316,9 +417,47 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     [oscillators, mode, minFactorCutoff]
   );
 
+  // Experimental rotation laws walk (non-logarithmic or aligned/unit experiment)
+  const experimentalWalk = useMemo(
+    () =>
+      isExperimentalLaw
+        ? buildRotationLawWalk({
+            law: rotationLaw,
+            initialCondition,
+            lengthMode,
+            frameMode,
+            countN: maxN,
+            t: activeT,
+            sigma: s.re,
+            mirror: {
+              continuousModel: continuousDynamics.continuousModel,
+              grid: continuousDynamics.grid,
+              resolution: continuousDynamics.resolution,
+              movingChain: continuousDynamics.movingChain,
+            },
+          })
+        : null,
+    [
+      isExperimentalLaw,
+      rotationLaw,
+      initialCondition,
+      lengthMode,
+      frameMode,
+      maxN,
+      activeT,
+      s.re,
+      continuousDynamics.continuousModel,
+      continuousDynamics.grid,
+      continuousDynamics.resolution,
+      continuousDynamics.movingChain,
+    ]
+  );
+
+  const displayedOscillators = experimentalWalk ? experimentalWalk.oscillators : oscillators;
+
   const maxOscAmp = useMemo(
-    () => Math.max(1e-9, ...oscillators.map((o) => o.amplitude)),
-    [oscillators]
+    () => Math.max(1e-9, ...displayedOscillators.map((o) => o.amplitude)),
+    [displayedOscillators]
   );
 
   const [catalog, setCatalog] = useState<readonly number[]>(KNOWN_ZEROS);
@@ -559,21 +698,38 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     []
   );
 
-  // Update footer telemetry cleanly
+  // Update footer telemetry cleanly (never show ζ/DLMF tags during experimental laws!)
   useEffect(() => {
     setComputeMetrics({
       taskName: lang === "pt" ? "Fases Aritméticas" : "Arithmetic Phases",
       status: "ready",
       elapsedMs: 0,
-      resolution: `N=${maxN}`,
+      resolution: `N=${experimentalWalk ? experimentalWalk.activeCount : maxN}`,
       workersUsed: Math.min(Math.max(navigator.hardwareConcurrency || 4, 2), 8),
-      sampleCount: maxN,
-      method: `Mode: ${mode} (${analytic.evaluationMethod})`,
-      precisionNote: analytic.remainderBoundCertified
+      sampleCount: experimentalWalk ? experimentalWalk.activeCount : maxN,
+      method: isExperimentalLaw
+        ? `${lang === "pt" ? "Lei experimental" : "Experimental law"}: ${rotationLaw} (${initialCondition})`
+        : `Mode: ${mode} (${analytic.evaluationMethod})`,
+      precisionNote: isExperimentalLaw
+        ? lang === "pt"
+          ? "Experimento geométrico (não é ζ)"
+          : "Geometric experiment (not ζ)"
+        : analytic.remainderBoundCertified
         ? "DLMF §25.2.9 + Float64"
         : "Functional Eq. + Float64",
     });
-  }, [maxN, mode, analytic.evaluationMethod, analytic.remainderBoundCertified, lang, setComputeMetrics]);
+  }, [
+    maxN,
+    mode,
+    isExperimentalLaw,
+    rotationLaw,
+    initialCondition,
+    experimentalWalk,
+    analytic.evaluationMethod,
+    analytic.remainderBoundCertified,
+    lang,
+    setComputeMetrics,
+  ]);
 
   const showNonZetaTransitionBanner =
     returnOrigin &&
@@ -806,28 +962,173 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     </div>
   );
 
+  const activeLawLabel = useMemo(() => {
+    const found = ROTATION_LAW_OPTIONS.find((o) => o.id === rotationLaw);
+    return found ? (lang === "pt" ? found.pt : found.en) : rotationLaw;
+  }, [rotationLaw, lang]);
+
   const outputPane = (
     <PhaseWalkCanvas
       lang={lang}
       mode={mode}
-      maxN={maxN}
+      maxN={experimentalWalk ? experimentalWalk.activeCount : maxN}
       activeN={activeN}
       isAnimating={isAnimating}
       analytic={analytic}
       spiral={spiral}
-      walkVertices={mainWalk.vertices}
-      walkResultant={mainWalk.resultant}
+      walkVertices={experimentalWalk ? experimentalWalk.vertices : mainWalk.vertices}
+      walkResultant={experimentalWalk ? experimentalWalk.resultant : mainWalk.resultant}
       psDecomp={psDecomp}
       showSpiralOverlay={showSpiralOverlay}
       onToggleSpiralOverlay={() => setShowSpiralOverlay((v) => !v)}
       showRawDifference={showRawDifference}
       onSelectN={(nVal) => setPhasesSelectedN(nVal)}
       heightClass="h-[clamp(380px,52vh,540px)]"
+      isExperimentalLaw={isExperimentalLaw}
+      experimentalLabel={
+        lang === "pt"
+          ? `Experimento geométrico · ${activeLawLabel.split(" · ")[0]}`
+          : `Geometric experiment · ${activeLawLabel.split(" · ")[0]}`
+      }
     />
   );
 
   const controlsStrip = (
     <div className="bg-[#0e121c] border border-slate-800/90 rounded-lg p-3 space-y-2.5">
+      {/* Rotation Law & Initial Condition Experiment Controls */}
+      <div className="flex flex-wrap items-center gap-2 pb-2.5 border-b border-slate-800/80 text-xs">
+        <div className="inline-flex items-center gap-1.5 text-slate-400">
+          <label htmlFor="phase-rotation-law-select" className="font-mono text-[11px] cursor-pointer">
+            {lang === "pt" ? "Lei de rotação" : "Rotation law"}
+          </label>
+          <select
+            id="phase-rotation-law-select"
+            aria-label={lang === "pt" ? "Lei de rotação" : "Rotation law"}
+            value={rotationLaw}
+            onChange={(e) => handleRotationLawChange(e.target.value as PhaseRotationLaw)}
+            style={{ backgroundColor: "#090f1a", color: "#f1f5f9" }}
+            className="rounded-md border border-slate-600 px-2 py-1 font-mono text-[11px] text-slate-100 cursor-pointer focus:border-cyan-400 focus:outline-none"
+          >
+            {ROTATION_LAW_OPTIONS.map((opt) => (
+              <option
+                key={opt.id}
+                value={opt.id}
+                style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}
+              >
+                {lang === "pt" ? opt.pt : opt.en}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 text-slate-400">
+          <label htmlFor="phase-initial-cond-select" className="font-mono text-[11px] cursor-pointer">
+            {lang === "pt" ? "Condição inicial" : "Initial condition"}
+          </label>
+          <select
+            id="phase-initial-cond-select"
+            aria-label={lang === "pt" ? "Condição inicial" : "Initial condition"}
+            value={initialCondition}
+            onChange={(e) => {
+              const nextCond = e.target.value as PhaseInitialCondition;
+              setInitialCondition(nextCond);
+              if (nextCond === "aligned_zero" && rotationLaw === "logarithmic") {
+                setLengthMode("unit");
+              }
+            }}
+            style={{ backgroundColor: "#090f1a", color: "#f1f5f9" }}
+            className="rounded-md border border-slate-600 px-2 py-1 font-mono text-[11px] text-slate-100 cursor-pointer focus:border-cyan-400 focus:outline-none"
+          >
+            {INITIAL_COND_OPTIONS.map((opt) => (
+              <option
+                key={opt.id}
+                value={opt.id}
+                style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}
+              >
+                {lang === "pt" ? opt.pt : opt.en}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Unit length vs Dirichlet weight a^{-σ} */}
+        <div className="inline-flex items-center p-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[10.5px]">
+          <button
+            type="button"
+            onClick={() => setLengthMode("unit")}
+            className={`px-2 py-0.5 rounded cursor-pointer transition ${
+              lengthMode === "unit"
+                ? "bg-teal-500/20 text-teal-200 font-semibold"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {lang === "pt" ? "Unitário (1)" : "Unit (1)"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setLengthMode("dirichlet_weight")}
+            className={`px-2 py-0.5 rounded cursor-pointer transition ${
+              lengthMode === "dirichlet_weight"
+                ? "bg-cyan-500/20 text-cyan-200 font-semibold"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            a⁻σ
+          </button>
+        </div>
+
+        {/* Fixed vs Accumulated reference frame (when applicable) */}
+        {(rotationLaw === "harmonic_individual" ||
+          rotationLaw === "harmonic_accumulated" ||
+          rotationLaw === "mirror_continuous") && (
+          <div className="inline-flex items-center p-0.5 rounded bg-slate-950 border border-slate-800 font-mono text-[10.5px]">
+            <button
+              type="button"
+              onClick={() => setFrameMode("fixed")}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                frameMode === "fixed"
+                  ? "bg-amber-500/20 text-amber-200 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {lang === "pt" ? "Ref. fixo" : "Fixed frame"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFrameMode("accumulated")}
+              className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                frameMode === "accumulated"
+                  ? "bg-amber-500/20 text-amber-200 font-semibold"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              {lang === "pt" ? "Ref. acumulado" : "Accumulated"}
+            </button>
+          </div>
+        )}
+
+        {/* Optional Sync with Continuous Dynamics */}
+        <label className="inline-flex items-center gap-1.5 ml-auto font-mono text-[11px] text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            className="accent-cyan-400"
+            checked={syncContinuous}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setSyncContinuous(checked);
+              if (checked) {
+                setSelectedPoint({ re: s.re, im: continuousDynamics.x });
+              }
+            }}
+          />
+          <span>
+            {lang === "pt"
+              ? `Sincronizar Dinâmica Contínua (x=${continuousDynamics.x.toFixed(2)})`
+              : `Sync Continuous Dynamics (x=${continuousDynamics.x.toFixed(2)})`}
+          </span>
+        </label>
+      </div>
+
       {/* Sliders + Exact numeric inputs */}
       <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.75fr)_auto] gap-3 items-end font-mono text-xs tabular-nums">
         <label className="space-y-1 min-w-0">
@@ -864,16 +1165,16 @@ export const ArithmeticPhaseEnv: React.FC = () => {
 
         <label className="space-y-1 min-w-0">
           <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>t = Im(s)</span>
+            <span>{syncContinuous ? "t = x (Din. Contínua)" : "t = Im(s)"}</span>
             <input
               type="number"
               step="0.05"
-              value={Number(s.im.toFixed(6))}
+              value={Number(activeT.toFixed(6))}
               onChange={(e) => {
                 const v = parseFloat(e.target.value);
                 if (Number.isFinite(v)) {
                   setIsAnimating(false);
-                  setSelectedPoint({ re: s.re, im: clamp(v, -MAX_HEIGHT, MAX_HEIGHT) });
+                  setTimeValue(v);
                 }
               }}
               className="w-24 bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5 text-right text-teal-300 outline-none"
@@ -882,13 +1183,17 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           <input
             type="range"
             aria-label="imaginary t"
-            min={includeConjugates || s.im<0 ? -sliderMax : 0}
-            max={sliderMax}
+            min={syncContinuous ? 1 : includeConjugates || activeT < 0 ? -sliderMax : 0}
+            max={syncContinuous ? Math.max(55, Math.min(CONTINUOUS_MAX_TIME, Math.ceil(activeT + 10))) : sliderMax}
             step={0.01}
-            value={clamp(s.im, includeConjugates || s.im<0 ? -sliderMax : 0, sliderMax)}
+            value={clamp(
+              activeT,
+              syncContinuous ? 1 : includeConjugates || activeT < 0 ? -sliderMax : 0,
+              syncContinuous ? CONTINUOUS_MAX_TIME : sliderMax
+            )}
             onChange={(e) => {
               setIsAnimating(false);
-              setSelectedPoint({ re: s.re, im: parseFloat(e.target.value) });
+              setTimeValue(parseFloat(e.target.value));
             }}
             className="w-full accent-teal-400"
           />
@@ -896,13 +1201,21 @@ export const ArithmeticPhaseEnv: React.FC = () => {
 
         <label className="space-y-1 min-w-0">
           <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>{lang === "pt" ? "Termos N" : "Terms N"}</span>
+            <span>
+              {isExperimentalLaw
+                ? lang === "pt"
+                  ? "Vetores N"
+                  : "Vectors N"
+                : lang === "pt"
+                ? "Termos N"
+                : "Terms N"}
+            </span>
             <strong className="text-slate-100">{maxN}</strong>
           </div>
           <input
             type="range"
             aria-label="oscillators N"
-            min={12}
+            min={isExperimentalLaw ? 1 : 12}
             max={80}
             step={1}
             value={maxN}
@@ -912,6 +1225,14 @@ export const ArithmeticPhaseEnv: React.FC = () => {
         </label>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleResetTimeZero}
+            className="px-2 py-1 rounded border bg-slate-900 text-teal-300 border-slate-800 hover:border-teal-400 text-[11px] cursor-pointer transition"
+            title={lang === "pt" ? "Retornar a t = 0" : "Return to t = 0"}
+          >
+            t = 0
+          </button>
           <button
             type="button"
             onClick={() => setSelectedPoint({ re: 0.5, im: s.im })}
@@ -949,6 +1270,23 @@ export const ArithmeticPhaseEnv: React.FC = () => {
               ? "▶ Animar t"
               : "▶ Animate t"}
           </button>
+          <select
+            aria-label={lang === "pt" ? "Velocidade da animação" : "Animation speed"}
+            value={animSpeed}
+            onChange={(e) => setAnimSpeed(Number(e.target.value))}
+            style={{ backgroundColor: "#090f1a", color: "#cbd5e1" }}
+            className="rounded border border-slate-800 px-1.5 py-1 text-[11px] cursor-pointer"
+          >
+            {ANIM_SPEED_OPTIONS.map((sp) => (
+              <option
+                key={sp}
+                value={sp}
+                style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}
+              >
+                {sp}×
+              </option>
+            ))}
+          </select>
 
           {mode === "prime-semiprime" && (
             <>
@@ -1035,9 +1373,11 @@ export const ArithmeticPhaseEnv: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200 font-mono">
-            {lang === "pt" ? `Osciladores Individuais (n = 1 … ${maxN})` : `Individual Oscillators (n = 1 … ${maxN})`}
+            {lang === "pt"
+              ? `Osciladores Individuais (${displayedOscillators.length} ativos)`
+              : `Individual Oscillators (${displayedOscillators.length} active)`}
           </h3>
-          {mode === "prime-semiprime" && minFactorCutoff > 0 && (
+          {!isExperimentalLaw && mode === "prime-semiprime" && minFactorCutoff > 0 && (
             <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono">
               {lang === "pt"
                 ? `Corte ativo: menor fator P⁻(n) > ${minFactorCutoff}`
@@ -1046,14 +1386,18 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           )}
         </div>
         <span className="text-[10.5px] font-mono text-slate-400">
-          {lang === "pt"
+          {isExperimentalLaw
+            ? lang === "pt"
+              ? "Lei experimental ativa · ângulo φ e velocidade angular ω da lei escolhida"
+              : "Active experimental law · angle φ and angular speed ω from selected law"
+            : lang === "pt"
             ? "Módulo n⁻σ · fase −t ln n mod 2π · velocidade angular −ln n · clique para destacar"
             : "Modulus n⁻σ · phase −t ln n mod 2π · angular velocity −ln n · click to highlight"}
         </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-1.5">
-        {oscillators.map((osc) => {
+        {displayedOscillators.map((osc) => {
           const isSel = osc.n === activeN;
           const col = KIND_COLOR[osc.kind];
           const dialR = 18;
@@ -1370,11 +1714,16 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                   key={mKey}
                   type="button"
                   role="tab"
-                  aria-selected={active}
-                  onClick={() => setMode(mKey)}
+                  aria-selected={!isExperimentalLaw && active}
+                  onClick={() => {
+                    if (isExperimentalLaw) handleRotationLawChange("logarithmic");
+                    setMode(mKey);
+                  }}
                   className={`px-2.5 py-2 rounded-md border text-left cursor-pointer transition ${
-                    active
+                    !isExperimentalLaw && active
                       ? "bg-cyan-500/15 border-cyan-500/45 text-cyan-200"
+                      : isExperimentalLaw
+                      ? "bg-slate-950/45 border-slate-800/70 text-slate-500 hover:text-slate-200 hover:border-slate-700"
                       : "bg-slate-950/75 border-slate-800 text-slate-300 hover:border-slate-700"
                   }`}
                 >
@@ -1390,49 +1739,67 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           </div>
 
           {/* Active formula + convergence domain + resultant meaning */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-slate-950/80 border border-slate-800/90 text-xs">
-            <div className="flex flex-wrap items-center gap-3">
-              <MathView math={MODE_INFO[mode].latex} className="text-cyan-300 text-sm" />
-              <span className="text-slate-300">
-                {lang === "pt" ? MODE_INFO[mode].meaningPt : MODE_INFO[mode].meaningEn}
-              </span>
+          {experimentalWalk ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-amber-950/25 border border-amber-500/35 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <MathView math={experimentalWalk.formulaLatex} className="text-amber-300 text-sm" />
+                <span className="text-slate-200">
+                  {lang === "pt" ? experimentalWalk.notePt : experimentalWalk.noteEn}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleRotationLawChange("logarithmic")}
+                className="px-2 py-0.5 rounded font-mono text-[10.5px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-200 cursor-pointer"
+              >
+                {lang === "pt" ? "Voltar para lei logarítmica (ζ)" : "Back to logarithmic law (ζ)"}
+              </button>
             </div>
-            {mode === "dirichlet" && (
-              <span
-                className={`px-2 py-0.5 rounded font-mono text-[10.5px] border ${
-                  s.re > 1
-                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                }`}
-              >
-                {s.re > 1
-                  ? lang === "pt"
-                    ? "Convergência ordinária (Re > 1)"
-                    : "Ordinary convergence (Re > 1)"
-                  : lang === "pt"
-                  ? "Fora de Re(s) > 1: S_N diverge (zero de ζ não anula S_N)"
-                  : "Outside Re(s) > 1: S_N diverges (zero of ζ does not vanish S_N)"}
-              </span>
-            )}
-            {mode === "eta" && (
-              <span
-                className={`px-2 py-0.5 rounded font-mono text-[10.5px] border tabular-nums ${
-                  s.re > 0
-                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                    : "bg-amber-500/15 border-amber-500/40 text-amber-300"
-                }`}
-              >
-                |1 − 2^(1−s)| = {formatSci(analytic.etaDenominatorAbs)}{" "}
-                {s.re > 0
-                  ? lang === "pt"
-                    ? "· Re(s) > 0 convergente"
-                    : "· Re(s) > 0 convergent"
-                  : lang === "pt"
-                  ? "· Re(s) ≤ 0 fora da convergência ordinária"
-                  : "· Re(s) ≤ 0 outside ordinary convergence"}
-              </span>
-            )}
-          </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-slate-950/80 border border-slate-800/90 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <MathView math={MODE_INFO[mode].latex} className="text-cyan-300 text-sm" />
+                <span className="text-slate-300">
+                  {lang === "pt" ? MODE_INFO[mode].meaningPt : MODE_INFO[mode].meaningEn}
+                </span>
+              </div>
+              {mode === "dirichlet" && (
+                <span
+                  className={`px-2 py-0.5 rounded font-mono text-[10.5px] border ${
+                    s.re > 1
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                      : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                  }`}
+                >
+                  {s.re > 1
+                    ? lang === "pt"
+                      ? "Convergência ordinária (Re > 1)"
+                      : "Ordinary convergence (Re > 1)"
+                    : lang === "pt"
+                    ? "Fora de Re(s) > 1: S_N diverge (zero de ζ não anula S_N)"
+                    : "Outside Re(s) > 1: S_N diverges (zero of ζ does not vanish S_N)"}
+                </span>
+              )}
+              {mode === "eta" && (
+                <span
+                  className={`px-2 py-0.5 rounded font-mono text-[10.5px] border tabular-nums ${
+                    s.re > 0
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
+                      : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                  }`}
+                >
+                  |1 − 2^(1−s)| = {formatSci(analytic.etaDenominatorAbs)}{" "}
+                  {s.re > 0
+                    ? lang === "pt"
+                      ? "· Re(s) > 0 convergente"
+                      : "· Re(s) > 0 convergent"
+                    : lang === "pt"
+                    ? "· Re(s) ≤ 0 fora da convergência ordinária"
+                    : "· Re(s) ≤ 0 outside ordinary convergence"}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Controls Strip (collapsible on mobile) */}
@@ -1593,7 +1960,81 @@ export const ArithmeticPhaseEnv: React.FC = () => {
           </div>
         )}
 
-        {/* Tabular Telemetry Strip: Finite Sum, Analytic Value, Certified Bound vs Float64 Rounding, Spiral Regime */}
+        {/* Tabular Telemetry Strip: Experimental Geometric Mode vs Classical ζ/η Analytic Telemetry */}
+        {experimentalWalk ? (
+          <>
+            <div
+              data-testid="experimental-law-telemetry"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-xs tabular-nums"
+            >
+              <div className="bg-[#0e121c] border border-slate-800/90 rounded-lg p-3 space-y-1">
+                <div className="text-[10.5px] text-slate-400">
+                  {lang === "pt" ? `Resultante P(t = ${activeT.toFixed(3)})` : `Resultant P(t = ${activeT.toFixed(3)})`}
+                </div>
+                <div className="text-sm font-semibold text-teal-300">
+                  ({experimentalWalk.resultant.re.toFixed(5)}, {experimentalWalk.resultant.im.toFixed(5)})
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  |P(t)| = {experimentalWalk.magnitude.toFixed(5)} · |P(t)|² ={" "}
+                  {(experimentalWalk.magnitude * experimentalWalk.magnitude).toFixed(4)}
+                </div>
+              </div>
+
+              <div className="bg-[#0e121c] border border-slate-800/90 rounded-lg p-3 space-y-1">
+                <div className="text-[10.5px] text-slate-400">
+                  {lang === "pt" ? "Vetores & comprimento" : "Vectors & length"}
+                </div>
+                <div className="text-sm font-semibold text-cyan-300">
+                  {experimentalWalk.activeCount} {lang === "pt" ? "vetores ativos" : "active vectors"}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  {lengthMode === "unit"
+                    ? lang === "pt"
+                      ? "Comprimento unitário (1)"
+                      : "Unit length (1)"
+                    : `Peso a^(-σ), σ = ${s.re.toFixed(2)}`}
+                </div>
+              </div>
+
+              <div className="bg-[#0e121c] border border-slate-800/90 rounded-lg p-3 space-y-1">
+                <div className="text-[10.5px] text-slate-400">
+                  {lang === "pt" ? "Configuração geométrica" : "Geometric configuration"}
+                </div>
+                <div className="text-xs font-semibold text-amber-300 truncate" title={activeLawLabel}>
+                  {activeLawLabel.split(" · ")[0]}
+                </div>
+                <div className="text-[10px] text-slate-500">
+                  {INITIAL_COND_OPTIONS.find((o) => o.id === initialCondition)?.[lang === "pt" ? "pt" : "en"]} ·{" "}
+                  {frameMode === "accumulated"
+                    ? lang === "pt"
+                      ? "Ref. acumulado"
+                      : "Accumulated frame"
+                    : lang === "pt"
+                    ? "Ref. fixo"
+                    : "Fixed frame"}
+                </div>
+              </div>
+
+              <div className="bg-[#0e121c] border border-amber-500/35 rounded-lg p-3 space-y-1">
+                <div className="flex items-center justify-between gap-1 text-[10.5px] text-amber-300">
+                  <span>{lang === "pt" ? "Estatuto científico" : "Scientific status"}</span>
+                  <span className="px-1.5 py-0.2 rounded text-[9px] border bg-amber-500/15 border-amber-500/40 text-amber-200">
+                    {lang === "pt" ? "Experimental" : "Experimental"}
+                  </span>
+                </div>
+                <div className="text-xs font-semibold text-slate-100">
+                  {lang === "pt" ? "Não representa ζ(s)" : "Not a value of ζ(s)"}
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  {lang === "pt"
+                    ? "Cotas analíticas de Dirichlet/E–M não se aplicam."
+                    : "Dirichlet/E–M analytic bounds do not apply."}
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono text-xs tabular-nums">
           <div className="bg-[#0e121c] border border-slate-800/90 rounded-lg p-3 space-y-1">
             <div className="text-[10.5px] text-slate-400">
@@ -1729,6 +2170,8 @@ export const ArithmeticPhaseEnv: React.FC = () => {
             </div>
           )}
         </div>
+          </>
+        )}
 
         {/* Desktop Oscillator Strip, Critical Line Explorer, and Composite Factor Inspector */}
         {!isMobile && (

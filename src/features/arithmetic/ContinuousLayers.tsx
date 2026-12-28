@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { MathView } from "../../components/MathView";
 import { ContinuousChain } from "./ContinuousChain";
 import { PerpendicularChain } from "./PerpendicularChain";
+import { TipTrajectoryPanel } from "./TipTrajectoryPanel";
 import {
   continuousPhase,
   syncedPhase,
@@ -905,6 +906,17 @@ export function ContinuousLayers({
           )}
         </div>
       </div>
+
+      {/* Collapsible Tip Trajectory & Synchronized Distance Panel */}
+      <TipTrajectoryPanel
+        x={x}
+        continuousModel={continuousModel}
+        grid={grid}
+        resolution={res}
+        movingChain={movingChain}
+        en={en}
+        onJumpX={(nextX) => jump(nextX)}
+      />
 
       {/* Bottom Interactive Phase Table & Trigonometric Inspector Preview (Section 6) */}
       <div className="rounded-lg border border-slate-700/70 bg-[#080d16] p-3 grid grid-cols-1 lg:grid-cols-[minmax(240px,0.95fr)_minmax(290px,1.35fr)] gap-4 items-start">
