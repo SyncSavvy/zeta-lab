@@ -12,7 +12,7 @@ export function RelativePhases({ n, layer, inspector = false }: {
 }) {
   const { selectedPoint: s, setSelectedPoint, lang, openPhasesFromArithmetic,
     setSelectedNatural, setSelectedPairIndex, setArithmeticRep, setArithmeticCompareRep,
-    setEnv, clearReturnOrigin } = useObservatory();
+    inspectPointers, setEnv, clearReturnOrigin } = useObservatory();
   const pt = lang === "pt";
   const [chosen, choose] = useState<{n:number; a:number}>();
   const z = useMemo(() => relativePhases(n, s.im), [n, s.im]);
@@ -82,6 +82,10 @@ export function RelativePhases({ n, layer, inspector = false }: {
           <div>Fₜ(n) = 2 Re Lₜ − {z.diagonal} ≈ {fmt(z.ordered)}</div>
           <div>{pt ? "Alinhamento" : "Alignment"} · |Lₜ| / {z.pairs.length} ≈ {fmt(z.alignment)}</div>
           <p className="text-slate-400">{pt ? "Lₜ usa a ≤ b. Fₜ inclui os dois sentidos e conta a diagonal uma vez. Valores arredondados não certificam zeros." : "Lₜ uses a ≤ b. Fₜ counts both orders and the diagonal once. Rounded values do not certify zeros."}</p>
+          <button type="button" className={button} onClick={()=>inspectPointers({
+            origin:inspector?"arithmetic":"phases",index:z.pairs.indexOf(p),
+            entries:z.pairs.map(q=>({label:q.a+" × "+q.b+" · θa − θb",angle:q.angle}))
+          })}>{pt?"Triângulo da fase relativa":"Relative phase triangle"} →</button>{" "}
           <button type="button" className={button} onClick={navigate}>
             {inspector ? (pt ? "Abrir em Fases" : "Open in Phases") : (pt ? "Abrir na tabela" : "Open in table")} →
           </button>

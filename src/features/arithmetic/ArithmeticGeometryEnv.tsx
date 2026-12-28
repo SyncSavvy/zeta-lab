@@ -36,7 +36,7 @@ import { RadiusExplorer } from "./RadiusExplorer";
 import "./geometry.css";
 import { MathView } from "../../components/MathView";
 
-type ArithTab = "geometry2d" | "trigonometry" | "zeta" | "shared" | "complete";
+type ArithTab = "geometry2d" | "zeta" | "shared" | "complete";
 type FilterType = "all" | "primes" | "squares" | "cubes" | "interprimes" | "twins" | "pythagorean";
 
 export const ArithmeticGeometryEnv: React.FC = () => {
@@ -69,7 +69,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const en = lang === "en";
   const tabs: [ArithTab, string][] = [
     ["geometry2d", en ? "2D geometry" : "Geometria 2D"],
-    ["trigonometry", en ? "Trigonometry" : "Trigonometria"],
     ["zeta", "Zeta"],
     ["shared", en ? "Shared circles" : "Circunferências compartilhadas"],
     ["complete", en ? "Full view" : "Visão completa"],
@@ -936,15 +935,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 </div>
               );
             })()}
-
-            {activeTab === "trigonometry" && (
-              <PairTriangleVisualizer
-                key={n}
-                n={n}
-                pares={pares}
-                initialPairIndex={selectedPairIndex}
-              />
-            )}
 
             {activeTab === "zeta" && (
               <RiemannZetaCard

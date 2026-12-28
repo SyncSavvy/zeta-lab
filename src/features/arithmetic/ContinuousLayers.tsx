@@ -1,8 +1,12 @@
 import { GeometryComparison } from "./GeometryComparison";
-import { NaturalInput } from "./GeometryControls";
+import { LayerFormula } from "./LayerFormula";
+import { PointerTriangle } from "../../components/PointerTriangle";
+import { useObservatory } from "../../state/ObservatoryContext";
 import { ContinuousChain } from "./ContinuousChain";
 import { useEffect, useRef, useState } from "react";
 import {
+  continuousChain,
+  syncedChain,
   continuousPhase,
   syncedPhase,
   sampleLayers,
@@ -14,9 +18,30 @@ import { layerDials } from "../../math/layerRotation";
 import "./continuousLayers.css";
 
 const timePresets = [
-  "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
-  "15", "20", "30", "40", "50", "100", "500",
-  "√2", "π", "e", "4,5", "8,5", "11", "25",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "15",
+  "20",
+  "30",
+  "40",
+  "50",
+  "100",
+  "500",
+  "√2",
+  "π",
+  "e",
+  "4,5",
+  "8,5",
+  "11",
+  "25",
 ];
 
 const palette = [
@@ -45,6 +70,7 @@ export function ContinuousLayers({
   go: (n: number) => void;
 }) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
+  const { inspectPointers } = useObservatory();
   const [x, setX] = useState(Math.min(n, maxTime));
   const [playing, play] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -104,7 +130,7 @@ export function ContinuousLayers({
   }
   const layers = sampleLayers(x, grid, res);
   const active = layers.includes(focus) ? focus : 1;
-  const held = layerDials(Math.floor(x)).dials;
+  const { dials: held, re, im } = layerDials(whole);
   const rows = layers.map((a) => {
     const p = aligned ? syncedPhase(a, x) : continuousPhase(a, x);
     const r = 18 + (96 * a) / Math.sqrt(x);
@@ -123,36 +149,50 @@ export function ContinuousLayers({
     dragStart ?? Math.max(1, Math.min(maxTime - 2, Math.floor(x) - 1));
   return (
     <div className="clab">
-      <div className="cl-row">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            jump(input === null ? x : parseTime(input));
-          }}
-        >
-          <label>
-            x ={" "}
-            <input
-              type="text"
-              aria-label={t("Tempo real", "Real time")}
-              aria-invalid={error}
-              maxLength={80}
-              value={input ?? fmt(x, 6)}
-              onFocus={() => play(false)}
-              onChange={(e) => {
-                play(false);
-                edit(e.target.value);
-                invalid(false);
-              }}
-            />
-          </label>
-          <button>{t("Ir", "Go")}</button>
-        </form>
-        {timePresets.map((s) => (
-          <button key={s} onClick={() => jump(parseTime(s))}>
-            {en ? s.replace(",", ".") : s}
+      <div className="cl-row cl-head">
+        <h3 className="text-sm text-white font-semibold">
+          {t("Osciladores das camadas", "Layer oscillators")}
+        </h3>
+        <div className="cl-stepper">
+          <button
+            disabled={x <= 1}
+            aria-label={t("Inteiro anterior", "Previous integer")}
+            onClick={() => jump(Math.ceil(x) - 1)}
+          >
+            ◀
           </button>
-        ))}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              jump(input === null ? x : parseTime(input));
+            }}
+          >
+            <label>
+              x ={" "}
+              <input
+                type="text"
+                aria-label={t("Tempo real", "Real time")}
+                aria-invalid={error}
+                maxLength={80}
+                value={input ?? fmt(x, 6)}
+                onFocus={() => play(false)}
+                onChange={(e) => {
+                  play(false);
+                  edit(e.target.value);
+                  invalid(false);
+                }}
+              />
+            </label>
+            <button>{t("Ir", "Go")}</button>
+          </form>
+          <button
+            disabled={x >= maxTime}
+            aria-label={t("Próximo inteiro", "Next integer")}
+            onClick={() => jump(whole + 1)}
+          >
+            ▶
+          </button>
+        </div>
         <button
           className="cl-play"
           onClick={() => {
@@ -162,19 +202,43 @@ export function ContinuousLayers({
             play(!playing);
           }}
         >
-          {playing ? t("Ⅱ Pausar", "Ⅱ Pause") : t("▶ Animar", "▶ Play")}
+          {playing ? t("Ⅱ Pausar", "Ⅱ Pause") : t("Animar", "Play")}
         </button>
-        <select
-          aria-label={t("Velocidade", "Speed")}
-          value={speed}
-          onChange={(e) => setSpeed(+e.target.value)}
-        >
-          {[0.1, 0.25, 0.5, 1, 2, 4].map((v) => (
-            <option key={v} value={v}>
-              {v}×
-            </option>
-          ))}
-        </select>
+        <span title={"n = " + whole} className="font-mono text-amber-200">
+          {t("Soma unitária", "Unit sum")} Σ iᵏ = {re} {im < 0 ? "−" : "+"}{" "}
+          {Math.abs(im)}i
+        </span>
+        <LayerFormula en={en} count={held.length} />
+      </div>
+      <div className="cl-row cl-speed">
+        <label>
+          1
+          <input
+            type="range"
+            aria-label={t("Tempo dos osciladores", "Oscillator time")}
+            min="1"
+            max={maxTime}
+            step=".001"
+            value={x}
+            onPointerDown={() => play(false)}
+            onChange={(e) => jump(+e.target.value)}
+          />
+          {maxTime}
+        </label>
+        <label>
+          {t("Velocidade", "Speed")}
+          <select
+            aria-label={t("Velocidade", "Speed")}
+            value={speed}
+            onChange={(e) => setSpeed(+e.target.value)}
+          >
+            {[0.1, 0.25, 0.5, 1, 2, 4].map((v) => (
+              <option key={v} value={v}>
+                {v}×
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       {error && (
         <p role="alert">
@@ -184,32 +248,44 @@ export function ContinuousLayers({
           )}
         </p>
       )}
-      <div className="cl-slider">
-        <button onClick={() => jump(x - 0.01)} disabled={x <= 1}>
-          −0,01
-        </button>
-        <span>{zoomStart}</span>
-        <input
-          aria-label={t("Ajuste fino", "Fine time")}
-          type="range"
-          min={zoomStart}
-          max={zoomStart + 2}
-          step=".001"
-          onPointerDown={() => {
-            play(false);
-            lockStart(zoomStart);
-          }}
-          onLostPointerCapture={() => lockStart(null)}
-          onPointerUp={() => lockStart(null)}
-          onPointerCancel={() => lockStart(null)}
-          value={x}
-          onChange={(e) => jump(+e.target.value)}
-        />
-        <span>{zoomStart + 2}</span>
-        <button onClick={() => jump(x + 0.01)} disabled={x >= maxTime}>
-          +0,01
-        </button>
-      </div>
+      <details className="cl-fine">
+        <summary>
+          {t("Atalhos e ajuste fino", "Presets and fine adjustment")} · ±0,01
+        </summary>
+        <div className="cl-row">
+          {timePresets.map((s) => (
+            <button key={s} onClick={() => jump(parseTime(s))}>
+              {en ? s.replace(",", ".") : s}
+            </button>
+          ))}
+        </div>
+        <div className="cl-slider">
+          <button onClick={() => jump(x - 0.01)} disabled={x <= 1}>
+            −0,01
+          </button>
+          <span>{zoomStart}</span>
+          <input
+            aria-label={t("Ajuste fino", "Fine time")}
+            type="range"
+            min={zoomStart}
+            max={zoomStart + 2}
+            step=".001"
+            onPointerDown={() => {
+              play(false);
+              lockStart(zoomStart);
+            }}
+            onLostPointerCapture={() => lockStart(null)}
+            onPointerUp={() => lockStart(null)}
+            onPointerCancel={() => lockStart(null)}
+            value={x}
+            onChange={(e) => jump(+e.target.value)}
+          />
+          <span>{zoomStart + 2}</span>
+          <button onClick={() => jump(x + 0.01)} disabled={x >= maxTime}>
+            +0,01
+          </button>
+        </div>
+      </details>
       <div className="cl-row">
         <label>
           {t("Camadas", "Layers")}{" "}
@@ -292,7 +368,10 @@ export function ContinuousLayers({
               checked={showDelta}
               onChange={(e) => setShowDelta(e.target.checked)}
             />
-            {t("Comparar as pontas (Δ) · Geometrias comparadas", "Compare tips (Δ) · Geometry comparison")}
+            {t(
+              "Comparar as pontas (Δ) · Geometrias comparadas",
+              "Compare tips (Δ) · Geometry comparison",
+            )}
           </label>
         </div>
       ) : (
@@ -304,9 +383,17 @@ export function ContinuousLayers({
         </p>
       )}
       <div className="cl-columns">
+        <h3 className="cl-title">
+          {t(
+            "Sistema orbital e caminho vetorial",
+            "Orbital system and vector path",
+          )}
+        </h3>
         <div className="cl-plot">
           <div className="cl-row">
-            <strong>x = {fmt(x, 4)}</strong>
+            <strong>
+              {t("Órbitas de centro comum", "Common-centre orbits")}
+            </strong>
             <span>
               {rows.length} {t("camadas", "layers")} · Δa = {step}
               {grid !== "integer" ? t(" + inteiras", " + integers") : ""}
@@ -433,20 +520,22 @@ export function ContinuousLayers({
           </p>
         </div>
         <ContinuousChain
-          {...{ moving, setMoving, x, rows, held, active, select, compare, trail, en, aligned }}
+          {...{
+            moving,
+            setMoving,
+            x,
+            rows,
+            held,
+            active,
+            select,
+            compare,
+            trail,
+            en,
+            aligned,
+          }}
           showDelta={grid === "integer" && showDelta}
           nextColor={palette[rows.length % palette.length]}
-        >
-          <div className="cl-number" onFocusCapture={() => play(false)}>
-            <NaturalInput
-              key={whole}
-              n={whole}
-              select={jump}
-              en={en}
-              max={maxTime}
-            />
-          </div>
-        </ContinuousChain>
+        />
         <div className="cl-inspect">
           <div className="cl-row">
             <strong style={{ color: current.color }}>
@@ -478,6 +567,46 @@ export function ContinuousLayers({
               </b>
             </div>
           </div>
+          <div className="cl-triangle">
+            <PointerTriangle angle={current.angle} en={en} compact />
+            <button
+              className="cl-play"
+              onClick={() => {
+                play(false);
+                const path = aligned
+                  ? syncedChain(x, moving)
+                  : continuousChain(x, layers, moving);
+                const label = (a: number) =>
+                  "x = " + fmt(x, 6) + " · a = " + fmt(a, 6);
+                const entries = rows.map((row) => ({
+                  label: label(row.a) + " · local",
+                  angle: row.angle,
+                }));
+                for (const { a, from, to } of path.steps) {
+                  entries.push({
+                    label: label(a) + t(" · caminho", " · path"),
+                    angle: Math.atan2(to.y - from.y, to.x - from.x),
+                  });
+                }
+                if (path.length > 1e-10)
+                  entries.push({
+                    label: t("Resultante", "Resultant"),
+                    angle: Math.atan2(path.im, path.re),
+                  });
+                inspectPointers({
+                  origin: "arithmetic",
+                  index: rows.indexOf(current),
+                  entries,
+                });
+              }}
+            >
+              {t(
+                "Abrir em Trigonometria & Spin",
+                "Open in Trigonometry & Spin",
+              )}{" "}
+              →
+            </button>
+          </div>
           <div className="cl-list">
             <div>
               <span>a</span>
@@ -493,7 +622,10 @@ export function ContinuousLayers({
               <button
                 key={d.a}
                 aria-pressed={active === d.a}
-                onClick={() => select(d.a)}
+                onClick={() => {
+                  play(false);
+                  select(d.a);
+                }}
               >
                 <span style={{ color: d.color }}>● {fmt(d.a)}</span>
                 <span>{deg(d.angle)}</span>
@@ -515,7 +647,7 @@ export function ContinuousLayers({
         </div>
       </div>
       {grid === "integer" && showDelta && (
-        <GeometryComparison {...{x, moving, en, jump, active, select}} />
+        <GeometryComparison {...{ x, moving, en, jump, active, select }} />
       )}
       <p>
         {sync

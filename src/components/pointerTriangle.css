@@ -1,0 +1,128 @@
+.trig-space {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.trig-modes {
+  padding: 10px 14px;
+  flex-shrink: 0;
+  background: #0b111d;
+}
+.trig-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.trig-tools h2 {
+  font-weight: 600;
+  font-size: 18px;
+  margin-right: auto;
+}
+.trig-tools :is(input, button, select) {
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #0b1524;
+  color: #bcf3fa;
+  border: 1px solid #274457;
+  font: 13px monospace;
+}
+.trig-tools input {
+  width: 105px;
+}
+.trig-tools button {
+  cursor: pointer;
+}
+.trig-tools button:disabled {
+  opacity: 0.45;
+}
+.trig-tools button:hover {
+  border-color: #22d3ee;
+}
+.trig-card {
+  padding: 16px;
+  display: grid;
+  gap: 15px;
+  border-radius: 12px;
+  border: 1px solid #213145;
+  background: #0b111d;
+}
+.ptg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  color: #cbd5e1;
+}
+.ptg svg {
+  width: 100%;
+  max-height: 420px;
+}
+.ptg-info {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font: 13px/1.5 monospace;
+  overflow-wrap: anywhere;
+}
+.ptg-info b {
+  font-size: 17px;
+  color: #f8fafc;
+}
+.ptg-info p {
+  font: 12px/1.5 system-ui;
+  color: #a3b4cc;
+}
+.ptg-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.ptg-values div {
+  padding: 10px;
+  border: 1px solid #223047;
+  border-radius: 6px;
+  background: #080e18;
+}
+.ptg-values strong {
+  display: block;
+  color: #d9bfff;
+}
+.ptg-values div:first-child strong {
+  color: #ffc555;
+}
+.ptg-values div:nth-child(2) strong {
+  color: #22d3ee;
+}
+.ptg-mini {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+.ptg-mini svg {
+  height: 155px;
+}
+.ptg-mini .ptg-info {
+  gap: 5px;
+  font-size: 11px;
+}
+.ptg-mini .ptg-info b {
+  font-size: 12px;
+}
+.ptg-mini .ptg-values div {
+  padding: 4px;
+}
+@media (max-width: 700px) {
+  .ptg {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ptg-values div {
+    padding: 5px;
+  }
+  .trig-tools :is(input, select, button) {
+    min-height: 44px;
+  }
+}

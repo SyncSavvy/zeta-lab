@@ -1,3 +1,4 @@
+import type { PointerSource } from "../math/pointerTriangle";
 import { getParesDivisores } from "../math/divisor";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
@@ -144,6 +145,8 @@ interface StoredPrefs {
 
 interface ObservatoryContextValue {
   env: WorkspaceEnv;
+  pointerSource: PointerSource | null;
+  inspectPointers: (source:PointerSource) => void;
   setEnv: (env: WorkspaceEnv) => void;
   lang: Language;
   setLang: (lang: Language) => void;
@@ -292,6 +295,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     []
   );
 
+  const [pointerSource,setPointerSource]=useState<PointerSource|null>(null);
   const [env, setEnv] = useState<WorkspaceEnv>("observatory");
   const [lang, setLang] = useState<Language>(savedPrefs.lang);
 
@@ -759,6 +763,8 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const value: ObservatoryContextValue = {
     env,
+    pointerSource,
+    inspectPointers: source => { setPointerSource(source); setEnv("trigonometry"); },
     setEnv,
     lang,
     setLang,
