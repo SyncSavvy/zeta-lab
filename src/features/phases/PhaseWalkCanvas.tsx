@@ -60,6 +60,9 @@ interface PhaseWalkCanvasProps {
   showRawDifference: boolean;
   onSelectN?: (n: number) => void;
   heightClass?: string;
+  /** When true, suppresses ζ(s)/η(s) analytic markers and E–M spiral (geometric experiment) */
+  isExperimentalLaw?: boolean;
+  experimentalLabel?: string;
 }
 
 function drawArrowHead(
@@ -105,6 +108,8 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
   showRawDifference,
   onSelectN,
   heightClass = "h-[clamp(360px,50vh,540px)]",
+  isExperimentalLaw = false,
+  experimentalLabel,
 }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -150,7 +155,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
     pinchStartCamera: camera,
   });
 
-  const spiralApplicable = mode === "dirichlet" || mode === "zeta";
+  const spiralApplicable = !isExperimentalLaw && (mode === "dirichlet" || mode === "zeta");
   const renderSpiral = spiralApplicable && showSpiralOverlay && spiral.center !== null;
 
   // Gather robust trajectory + tip points for auto-fit (13% margin, always including origin!)
@@ -158,7 +163,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
     const pts: Complex[] = [{ re: 0, im: 0 }];
     let walkExtent = 0;
 
-    if (mode === "prime-semiprime") {
+    if (!isExperimentalLaw && mode === "prime-semiprime") {
       for (const v of psDecomp.primeWalk) {
         pts.push(v.to);
         walkExtent = Math.max(walkExtent, cAbs(v.to));
@@ -174,19 +179,21 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         pts.push(v.to);
         walkExtent = Math.max(walkExtent, cAbs(v.to));
       }
-      const targetLimit = Math.max(12, walkExtent * 4.5);
-      if (mode === "eta" && cAbs(analytic.eta) < targetLimit) {
-        pts.push(analytic.eta);
-      }
-      if ((mode === "zeta" || mode === "dirichlet") && analytic.zeta && cAbs(analytic.zeta) < targetLimit) {
-        pts.push(analytic.zeta);
-        if (renderSpiral && spiral.asymptoticEndpoint && cAbs(spiral.asymptoticEndpoint) < targetLimit) {
-          pts.push(spiral.asymptoticEndpoint);
+      if (!isExperimentalLaw) {
+        const targetLimit = Math.max(12, walkExtent * 4.5);
+        if (mode === "eta" && cAbs(analytic.eta) < targetLimit) {
+          pts.push(analytic.eta);
+        }
+        if ((mode === "zeta" || mode === "dirichlet") && analytic.zeta && cAbs(analytic.zeta) < targetLimit) {
+          pts.push(analytic.zeta);
+          if (renderSpiral && spiral.asymptoticEndpoint && cAbs(spiral.asymptoticEndpoint) < targetLimit) {
+            pts.push(spiral.asymptoticEndpoint);
+          }
         }
       }
     }
     return pts;
-  }, [mode, psDecomp, walkVertices, showRawDifference, analytic, renderSpiral, spiral]);
+  }, [isExperimentalLaw, mode, psDecomp, walkVertices, showRawDifference, analytic, renderSpiral, spiral]);
 
   const computeAutoCamera = useCallback(
     (m: PlotSurfaceMetrics): ComplexCameraState => {
@@ -202,7 +209,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
   const computeLensCamera = useCallback(
     (m: PlotSurfaceMetrics): ComplexCameraState => {
       const tailPts: Complex[] = [];
-      if (mode === "prime-semiprime") {
+      if (!isExperimentalLaw && mode === "prime-semiprime") {
         const pTail = psDecomp.primeWalk.slice(-5).map((v) => v.to);
         const bTail = psDecomp.semiprimeWalk.slice(-5).map((v) => v.to);
         tailPts.push(...pTail, ...bTail, psDecomp.combinedPB);
@@ -211,8 +218,10 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         for (const v of walkVertices.slice(-sliceCount)) {
           tailPts.push(v.to);
         }
-        if (mode === "eta" && cAbs(analytic.eta) < 100) tailPts.push(analytic.eta);
-        else if (analytic.zeta && cAbs(analytic.zeta) < 100) tailPts.push(analytic.zeta);
+        if (!isExperimentalLaw) {
+          if (mode === "eta" && cAbs(analytic.eta) < 100) tailPts.push(analytic.eta);
+          else if (analytic.zeta && cAbs(analytic.zeta) < 100) tailPts.push(analytic.zeta);
+        }
       }
       return fitPointsConformal(tailPts, m, {
         margin: 1.24,
@@ -220,7 +229,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         includeOrigin: false,
       });
     },
-    [mode, psDecomp, walkVertices, analytic]
+    [isExperimentalLaw, mode, psDecomp, walkVertices, analytic]
   );
 
   const computeFixedCamera = useCallback(
@@ -459,7 +468,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
       }
 
       // 2. Tip-to-tail walks
-      if (mode === "prime-semiprime") {
+      if (!isExperimentalLaw && mode === "prime-semiprime") {
         // Prime walk (cyan)
         for (const v of psDecomp.primeWalk.slice(1)) {
           const p0 = toPt(v.from);
@@ -567,9 +576,9 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         ctx.stroke();
         drawArrowHead(ctx, orig.x, orig.y, resPt.x, resPt.y, "#34d399", 9);
 
-        // Analytic target & Euler–Maclaurin continuation bridge (rose/pink)
+        // Analytic target & Euler–Maclaurin continuation bridge (rose/pink) — suppressed in experimental geometric laws
         const analyticTarget =
-          mode === "eta" ? analytic.eta : analytic.zeta;
+          isExperimentalLaw ? null : mode === "eta" ? analytic.eta : analytic.zeta;
         if (analyticTarget && Number.isFinite(analyticTarget.re) && Number.isFinite(analyticTarget.im)) {
           const tPt = toPt(analyticTarget);
           ctx.strokeStyle = "#f472b6";
@@ -612,7 +621,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
 
       // Active selected term beacon
       const selVertex =
-        mode === "prime-semiprime"
+        !isExperimentalLaw && mode === "prime-semiprime"
           ? psDecomp.primeWalk.find((v) => v.n === activeN) ??
             psDecomp.semiprimeWalk.find((v) => v.n === activeN) ??
             null
@@ -744,6 +753,7 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
       walkVertices,
       analytic,
       lang,
+      isExperimentalLaw,
     ]
   );
 
@@ -1046,7 +1056,11 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
   };
 
   const handleCenterOnZeta = () => {
-    const target = mode === "eta" ? analytic.eta : analytic.zeta;
+    const target = isExperimentalLaw
+      ? walkResultant
+      : mode === "eta"
+      ? analytic.eta
+      : analytic.zeta;
     if (!target) return;
     setOutputMode("manual");
     setCamera((prev) => createConformalCamera(target, prev.unitsPerPx));
@@ -1114,10 +1128,14 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
         <button
           type="button"
           onClick={handleCenterOnZeta}
-          disabled={!analytic.zeta && mode !== "eta"}
+          disabled={!isExperimentalLaw && !analytic.zeta && mode !== "eta"}
           className="px-2 py-1 rounded border bg-slate-900 text-slate-300 border-slate-800 hover:border-rose-400/50 disabled:opacity-35 cursor-pointer transition"
         >
-          {mode === "eta"
+          {isExperimentalLaw
+            ? lang === "pt"
+              ? "Centrar em P(t)"
+              : "Center on P(t)"
+            : mode === "eta"
             ? lang === "pt"
               ? "Centrar em η(s)"
               : "Center on η(s)"
@@ -1252,9 +1270,14 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
               ? "Autoajuste 1:1 (+13%)"
               : "1:1 Auto-fit (+13%)"}
           </span>
-          {analytic.singularity === "pole_s1" && (
+          {!isExperimentalLaw && analytic.singularity === "pole_s1" && (
             <span className="px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/60 text-[10px] font-mono text-rose-300">
               {lang === "pt" ? "Polo em s = 1 (sem ζ finito)" : "Pole at s = 1 (no finite ζ)"}
+            </span>
+          )}
+          {isExperimentalLaw && (
+            <span className="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-500/60 text-[10px] font-mono text-amber-200">
+              {experimentalLabel ?? (lang === "pt" ? "Experimento geométrico (não é ζ)" : "Geometric experiment (not ζ)")}
             </span>
           )}
         </div>
@@ -1323,7 +1346,21 @@ export const PhaseWalkCanvas: React.FC<PhaseWalkCanvasProps> = ({
 
       {/* Compact legend with symbols + text */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] font-mono text-slate-400">
-        {mode === "prime-semiprime" ? (
+        {isExperimentalLaw ? (
+          <>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2 rounded-xs bg-teal-400" />
+              {lang === "pt"
+                ? `Resultante P(t) (${Math.max(0, walkVertices.length - 1)} vetores)`
+                : `Resultant P(t) (${Math.max(0, walkVertices.length - 1)} vectors)`}
+            </span>
+            <span className="text-amber-300/90">
+              {lang === "pt"
+                ? "Lei experimental — sem sobreposição de ζ(s) ou espiral E–M"
+                : "Experimental law — no ζ(s) target or E–M spiral overlay"}
+            </span>
+          </>
+        ) : mode === "prime-semiprime" ? (
           <>
             <span className="inline-flex items-center gap-1">
               <span className="w-2.5 h-2 rounded-xs bg-sky-400" />
