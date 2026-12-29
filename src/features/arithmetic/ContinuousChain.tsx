@@ -13,6 +13,10 @@ import {
 } from "../../math/layerRotation";
 import { Arrow } from "./LayerOrbitalPaths";
 import { SvgZoomToolbar, useSvgCamera } from "./useSvgCamera";
+import {
+  evaluateWeightedPendulum,
+  type WeightedPendulumState,
+} from "../../math/normalizedRadiusZeta";
 
 interface Props {
   aligned: boolean;
@@ -28,6 +32,7 @@ interface Props {
   compare: boolean;
   trail: boolean;
   en: boolean;
+  weightedPendulum?: WeightedPendulumState | null;
 }
 
 const fmt = (v: number) => String(+v.toFixed(3));
@@ -53,15 +58,25 @@ export function ContinuousChain({
   compare,
   trail,
   en,
+  weightedPendulum = null,
 }: Props) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const camera = useSvgCamera(146);
   const [lockedExtent, setLockedExtent] = useState<number | null>(null);
+  const isWeighted = Boolean(weightedPendulum && weightedPendulum.energy.valid);
   const layers = rows.map((d) => d.a);
   const harmonic = continuousChain(x, layers, moving);
   const synced = aligned || showDelta ? syncedChain(x, moving) : null;
-  const chain = aligned ? synced! : harmonic;
-  const delta = showDelta && synced ? tipDifference(harmonic, synced) : null;
+  const baseChain = aligned ? synced! : harmonic;
+  const chain = isWeighted && weightedPendulum
+    ? {
+        steps: weightedPendulum.steps.map((s) => ({ a: s.a, from: s.from, to: s.to })),
+        re: weightedPendulum.re,
+        im: weightedPendulum.im,
+        length: weightedPendulum.tipDistance,
+      }
+    : baseChain;
+  const delta = !isWeighted && showDelta && synced ? tipDifference(harmonic, synced) : null;
   const other = delta ? (aligned ? harmonic : synced) : null;
   const growing = chain.steps.length > rows.length;
   const n = Math.floor(x);
@@ -103,9 +118,19 @@ export function ContinuousChain({
   const history =
     trail && span > 0
       ? Array.from({ length: 33 }, (_, i) => {
+          const xv = x - (span * i) / 32;
+          if (isWeighted && weightedPendulum) {
+            const w = evaluateWeightedPendulum(
+              xv,
+              weightedPendulum.sigma,
+              aligned ? "synced" : "harmonic",
+              moving
+            );
+            return { x: w.re, y: w.im };
+          }
           const { re, im } = aligned
-            ? syncedChain(x - (span * i) / 32, moving)
-            : continuousChain(x - (span * i) / 32, layers, moving);
+            ? syncedChain(xv, moving)
+            : continuousChain(xv, layers, moving);
           return { x: re, y: im };
         })
       : [];
@@ -375,15 +400,27 @@ export function ContinuousChain({
       {/* Unified metrics footer matching Discrete Dynamics (LayerOrbitalPaths) */}
       <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200 text-[11.5px]">
         <span>
-          {moving ? t("Ponta", "Tip") : "R"} = ({fmt(chain.re)}, {fmt(chain.im)})
+          {isWeighted ? "P_σ" : moving ? t("Ponta", "Tip") : "R"} = ({fmt(chain.re)}, {fmt(chain.im)})
         </span>
         <span>
-          {moving ? t("Distância", "Distance") : "|R|"} = {fmt(chain.length)}
+          {isWeighted && weightedPendulum
+            ? `|P_σ| = ${fmt(weightedPendulum.tipDistance)} · |P_σ|² = ${fmt(weightedPendulum.tipDistanceSq)}`
+            : `${moving ? t("Distância", "Distance") : "|R|"} = ${fmt(chain.length)}`}
         </span>
         <span>
           {t("Vetores", "Vectors")}: {chain.steps.length}
         </span>
       </div>
+      {isWeighted && weightedPendulum && (
+        <div className="flex flex-wrap justify-between gap-2 font-mono text-[10px] text-slate-400">
+          <span>
+            {t("Escala visual:", "Visual scale:")} 1 u = {fmt(scale * camera.cam.zoom)} u SVG ({t("distinta de L_a", "distinct from L_a")})
+          </span>
+          <span className="text-cyan-300">
+            E_σ = Σ L² = {String(+weightedPendulum.energy.energyE.toFixed(6))}
+          </span>
+        </div>
+      )}
 
       <p className="text-[11px] text-slate-400 leading-relaxed">
         {moving
