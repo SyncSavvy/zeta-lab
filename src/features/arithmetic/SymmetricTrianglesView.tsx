@@ -62,12 +62,12 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
 }) => {
   const t = (pt: string, eng: string) => (en ? eng : pt);
 
-  const [nDraft, setNDraft] = useState<string | null>(null);
   const [animating, setAnimating] = useState(false);
   const [fillOpacity, setFillOpacity] = useState(0.24);
   const [isolationMode, setIsolationMode] = useState<"all" | "single" | "pair">("all");
   const [compareSecondIndex, setCompareSecondIndex] = useState<number | null>(null);
   const [chartMetric, setChartMetric] = useState<ChartMetric>("area");
+  const [svgAspect, setSvgAspect] = useState<number>(1.45);
 
   // Comparative Mode (two natural numbers n1 vs n2)
   const [compareActive, setCompareActive] = useState(false);
@@ -125,6 +125,23 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
   const camera = useSvgCamera(165);
   const [lockedWorldMax, setLockedWorldMax] = useState<number | null>(null);
 
+  // Measure real container aspect ratio so 1:1 viewBox fills 100% of canvas edge-to-edge!
+  useEffect(() => {
+    const el = camera.svgRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 20 && r.height > 20) {
+        const nextAspect = Math.max(0.6, Math.min(2.6, r.width / r.height));
+        setSvgAspect((prev) => (Math.abs(prev - nextAspect) > 0.01 ? nextAspect : prev));
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [camera.svgRef]);
+
   const norm1 = normalizeBySqrtN && compareActive ? 1 / Math.sqrt(n) : 1;
   const norm2 = normalizeBySqrtN && compareActive ? 1 / Math.sqrt(Math.max(1, compareN2)) : 1;
 
@@ -143,14 +160,25 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
   }, [camera.hasInteracted, lockedWorldMax, autoWorldMax]);
 
   const worldMax = lockedWorldMax ?? autoWorldMax;
-  // Map mathematical first-quadrant [0, worldMax] into SVG [-140, 140] with strict 1:1 scale
-  const scale = 250 / Math.max(1.5, worldMax * 1.12);
-  const originX = -125;
-  const originY = 125;
+  // Center the first-quadrant box [0, worldMax]² squarely on SVG (0, 0) with strict 1:1 scale
+  const scale = 270 / Math.max(1.5, worldMax * 1.12);
+  const originX = -0.5 * worldMax * scale;
+  const originY = 0.5 * worldMax * scale;
   const toSvg = (wx: number, wy: number) => ({
     x: originX + wx * scale,
     y: originY - wy * scale,
   });
+
+  // Full-bleed rectangular 1:1 viewBox matching exact container aspect ratio (zero side gaps!)
+  const halfH = camera.half;
+  const halfW = camera.half * svgAspect;
+  const fullViewBox = `${(camera.cam.cx - halfW).toFixed(2)} ${(camera.cam.cy - halfH).toFixed(2)} ${(2 * halfW).toFixed(2)} ${(2 * halfH).toFixed(2)}`;
+
+  // Visible world bounds for edge-to-edge grid, diagonal & hyperbola
+  const visMinWx = (camera.cam.cx - halfW - originX) / scale;
+  const visMaxWx = (camera.cam.cx + halfW - originX) / scale;
+  const visMinWy = (originY - (camera.cam.cy + halfH)) / scale;
+  const visMaxWy = (originY - (camera.cam.cy - halfH)) / scale;
 
   // Visible triangles based on isolation mode
   const visibleTriangles = useMemo(() => {
@@ -170,12 +198,12 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
     return analysis.triangles;
   }, [isolationMode, selectedTri, compareSecondIndex, safeSelectedIndex, analysis.triangles]);
 
-  // Hyperbola xy = n polyline in first quadrant
+  // Hyperbola xy = n polyline across the visible first quadrant
   const hyperbolaPoints = useMemo(() => {
     const pts: string[] = [];
-    const maxCoord = worldMax * 1.18;
-    const minCoord = Math.max(0.2, (n * norm1 * norm1) / maxCoord);
-    const steps = 90;
+    const maxCoord = Math.max(worldMax * 1.25, visMaxWx, visMaxWy);
+    const minCoord = Math.max(0.05, (n * norm1 * norm1) / Math.max(1, maxCoord));
+    const steps = 110;
     for (let i = 0; i <= steps; i++) {
       const u = minCoord * Math.pow(maxCoord / minCoord, i / steps);
       const wx = u;
@@ -186,39 +214,39 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
       }
     }
     return pts.join(" ");
-  }, [n, norm1, worldMax, scale]);
+  }, [n, norm1, worldMax, visMaxWx, visMaxWy, scale, originX, originY]);
 
-  // Dynamic nice Cartesian grid step covering the visible 1:1 viewBox
+  // Zoom-adaptive nice Cartesian grid covering 100% of the visible 1:1 viewBox!
   const gridTicks = useMemo(() => {
-    const rough = worldMax / 6;
-    const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(1e-6, rough))));
+    const visibleSpanY = Math.max(1e-6, visMaxWy - visMinWy);
+    const rough = visibleSpanY / 7;
+    const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
     const norm = rough / pow10;
     const step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * pow10;
-    const minWx = Math.floor((camera.cam.cx - camera.half - originX) / scale / step) - 1;
-    const maxWx = Math.ceil((camera.cam.cx + camera.half - originX) / scale / step) + 1;
-    const minWy = Math.floor((originY - (camera.cam.cy + camera.half)) / scale / step) - 1;
-    const maxWy = Math.ceil((originY - (camera.cam.cy - camera.half)) / scale / step) + 1;
+    const minIx = Math.floor(visMinWx / step) - 1;
+    const maxIx = Math.ceil(visMaxWx / step) + 1;
+    const minIy = Math.floor(visMinWy / step) - 1;
+    const maxIy = Math.ceil(visMaxWy / step) + 1;
     const xs: number[] = [];
     const ys: number[] = [];
-    if (maxWx - minWx <= 45) {
-      for (let i = minWx; i <= maxWx; i++) xs.push(i * step);
-    }
-    if (maxWy - minWy <= 45) {
-      for (let i = minWy; i <= maxWy; i++) ys.push(i * step);
-    }
+    for (let i = minIx; i <= maxIx && xs.length < 80; i++) xs.push(i * step);
+    for (let i = minIy; i <= maxIy && ys.length < 80; i++) ys.push(i * step);
     return { xs, ys, step };
-  }, [worldMax, camera.cam.cx, camera.cam.cy, camera.half, scale]);
+  }, [visMinWx, visMaxWx, visMinWy, visMaxWy]);
 
   const handleFitContent = () => {
     setLockedWorldMax(autoWorldMax);
-    const pts = [{ x: originX, y: originY }];
+    const freshScale = 270 / Math.max(1.5, autoWorldMax * 1.12);
+    const ox = -0.5 * autoWorldMax * freshScale;
+    const oy = 0.5 * autoWorldMax * freshScale;
+    const pts = [{ x: ox, y: oy }];
     for (const tri of visibleTriangles) {
       pts.push(
-        toSvg(tri.a * norm1, tri.b * norm1),
-        toSvg(tri.b * norm1, tri.a * norm1)
+        { x: ox + tri.a * norm1 * freshScale, y: oy - tri.b * norm1 * freshScale },
+        { x: ox + tri.b * norm1 * freshScale, y: oy - tri.a * norm1 * freshScale }
       );
     }
-    camera.fitBounds(pts, 1.18);
+    camera.fitBounds(pts, 1.16);
   };
 
   const handleResetCamera = () => {
@@ -275,15 +303,6 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
     img.src = url;
   };
 
-  const commitN = (raw: string) => {
-    const parsed = parseInt(raw.trim(), 10);
-    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 1_000_000) {
-      setAnimating(false);
-      onSelectNatural(parsed);
-    }
-    setNDraft(null);
-  };
-
   // Helper to build apex opening-angle arc at O(0,0) between ray OA and ray OB
   const makeApexArc = (tri: SymmetricTriangle, rPx: number) => {
     if (tri.isDegenerate) return "";
@@ -319,79 +338,62 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
   return (
     <section
       data-testid="symmetric-triangles-view"
-      className="space-y-4 text-xs text-slate-200"
+      className="space-y-3 text-xs text-slate-200"
     >
-      {/* Top Header & Navigation Controls */}
-      <div className="rounded-xl border border-slate-800/90 bg-[#0b101b] p-3 space-y-2.5">
+      {/* Compact Single-Strip Header Bar (removes duplicate n input, keeps canvas above fold) */}
+      <div className="rounded-xl border border-slate-800/90 bg-[#0b101b] px-3 py-2 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-white">
+            <h3 className="text-xs font-semibold text-white">
               {t("Triângulos simétricos", "Symmetric Triangles")}
             </h3>
-            <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-700/80 font-mono text-[10.5px] text-cyan-300">
-              O=(0,0) · A=(a,b) · B=(b,a) · ab = {n}
+            <span className="font-mono text-[10.5px] text-cyan-300">
+              O(0,0)·A(a,b)·B(b,a)
             </span>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[10.5px] text-slate-400">
               {analysis.nonDegenerateCount}{" "}
               {t(
                 analysis.nonDegenerateCount === 1 ? "triângulo" : "triângulos",
                 analysis.nonDegenerateCount === 1 ? "triangle" : "triangles"
               )}
-              {analysis.hasDegenerate ? ` + 1 ${t("degenerado", "degenerate")}` : ""} · τ({n}) ={" "}
-              {analysis.tau}
+              {analysis.hasDegenerate ? ` + 1 ${t("deg.", "deg.")}` : ""} · τ({n})={analysis.tau}
             </span>
+            <div className="flex flex-wrap items-center gap-1 font-mono ml-1">
+              {NOTABLE_PRESETS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => {
+                    setAnimating(false);
+                    onSelectNatural(k);
+                  }}
+                  className={`px-1.5 py-0.5 rounded border text-[10.5px] cursor-pointer transition ${
+                    n === k
+                      ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
+                      : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-100"
+                  }`}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={() => {
-                setAnimating(false);
-                onSelectNatural(Math.max(1, n - 1));
-              }}
-              className="px-2 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-              aria-label={t("Número anterior", "Previous number")}
-            >
-              ◀
-            </button>
-            <form
-              className="inline-flex items-center gap-1"
-              onSubmit={(e) => {
-                e.preventDefault();
-                commitN(nDraft ?? String(n));
-              }}
-            >
-              <label className="inline-flex items-center gap-1">
-                <span>n =</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  aria-label={t("Número natural n", "Natural number n")}
-                  value={nDraft ?? String(n)}
-                  onChange={(e) => setNDraft(e.target.value)}
-                  onBlur={() => {
-                    if (nDraft !== null) commitN(nDraft);
-                  }}
-                  className="w-16 rounded border border-slate-600 bg-slate-950 px-1.5 py-0.5 text-center text-white focus:border-cyan-400 focus:outline-none"
-                />
-              </label>
-            </form>
-            <button
-              type="button"
-              onClick={() => {
-                setAnimating(false);
-                onSelectNatural(n + 1);
-              }}
-              className="px-2 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
-              aria-label={t("Próximo número", "Next number")}
-            >
-              ▶
-            </button>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px]">
+            <label className="inline-flex items-center gap-1.5 text-amber-200 cursor-pointer font-sans mr-1">
+              <input
+                type="checkbox"
+                className="accent-amber-400"
+                checked={compareActive}
+                onChange={(e) => setCompareActive(e.target.checked)}
+              />
+              <span>{t("Comparar n₁ vs n₂", "Compare n₁ vs n₂")}</span>
+            </label>
             <button
               type="button"
               onClick={() => setAnimating((v) => !v)}
               aria-pressed={animating}
-              className={`px-2.5 py-1 rounded border cursor-pointer transition ${
+              className={`px-2 py-0.5 rounded border cursor-pointer transition ${
                 animating
                   ? "bg-amber-500/20 border-amber-400 text-amber-200 font-semibold"
                   : "bg-cyan-500/15 border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/25"
@@ -402,108 +404,72 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
             <button
               type="button"
               onClick={exportSvg}
-              className="px-2 py-1 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400 text-slate-300 cursor-pointer"
+              className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400 text-slate-300 cursor-pointer"
             >
               SVG
             </button>
             <button
               type="button"
               onClick={exportPng}
-              className="px-2 py-1 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400 text-slate-300 cursor-pointer"
+              className="px-2 py-0.5 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400 text-slate-300 cursor-pointer"
             >
               PNG
             </button>
           </div>
         </div>
 
-        {/* Notable presets + Comparative Mode Controls (Section 8) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80 text-[11px]">
-          <div className="flex flex-wrap items-center gap-1 font-mono">
-            <span className="text-slate-400 mr-1">{t("Exemplos:", "Examples:")}</span>
-            {NOTABLE_PRESETS.map((k) => (
+        {compareActive && (
+          <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-800/80 font-mono text-[10.5px]">
+            <label className="inline-flex items-center gap-1 text-slate-300">
+              <span>n₂ =</span>
+              <input
+                type="number"
+                min={1}
+                max={100000}
+                aria-label={t("Segundo número n2", "Second number n2")}
+                value={compareN2}
+                onChange={(e) => setCompareN2(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                className="w-16 rounded border border-amber-500/50 bg-slate-950 px-1.5 py-0.5 text-center text-amber-200"
+              />
+            </label>
+            {(
+              [
+                [7, 41],
+                [12, 48],
+                [60, 120],
+                [Math.max(1, n - 1), n],
+              ] as [number, number][]
+            ).map(([p1, p2], idx) => (
               <button
-                key={k}
+                key={idx}
                 type="button"
                 onClick={() => {
-                  setAnimating(false);
-                  onSelectNatural(k);
+                  onSelectNatural(p1);
+                  setCompareN2(p2);
                 }}
-                className={`px-1.5 py-0.5 rounded border cursor-pointer transition ${
-                  n === k
-                    ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
-                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-100"
-                }`}
+                className="px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950 hover:border-amber-400 text-slate-300 hover:text-amber-200 cursor-pointer text-[10px]"
               >
-                {k}
+                {idx === 3 ? "n−1 vs n" : `${p1} vs ${p2}`}
               </button>
             ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 font-mono">
-            <label className="inline-flex items-center gap-1.5 text-amber-200 cursor-pointer font-sans">
+            <label className="inline-flex items-center gap-1 text-slate-300 cursor-pointer font-sans text-[11px]">
               <input
                 type="checkbox"
-                className="accent-amber-400"
-                checked={compareActive}
-                onChange={(e) => setCompareActive(e.target.checked)}
+                className="accent-teal-400"
+                checked={normalizeBySqrtN}
+                onChange={(e) => setNormalizeBySqrtN(e.target.checked)}
               />
-              <span>{t("Modo comparativo (n₁ vs n₂)", "Comparative mode (n₁ vs n₂)")}</span>
+              <span>÷ √n</span>
             </label>
-
-            {compareActive && (
-              <>
-                <label className="inline-flex items-center gap-1 text-slate-300">
-                  <span>n₂ =</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100000}
-                    aria-label={t("Segundo número n2", "Second number n2")}
-                    value={compareN2}
-                    onChange={(e) => setCompareN2(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-16 rounded border border-amber-500/50 bg-slate-950 px-1.5 py-0.5 text-center text-amber-200"
-                  />
-                </label>
-                {(
-                  [
-                    [7, 41],
-                    [12, 48],
-                    [60, 120],
-                    [Math.max(1, n - 1), n],
-                  ] as [number, number][]
-                ).map(([p1, p2], idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      onSelectNatural(p1);
-                      setCompareN2(p2);
-                    }}
-                    className="px-1.5 py-0.5 rounded border border-slate-700 bg-slate-950 hover:border-amber-400 text-slate-300 hover:text-amber-200 cursor-pointer text-[10px]"
-                  >
-                    {idx === 3 ? "n−1 vs n" : `${p1} vs ${p2}`}
-                  </button>
-                ))}
-                <label className="inline-flex items-center gap-1 text-slate-300 cursor-pointer font-sans text-[11px]">
-                  <input
-                    type="checkbox"
-                    className="accent-teal-400"
-                    checked={normalizeBySqrtN}
-                    onChange={(e) => setNormalizeBySqrtN(e.target.checked)}
-                  />
-                  <span>÷ √n</span>
-                </label>
-              </>
-            )}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Main 2-Column Stage: Left 1:1 Interactive Canvas + Controls | Right Inspector */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.42fr)_minmax(310px,0.88fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.42fr)_minmax(320px,0.88fr)] gap-3 items-start">
         <div className="space-y-3 min-w-0">
           {/* Canvas Card */}
-          <div className="rounded-xl border border-slate-800/90 bg-[#0b101b] p-3 space-y-2.5">
+          <div className="rounded-xl border border-slate-800/90 bg-[#0b101b] p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <SvgZoomToolbar
                 zoom={camera.cam.zoom}
@@ -529,14 +495,14 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
               </label>
             </div>
 
-            {/* 1:1 Interactive SVG Plane */}
+            {/* 1:1 Full-Bleed Interactive SVG Plane */}
             <svg
               ref={camera.svgRef}
-              viewBox={camera.viewBox}
+              viewBox={fullViewBox}
               preserveAspectRatio="xMidYMid meet"
               data-testid="symmetric-triangles-svg"
               data-zoom={camera.cam.zoom.toFixed(3)}
-              className="w-full h-[clamp(340px,54vh,520px)] block rounded-lg bg-[#070b13] border border-slate-800/80 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="w-full h-[clamp(360px,56vh,540px)] block rounded-lg bg-[#070b13] border border-slate-800/80 touch-none select-none cursor-grab active:cursor-grabbing"
               role="img"
               aria-label={t(
                 `Triângulos simétricos para n = ${n}`,
@@ -544,7 +510,7 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
               )}
               {...camera.svgEventHandlers}
             >
-              {/* Cartesian Grid & Axes */}
+              {/* Full-bleed Cartesian Grid & Axes */}
               {layers.gridAxes && (
                 <g pointerEvents="none">
                   {gridTicks.xs.map((wx) => {
@@ -554,18 +520,18 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
                       <g key={`gx-${wx}`}>
                         <line
                           x1={sx}
-                          y1={camera.cam.cy - camera.half - 40}
+                          y1={camera.cam.cy - halfH - 20}
                           x2={sx}
-                          y2={camera.cam.cy + camera.half + 40}
-                          stroke={isAxis ? "#475569" : "#162033"}
-                          strokeWidth={(isAxis ? 1.1 : 0.65) / Math.max(1, camera.cam.zoom * 0.55)}
+                          y2={camera.cam.cy + halfH + 20}
+                          stroke={isAxis ? "#475569" : "#152033"}
+                          strokeWidth={(isAxis ? 1.1 : 0.65) / Math.max(0.5, camera.cam.zoom)}
                         />
                         {!isAxis && wx > 0 && (
                           <text
                             x={sx}
-                            y={originY + 11 / Math.max(1, camera.cam.zoom * 0.5)}
+                            y={originY + 11 / Math.max(0.55, camera.cam.zoom)}
                             textAnchor="middle"
-                            fontSize={7.5 / Math.max(1, camera.cam.zoom * 0.5)}
+                            fontSize={7.8 / Math.max(0.55, camera.cam.zoom)}
                             fontFamily="monospace"
                             fill="#64748b"
                           >
@@ -581,19 +547,19 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
                     return (
                       <g key={`gy-${wy}`}>
                         <line
-                          x1={camera.cam.cx - camera.half - 40}
+                          x1={camera.cam.cx - halfW - 20}
                           y1={sy}
-                          x2={camera.cam.cx + camera.half + 40}
+                          x2={camera.cam.cx + halfW + 20}
                           y2={sy}
-                          stroke={isAxis ? "#475569" : "#162033"}
-                          strokeWidth={(isAxis ? 1.1 : 0.65) / Math.max(1, camera.cam.zoom * 0.55)}
+                          stroke={isAxis ? "#475569" : "#152033"}
+                          strokeWidth={(isAxis ? 1.1 : 0.65) / Math.max(0.5, camera.cam.zoom)}
                         />
                         {!isAxis && wy > 0 && (
                           <text
-                            x={originX - 5 / Math.max(1, camera.cam.zoom * 0.5)}
-                            y={sy + 2.5 / Math.max(1, camera.cam.zoom * 0.5)}
+                            x={originX - 5 / Math.max(0.55, camera.cam.zoom)}
+                            y={sy + 2.5 / Math.max(0.55, camera.cam.zoom)}
                             textAnchor="end"
-                            fontSize={7.5 / Math.max(1, camera.cam.zoom * 0.5)}
+                            fontSize={7.8 / Math.max(0.55, camera.cam.zoom)}
                             fontFamily="monospace"
                             fill="#64748b"
                           >
@@ -606,15 +572,15 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
                 </g>
               )}
 
-              {/* Diagonal y = x */}
+              {/* Diagonal y = x spanning the full visible first quadrant */}
               {layers.diagonal && (
                 <line
                   x1={originX}
                   y1={originY}
-                  x2={originX + worldMax * 1.25 * scale}
-                  y2={originY - worldMax * 1.25 * scale}
+                  x2={originX + Math.max(worldMax * 1.4, visMaxWx, visMaxWy) * scale}
+                  y2={originY - Math.max(worldMax * 1.4, visMaxWx, visMaxWy) * scale}
                   stroke="#64748b"
-                  strokeWidth={0.9 / Math.max(1, camera.cam.zoom * 0.5)}
+                  strokeWidth={0.95 / Math.max(0.5, camera.cam.zoom)}
                   strokeDasharray="4 4"
                   opacity={0.7}
                   pointerEvents="none"
