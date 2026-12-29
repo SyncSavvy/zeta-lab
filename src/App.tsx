@@ -74,7 +74,12 @@ const WorkspaceShell: React.FC = () => {
       if (section === "#modular") setEnv("modular");
       if (section === "#circular") setEnv("circular");
       if (section === "#trigonometria" || section === "#trig") setEnv("trigonometry");
-      if (section === "#raios" || section === "#plano" || section === "#camadas") {
+      if (
+        section === "#raios" ||
+        section === "#plano" ||
+        section === "#camadas" ||
+        section === "#triangulos"
+      ) {
         const n = Number(new URLSearchParams(query).get("n"));
         setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
         setArithmeticRep("euclidean");

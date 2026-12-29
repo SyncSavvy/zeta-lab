@@ -90,3 +90,19 @@
   For $a \in \{1, 2\}$, $\Theta_a(x) \equiv \theta_{\mathrm{orig}, a}(x) \pmod{2\pi}$ because $\Theta_2(4) = 2\pi \equiv 0$. Starting at $x = 9$ ($a = 3$), layer $3$ is born perpendicular to layer $2$ ($315^\circ + 90^\circ = 45^\circ$) rather than along $+X$ ($0^\circ$), introducing a persistent birth offset $\Theta_a(a^2) \pmod{2\pi}$ and distinct tip trajectories ($|\Delta(9)| \approx 0.765$). Both models share $\Omega_a = \frac{\pi}{2} H_a$, but are not geometrically equivalent for $a \ge 3$.
 - **Trigonometry & Spin Conventions:**
   The centralized laboratory evaluates all six trigonometric functions directly from full IEEE-754 radians with exact symbolic matching on special angles, explicit `"Undefined"` reporting on axis singularities, separation of signed projections $(X, Y)$ from geometric leg lengths $(|X|, |Y|, r)$, explicit degenerate-triangle reporting on cardinal axes, and a separate mathematical $SU(2)$ spin-1/2 ($4\pi$ period) mode distinct from $SO(2)$ geometric rotations ($2\pi$ period).
+
+
+## 8. Symmetric Triangles of Complementary Divisors (`src/math/symmetricTriangles.ts`)
+
+For each positive integer $n \ge 1$ and each complementary divisor pair $ab = n$ ($1 \le a \le b$), the vertices $O=(0,0)$, $A=(a,b)$, and $B=(b,a)$ form a nested family of isosceles triangles symmetric across $y = x$:
+
+$$R = \sqrt{a^2+b^2}, \quad D = (b-a)\sqrt{2}, \quad r = \frac{b-a}{\sqrt{2}}, \quad h = \frac{a+b}{\sqrt{2}}, \quad A = \frac{b^2-a^2}{2} = h\cdot r,$$
+$$\theta = \arccos\!\left(\frac{2n}{a^2+b^2}\right), \quad u = \ln\!\left(\frac{b}{a}\right), \quad h^2 - r^2 = 2n, \quad h^2 + r^2 = R^2,$$
+$$h = \sqrt{2n}\cosh(u/2), \quad r = \sqrt{2n}\sinh(u/2), \quad A = n\sinh(u).$$
+
+- **Nesting & Area Separation:** Ordered by increasing $a$, the triangles satisfy $T_1 \supset T_2 \supset \dots$, so the geometric union area equals $A_1 = (n^2-1)/2$, strictly distinct from the overlapping sum of individual areas $S(n) = \sum A_i$. Disjoint regions between consecutive triangles have exact area $\Delta A_i = A_i - A_{i+1}$.
+- **Special Elementary Classifications:**
+  - *Pythagorean divisor pairs:* $a^2 + b^2 = c^2$ ($c \in \mathbb{Z}$, e.g. $n=48, (6,8), R=10$).
+  - *Integer $\sqrt{2}$-multiple sides:* general condition $a^2 + b^2 = 2m^2$ ($m \in \mathbb{Z}$), distinguished from the specific negative Pell equation when $a=1$ ($n^2 - 2m^2 = -1$, e.g. $n=7, 41, 239$), where the altitude splits $OAB$ into two right triangles with legs $p\sqrt{2}, q\sqrt{2}$ and hypotenuse $m\sqrt{2}$ satisfying $p^2 + q^2 = m^2$ and $q^2 - p^2 = n$.
+  - *Degenerate pairs:* when $a = b = \sqrt{n}$, the triangle collapses onto $y = x$ with $D = 0, A = 0, \theta = 0$ and undefined inradius/circumradius.
+- All identities above are classical elementary Euclidean and hyperbolic relations verified numerically and symbolically; they are not presented as novel discoveries.
