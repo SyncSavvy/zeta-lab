@@ -1656,18 +1656,19 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </div>
               </div>
             </div>
-            {(arc || mode) && (
-              <LayerDials
-                continuous={continuous} setContinuous={setContinuous}
-                naturalPath={naturalPath} setNaturalPath={setNaturalPath}
-                n={selectedColumn ?? startN}
-                start={startN}
-                end={endN}
-                en={en}
-                go={jumpToNatural}
-                spiral={mode === "spiral"}
-              />
-            )}
+            {/* Decoupled Layer Oscillators & Dynamics: available across ALL table representations */}
+            <LayerDials
+              continuous={continuous}
+              setContinuous={setContinuous}
+              naturalPath={naturalPath}
+              setNaturalPath={setNaturalPath}
+              n={selectedColumn ?? startN}
+              start={startN}
+              end={endN}
+              en={en}
+              go={jumpToNatural}
+              spiral={mode === "spiral"}
+            />
           </div>
 
           {/* Right Side Inspector */}

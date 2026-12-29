@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   comparePerpendicularWithOriginal,
   evaluatePerpendicularSystem,
@@ -6,6 +6,7 @@ import {
 } from "../../math/perpendicularFrames";
 import { getContinuousLayerColor } from "../../math/trigonometryLab";
 import { Arrow } from "./LayerOrbitalPaths";
+import { SvgZoomToolbar, useSvgCamera } from "./useSvgCamera";
 import type { PerpendicularOverlayFlags } from "../../state/ObservatoryContext";
 
 interface PerpendicularChainProps {
@@ -29,8 +30,6 @@ const degStr = (rad: number) => {
   return `${fmt(clean, 1)}°`;
 };
 
-const ticks = Array.from({ length: 9 }, (_, i) => i - 4);
-
 export function PerpendicularChain({
   x,
   sys,
@@ -41,6 +40,8 @@ export function PerpendicularChain({
   en,
 }: PerpendicularChainProps) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
+  const camera = useSvgCamera(146);
+  const [lockedExtent, setLockedExtent] = useState<number | null>(null);
 
   const comparison = useMemo(
     () => (overlays.compareOriginal ? comparePerpendicularWithOriginal(x, true) : null),
@@ -72,18 +73,65 @@ export function PerpendicularChain({
     for (const s of comparison.orig.steps) vertices.push(s.to);
   }
 
-  const extent = Math.max(
+  const autoExtent = Math.max(
     2,
     ...vertices.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)))
   );
+
+  // Lock reference extent when user zooms/pans/follows tip so scale stays rock-solid during animation!
+  useEffect(() => {
+    if ((camera.hasInteracted || camera.followTip) && lockedExtent === null) {
+      setLockedExtent(autoExtent);
+    }
+  }, [camera.hasInteracted, camera.followTip, lockedExtent, autoExtent]);
+
+  const extent = lockedExtent ?? autoExtent;
   const scale = 120 / extent;
-  const stride = Math.ceil(extent / 4);
+  const stride = Math.max(1, Math.ceil(extent / 4));
   const screen = ({ x: px, y: py }: { x: number; y: number }) => ({
     x: px * scale,
     y: -py * scale,
   });
 
   const tip = screen({ x: sys.re, y: sys.im });
+
+  // Track tip automatically while preserving exact zoom when followTip is active
+  useEffect(() => {
+    if (!camera.followTip) return;
+    camera.setCam((prev) =>
+      Math.abs(prev.cx - tip.x) < 1e-4 && Math.abs(prev.cy - tip.y) < 1e-4
+        ? prev
+        : { ...prev, cx: tip.x, cy: tip.y }
+    );
+  }, [camera.followTip, tip.x, tip.y, camera.setCam]);
+
+  // Dynamic grid ticks covering the full visible viewBox (supports panning & zoom out)
+  const visHalf = camera.half;
+  const minGridX = Math.floor((camera.cam.cx - visHalf) / (stride * scale)) - 1;
+  const maxGridX = Math.ceil((camera.cam.cx + visHalf) / (stride * scale)) + 1;
+  const minGridY = Math.floor((camera.cam.cy - visHalf) / (stride * scale)) - 1;
+  const maxGridY = Math.ceil((camera.cam.cy + visHalf) / (stride * scale)) + 1;
+  const gridRangeX =
+    maxGridX - minGridX <= 60
+      ? Array.from({ length: maxGridX - minGridX + 1 }, (_, i) => minGridX + i)
+      : [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+  const gridRangeY =
+    maxGridY - minGridY <= 60
+      ? Array.from({ length: maxGridY - minGridY + 1 }, (_, i) => minGridY + i)
+      : [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+
+  const handleFitContent = () => {
+    setLockedExtent(autoExtent);
+    const freshScale = 120 / autoExtent;
+    const pts = vertices.map((p) => ({ x: p.x * freshScale, y: -p.y * freshScale }));
+    camera.fitBounds(pts, 1.18);
+  };
+
+  const handleResetCamera = () => {
+    setLockedExtent(null);
+    camera.reset();
+  };
+
   const newlyBorn = sys.steps.filter((s) => s.isNearBirth);
 
   // SVG arc helper in SVG screen coordinates (y flipped: screen angle = -mathAngle)
@@ -136,32 +184,74 @@ export function PerpendicularChain({
         </span>
       </div>
 
+      <SvgZoomToolbar
+        zoom={camera.cam.zoom}
+        onZoomIn={camera.zoomIn}
+        onZoomOut={camera.zoomOut}
+        onFit={handleFitContent}
+        onReset={handleResetCamera}
+        followTip={camera.followTip}
+        onToggleFollowTip={() => {
+          const next = !camera.followTip;
+          if (next && lockedExtent === null) setLockedExtent(autoExtent);
+          camera.setFollowTip(next);
+        }}
+        en={en}
+      />
+
       <svg
-        viewBox="-146 -146 292 292"
-        className="w-full max-h-[340px] block mx-auto"
+        ref={camera.svgRef}
+        viewBox={camera.viewBox}
+        preserveAspectRatio="xMidYMid meet"
+        data-testid="perp-chain-svg"
+        data-zoom={camera.cam.zoom.toFixed(3)}
+        className="w-full max-h-[340px] block mx-auto rounded bg-[#060a12]/60 border border-slate-800/70 touch-none select-none cursor-grab active:cursor-grabbing"
         role="img"
         aria-label={t(
           "Caminho vetorial com referenciais perpendiculares",
           "Vector path with perpendicular reference frames"
         )}
+        {...camera.svgEventHandlers}
       >
-        {/* Grid */}
-        {ticks.map((k) => {
+        {/* Grid covering visible 1:1 viewBox */}
+        {gridRangeX.map((k) => {
           const u = k * stride * scale;
-          if (Math.abs(u) > 135) return null;
           return (
-            <g key={k}>
-              <path
-                d={`M-135 ${u}h270 M${u} -135v270`}
+            <g key={`gx-${k}`}>
+              <line
+                x1={u}
+                y1={camera.cam.cy - visHalf - 40}
+                x2={u}
+                y2={camera.cam.cy + visHalf + 40}
                 stroke={k ? "#1e293b" : "#475569"}
-                strokeWidth={k ? "0.7" : "1.1"}
+                strokeWidth={(k ? 0.7 : 1.1) / Math.max(1, camera.cam.zoom * 0.55)}
               />
               {k !== 0 && (
-                <text x={u} y={11} textAnchor="middle" fontSize="8" fill="#859ab8">
+                <text
+                  x={u}
+                  y={11 / Math.max(1, camera.cam.zoom * 0.5)}
+                  textAnchor="middle"
+                  fontSize={8 / Math.max(1, camera.cam.zoom * 0.45)}
+                  fill="#859ab8"
+                >
                   {k * stride}
                 </text>
               )}
             </g>
+          );
+        })}
+        {gridRangeY.map((k) => {
+          const u = k * stride * scale;
+          return (
+            <line
+              key={`gy-${k}`}
+              x1={camera.cam.cx - visHalf - 40}
+              y1={u}
+              x2={camera.cam.cx + visHalf + 40}
+              y2={u}
+              stroke={k ? "#1e293b" : "#475569"}
+              strokeWidth={(k ? 0.7 : 1.1) / Math.max(1, camera.cam.zoom * 0.55)}
+            />
           );
         })}
 

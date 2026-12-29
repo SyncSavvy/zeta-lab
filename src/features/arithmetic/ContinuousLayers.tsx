@@ -3,6 +3,13 @@ import { MathView } from "../../components/MathView";
 import { ContinuousChain } from "./ContinuousChain";
 import { PerpendicularChain } from "./PerpendicularChain";
 import { TipTrajectoryPanel } from "./TipTrajectoryPanel";
+import { ContinuousOscillatorCards } from "./ContinuousOscillatorCards";
+import { SvgZoomToolbar, useSvgCamera } from "./useSvgCamera";
+import {
+  resolvePerpendicularOrbital,
+  resolveStandardOrbital,
+  type OrbitalAngleMode,
+} from "../../math/continuousOrbitalModes";
 import {
   continuousPhase,
   syncedPhase,
@@ -80,6 +87,8 @@ export function ContinuousLayers({
   const [input, edit] = useState<string | null>(null);
   const [error, invalid] = useState(false);
   const [presetSelectValue, setPresetSelectValue] = useState("");
+  const [orbitalAngleMode, setOrbitalAngleMode] = useState<OrbitalAngleMode>("own");
+  const orbitCamera = useSvgCamera(146);
   const isPerp = grid === "integer" && continuousModel === "perpendicular";
   const aligned = grid === "integer" && continuousModel === "synced";
   const lastColumn = useRef(n);
@@ -180,12 +189,14 @@ export function ContinuousLayers({
       return perpSystem.steps.map((st) => {
         const r = 18 + (96 * st.a) / rootX;
         const color = getContinuousLayerColor(st.a);
-        const [cx, cy] = point(r, st.absolutePrincipalRad);
+        const orbital = resolvePerpendicularOrbital(st, x, orbitalAngleMode);
+        const [cx, cy] = point(r, orbital.displayAngleRad);
         const ref = held[st.a - 1];
         return {
           a: st.a,
           angle: st.absolutePrincipalRad,
           ownAngle: st.ownPhasePrincipalRad,
+          orbital,
           age: st.turnAge,
           multiple: st.isMultiple,
           r,
@@ -197,15 +208,40 @@ export function ContinuousLayers({
         };
       });
     }
+    let accRaw = 0;
+    let prevOwnRaw: number | null = null;
     return layers.map((a) => {
       const p = aligned ? syncedPhase(a, x) : continuousPhase(a, x);
+      const ownRaw = aligned ? p.angle : ((x - a * a) * radians) / a;
+      accRaw += ownRaw;
+      const orbital = resolveStandardOrbital({
+        a,
+        x,
+        ownRawRad: ownRaw,
+        accumulatedRawRad: accRaw,
+        prevOwnRawRad: prevOwnRaw,
+        aligned,
+        mode: orbitalAngleMode,
+      });
+      prevOwnRaw = ownRaw;
       const r = 18 + (96 * a) / rootX;
       const color = getContinuousLayerColor(a);
-      const [cx, cy] = point(r, p.angle);
+      const [cx, cy] = point(r, orbital.displayAngleRad);
       const ref = Number.isInteger(a) ? held[a - 1] : undefined;
-      return { ...p, ownAngle: p.angle, a, r, color, cx, cy, ref, perpStep: null };
+      return {
+        ...p,
+        ownAngle: orbital.ownPrincipalRad,
+        orbital,
+        a,
+        r,
+        color,
+        cx,
+        cy,
+        ref,
+        perpStep: null,
+      };
     });
-  }, [layers, x, aligned, held, isPerp, perpSystem]);
+  }, [layers, x, aligned, held, isPerp, perpSystem, orbitalAngleMode]);
 
   const current = rows.find((d) => d.a === active) ?? rows[0];
   const integerLayerCount = Math.floor(Math.sqrt(Math.max(1, x)));
@@ -681,19 +717,75 @@ export function ContinuousLayers({
               </span>
               {current && (
                 <span className="font-mono text-[11px]" style={{ color: current.color }}>
-                  ● a={fmt(current.a)} · {deg(current.angle)}
+                  ● a={fmt(current.a)} · {deg(current.orbital.displayAngleRad)}
                 </span>
               )}
             </div>
 
+            {/* Independent Orbital Angle Mode Selector (Default: Fase própria) */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                className="inline-flex flex-wrap items-center p-0.5 rounded-md bg-slate-950 border border-slate-800 font-mono text-[10.5px]"
+                role="group"
+                aria-label={t("Modo angular das órbitas", "Orbital angle mode")}
+              >
+                {(
+                  [
+                    ["own", t("Fase própria", "Own phase")],
+                    ["absolute", t("Orientação absoluta", "Absolute orientation")],
+                    ["relative", t("Relativa à anterior", "Relative to previous")],
+                  ] as [OrbitalAngleMode, string][]
+                ).map(([mId, lbl]) => (
+                  <button
+                    key={mId}
+                    type="button"
+                    aria-pressed={orbitalAngleMode === mId}
+                    onClick={() => setOrbitalAngleMode(mId)}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                      orbitalAngleMode === mId
+                        ? "bg-cyan-500/20 text-cyan-200 font-semibold border border-cyan-500/40"
+                        : "text-slate-400 hover:text-slate-200 border border-transparent"
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Independent 1:1 Zoom & Pan Controls for Common-Center Orbits */}
+            <SvgZoomToolbar
+              zoom={orbitCamera.cam.zoom}
+              onZoomIn={orbitCamera.zoomIn}
+              onZoomOut={orbitCamera.zoomOut}
+              onFit={() => {
+                const maxR = Math.max(40, ...rows.map((d) => d.r));
+                orbitCamera.fitBounds(
+                  [
+                    { x: -maxR - 14, y: -maxR - 14 },
+                    { x: maxR + 14, y: maxR + 14 },
+                  ],
+                  1.08
+                );
+              }}
+              onReset={orbitCamera.reset}
+              en={en}
+            />
+
             <svg
-              viewBox="-146 -146 292 292"
-              className="w-full max-h-[340px] block mx-auto"
+              ref={orbitCamera.svgRef}
+              viewBox={orbitCamera.viewBox}
+              preserveAspectRatio="xMidYMid meet"
+              data-testid="continuous-orbits-svg"
+              data-zoom={orbitCamera.cam.zoom.toFixed(3)}
+              data-angle-mode={orbitalAngleMode}
+              className="w-full max-h-[340px] block mx-auto rounded bg-[#060a12]/60 border border-slate-800/70 touch-none select-none cursor-grab active:cursor-grabbing"
               role="img"
               aria-label={t(
                 "Fases orbitais contínuas",
                 "Continuous orbital phases",
               )}
+              {...orbitCamera.svgEventHandlers}
             >
               <path
                 d="M-128 0H128 M0 -128V128"
@@ -717,18 +809,12 @@ export function ContinuousLayers({
                   </text>
                 );
               })}
-              {rows.map(({ a, r, cx, cy, color, ref, angle, age }) => {
+              {rows.map(({ a, r, cx, cy, color, ref, orbital, age }) => {
                 const selected = active === a;
                 const pulse = Math.max(0, 1 - age / 0.22);
-                const delta = Math.min(
-                  Math.PI * 0.82,
-                  aligned
-                    ? (Math.floor((x - a * a) / a) +
-                        ((whole + 1) % a === 0 ? x - whole : 0)) *
-                        radians
-                    : ((x - a * a) * radians) / a,
-                );
-                const [sx, sy] = point(r, angle - delta);
+                const dispAngle = orbital.displayAngleRad;
+                const delta = orbital.trailDeltaRad;
+                const [sx, sy] = point(r, dispAngle - delta);
                 return (
                   <g
                     key={a}
@@ -736,7 +822,7 @@ export function ContinuousLayers({
                     style={{ cursor: "pointer" }}
                   >
                     <title>
-                      a = {fmt(a, 6)} · {deg(angle)}
+                      a = {fmt(a, 6)} · {deg(dispAngle)}
                     </title>
                     <circle
                       r={r}
@@ -747,7 +833,7 @@ export function ContinuousLayers({
                       }
                       strokeWidth="0.9"
                     />
-                    {trail && delta > 0 && (
+                    {trail && delta > 1e-4 && (
                       <path
                         d={`M${sx} ${sy} A${r} ${r} 0 0 0 ${cx} ${cy}`}
                         fill="none"
@@ -796,7 +882,7 @@ export function ContinuousLayers({
                   </g>
                 );
               })}
-              {isPerp && perpOverlays.showZeroRef && (
+              {isPerp && perpOverlays.showZeroRef && orbitalAngleMode === "absolute" && (
                 <g
                   onClick={() => patchContinuousDynamics({ focusLayer: 0 })}
                   style={{ cursor: "pointer" }}
@@ -827,14 +913,29 @@ export function ContinuousLayers({
             </svg>
 
             <p className="text-[11px] text-slate-400">
-              {isPerp
+              {orbitalAngleMode === "own"
                 ? t(
-                    "No modelo perpendicular, as órbitas exibem a orientação absoluta Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
-                    "In the perpendicular model, orbits display absolute orientation Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
+                    "Fase própria φₐ(x) = π/(2a)·(x − a²): toda camada nasce em 0° (→). O caminho vetorial à direita mantém a orientação absoluta Θₐ(x).",
+                    "Own phase φₐ(x) = π/(2a)·(x − a²): every layer is born at 0° (→). The vector path on the right keeps absolute orientation Θₐ(x).",
+                  )
+                : orbitalAngleMode === "absolute"
+                ? isPerp
+                  ? t(
+                      "Orientação absoluta acumulada Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
+                      "Accumulated absolute orientation Θₐ(x) = Θₐ₋₁(x) + π/2 + φₐ(x).",
+                    )
+                  : t(
+                      "Orientação absoluta acumulada da cadeia de fases.",
+                      "Accumulated absolute orientation of the phase chain.",
+                    )
+                : isPerp
+                ? t(
+                    "Ângulo relativo à camada anterior αₐ(x) = π/2 + φₐ(x) (nasce em 90°).",
+                    "Angle relative to previous layer αₐ(x) = π/2 + φₐ(x) (born at 90°).",
                   )
                 : t(
-                    "O halo dourado marca cada novo giro de 90°.",
-                    "Gold marks each new 90° turn.",
+                    "Ângulo relativo à camada anterior.",
+                    "Angle relative to the previous layer.",
                   )}{" "}
               {!isPerp &&
                 compare &&
@@ -845,8 +946,11 @@ export function ContinuousLayers({
             </p>
 
             {/* Layer Legend matching LayerOrbitalPaths */}
-            <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]">
-              {isPerp && perpOverlays.showZeroRef && (
+            <div
+              data-testid="continuous-orbit-legend"
+              className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px]"
+            >
+              {isPerp && perpOverlays.showZeroRef && orbitalAngleMode === "absolute" && (
                 <button
                   type="button"
                   onClick={() => patchContinuousDynamics({ focusLayer: 0 })}
@@ -867,7 +971,7 @@ export function ContinuousLayers({
                   }`}
                   style={{ color: d.color }}
                 >
-                  {d.multiple ? "●" : "○"} a={fmt(d.a)} · {deg(d.angle)}
+                  {d.multiple ? "●" : "○"} a={fmt(d.a)} · {deg(d.orbital.displayAngleRad)}
                 </button>
               ))}
               {rows.length > 12 && (
@@ -906,6 +1010,20 @@ export function ContinuousLayers({
           )}
         </div>
       </div>
+
+      {/* Individual Oscillator Cards (Image 2 style, synchronized with x & orbitalAngleMode) */}
+      <ContinuousOscillatorCards
+        items={rows.map((d) => ({
+          a: d.a,
+          color: d.color,
+          multiple: d.multiple,
+          orbital: d.orbital,
+        }))}
+        activeLayer={active}
+        onSelectLayer={(a) => patchContinuousDynamics({ focusLayer: a })}
+        angleMode={orbitalAngleMode}
+        en={en}
+      />
 
       {/* Collapsible Tip Trajectory & Synchronized Distance Panel */}
       <TipTrajectoryPanel
