@@ -77,9 +77,9 @@ export function TrigSpinMode() {
   const density = ((primeCount / n) * 100).toFixed(1);
 
   return (
-    <div className="flex-1 flex overflow-hidden relative">
+    <div className="flex-1 flex flex-col md:flex-row overflow-hidden relative">
       {/* Side Panel */}
-      <aside className="w-80 shrink-0 bg-zinc-950/80 border-r border-zinc-800/80 flex flex-col overflow-y-auto">
+      <aside className="w-full max-h-[32%] md:max-h-none md:w-80 shrink-0 bg-zinc-950/80 border-r border-zinc-800/80 flex flex-col overflow-y-auto">
         {/* N input */}
         <div className="p-4 border-b border-zinc-800/60">
           <label className="text-[11px] font-mono uppercase tracking-wider text-zinc-400 block mb-2 font-medium">
@@ -310,7 +310,7 @@ export function TrigSpinMode() {
         </div>
 
         {/* Bottom Legend */}
-        <div className="absolute bottom-4 left-4 px-3.5 py-2 rounded-xl bg-zinc-900/80 backdrop-blur border border-zinc-800 flex items-center gap-4 text-xs font-mono">
+        <div className="absolute bottom-4 left-4 max-w-[90%] flex-wrap px-3.5 py-2 rounded-xl bg-zinc-900/80 backdrop-blur border border-zinc-800 flex items-center gap-4 text-xs font-mono">
           <div className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow"></span>
             <span className="text-zinc-300">Primo</span>

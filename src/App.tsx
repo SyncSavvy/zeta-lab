@@ -19,9 +19,9 @@ const PrimeObservatoryEnv = React.lazy(() =>
     default: m.PrimeObservatoryEnv,
   }))
 );
-const TrigSpinMode = React.lazy(() =>
-  import("./components/TrigSpinMode").then((m) => ({
-    default: m.TrigSpinMode,
+const TrigWorkspace = React.lazy(() =>
+  import("./components/TrigWorkspace").then((m) => ({
+    default: m.TrigWorkspace,
   }))
 );
 const ResearchLabEnv = React.lazy(() =>
@@ -50,8 +50,12 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
 ];
 
 const WorkspaceShell: React.FC = () => {
-  const { env, setEnv, lang, setLang, computeMetrics, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep } = useObservatory();
+  const { env, setEnv, pointerSource, lang, setLang, computeMetrics, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep } = useObservatory();
 
+  const keepArithmetic = React.useRef(false);
+  React.useLayoutEffect(() => {
+    if (env !== "trigonometry") keepArithmetic.current = env === "arithmetic";
+  }, [env]);
   useEffect(() => {
     const openLink = () => {
       let [section, query] = window.location.hash.split("?");
@@ -186,9 +190,11 @@ const WorkspaceShell: React.FC = () => {
           }
         >
           {env === "observatory" && <ComplexObservatoryEnv />}
-          {env === "arithmetic" && <ArithmeticGeometryEnv />}
+          {(env === "arithmetic" || (env === "trigonometry" && keepArithmetic.current && pointerSource?.origin==="arithmetic")) && (
+            <div style={{display:env==="arithmetic"?"contents":"none"}}><ArithmeticGeometryEnv /></div>
+          )}
           {env === "primes" && <PrimeObservatoryEnv />}
-          {env === "trigonometry" && <TrigSpinMode />}
+          {env === "trigonometry" && <TrigWorkspace />}
           {env === "research" && <ResearchLabEnv />}
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}

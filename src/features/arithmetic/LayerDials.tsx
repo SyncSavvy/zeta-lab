@@ -1,6 +1,7 @@
 import { ContinuousLayers } from "./ContinuousLayers";
 import { useState, useEffect } from "react";
-import { MathView } from "../../components/MathView";
+import { LayerFormula } from "./LayerFormula";
+import { useObservatory } from "../../state/ObservatoryContext";
 import { layerDials } from "../../math/layerRotation";
 import { LayerOrbitalPaths } from "./LayerOrbitalPaths";
 
@@ -26,7 +27,7 @@ export function LayerDials({
   const [draft, setDraft] = useState<string | null>(null);
   const [invalidDraft, setInvalidDraft] = useState(false);
   const { dials, re, im } = layerDials(n);
-  const partialSum = dials.reduce((sum, { a }) => sum + 1 / (a * a), 0);
+  const {inspectPointers}=useObservatory();
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const step = (dir: number) =>
     n < start || n > end
@@ -141,29 +142,7 @@ export function LayerDials({
           {t("Soma unitária", "Unit sum")} Σ iᵏ = {re} {im < 0 ? "−" : "+"}{" "}
           {Math.abs(im)}i
         </span>
-        <details className="ml-auto max-w-full rounded-lg border border-cyan-900/60 bg-[#090e18] px-3 py-2">
-          <summary className="cursor-pointer text-cyan-200">
-            <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-2 align-middle text-sm">
-              <MathView math="\theta_a(n)=\dfrac{\pi}{2a}(n-a^2)" />
-              <MathView math="\dfrac{\omega_a}{\omega_1}=\dfrac{1}{a}" />
-              <span className="text-amber-200">ζ(2)</span>
-            </span>
-          </summary>
-          <div className="mt-2 max-w-xs space-y-2 border-t border-slate-800 pt-2">
-            <p>{t(
-              "A fase contínua coincide com a seta nas células ocupadas. Entre elas, a seta mantém a última fase.",
-              "Continuous phase matches the arrow at occupied cells. Between them, the arrow holds its last phase."
-            )}</p>
-            <MathView className="text-sm text-cyan-200" math="\sum_{a=1}^{\infty}\left(\frac{\omega_a}{\omega_1}\right)^2=\sum_{a=1}^{\infty}\frac{1}{a^2}=\zeta(2)=\frac{\pi^2}{6}" />
-            <p>
-              {t("Soma parcial de todas as camadas nascidas", "Partial sum over all layers born")}
-              {" (1 ≤ a ≤ "}{dials.length}{") "}
-              <strong className="font-mono text-amber-200">
-                ≈ {partialSum.toFixed(6).replace(".", en ? "." : ",")}
-              </strong>
-            </p>
-          </div>
-        </details>
+        <LayerFormula en={en} count={dials.length} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <label className="flex flex-1 min-w-[160px] items-center gap-2 font-mono text-slate-400">
@@ -185,6 +164,11 @@ export function LayerDials({
       </div>
       <LayerOrbitalPaths naturalPath={naturalPath} setNaturalPath={setNaturalPath}
         onSelect={k => { setPlay(false); resetDraft(); go(k); }} dials={dials} en={en} animate={play} duration={600 / speed} />
+      <button type="button" className="rounded-md border border-cyan-800 px-3 py-2 text-cyan-200 cursor-pointer"
+        onClick={()=>{
+          setPlay(false);
+          inspectPointers({origin:"arithmetic",index:0,entries:dials.map(d=>({label:"n = "+n+" · a = "+d.a,angle:(d.k%4)*Math.PI/2}))});
+        }}>{t("Trigonometria dos ponteiros","Pointer trigonometry")} →</button>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-1.5 max-h-64 overflow-y-auto">
         {dials.map((d) => {
           const k = d.k;

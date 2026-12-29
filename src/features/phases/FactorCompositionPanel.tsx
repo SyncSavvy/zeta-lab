@@ -149,7 +149,7 @@ export const FactorCompositionPanel: React.FC<FactorCompositionPanelProps> = ({
             onClick={() => onOpenInTrigonometry(activeN)}
             className="px-2 py-1 rounded bg-slate-900 border border-slate-700 text-teal-300 hover:border-teal-400 cursor-pointer"
           >
-            {lang === "pt" ? "Projeções (Trig & Spin) →" : "Projections (Trig & Spin) →"}
+            {lang === "pt" ? "Triângulo da fase →" : "Phase triangle →"}
           </button>
         </div>
       </div>

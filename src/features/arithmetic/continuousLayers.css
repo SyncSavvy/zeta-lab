@@ -207,24 +207,165 @@
     margin: 0;
   }
 }
-.cl-number {
+.clab .cl-head {
+  gap: 8px;
+}
+.cl-stepper,
+.cl-stepper form,
+.cl-stepper label {
   display: flex;
-  justify-content: center;
-  margin: 4px 0 12px;
-}
-.cl-number .geo-number {
-  height: 46px;
+  align-items: center;
+  gap: 7px;
   flex-wrap: nowrap;
-  gap: 0;
-  font: 16px monospace;
+  min-width: 0;
+  font: 600 13px monospace;
 }
-.cl-number .geo-tool {
-  flex: none;
-  width: 44px;
-  min-height: 44px;
+.cl-stepper > button {
+  background: #192536;
+  border-radius: 7px;
+  color: white;
+  font-size: 15px;
+  min-width: 32px;
+  padding: 4px;
+}
+.cl-stepper input[type="text"] {
+  min-width: 0;
+  width: 4.8rem;
+  font: 600 14px monospace;
+  background: #020617;
+  color: white;
+  text-align: center;
+  border-radius: 6px;
+}
+.cl-stepper form button,
+.cl-head .cl-play,
+.cl-triangle .cl-play {
+  background: #113746;
+  color: #b5f4ff;
+  border: 0;
+}
+.cl-speed label:first-child {
+  flex: 1;
+  min-width: 150px;
+}
+.cl-speed input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.cl-speed label {
+  font-size: 12px;
+  color: #a1b4cb;
+}
+.cl-speed select {
+  min-height: 28px;
+  padding: 3px 8px;
+  background: #020617;
+  color: #cffafe;
+}
+.cl-fine summary {
+  cursor: pointer;
+  color: #9cb1cc;
+  width: fit-content;
+  padding: 3px 0;
+}
+.cl-fine[open] .cl-row {
+  margin: 6px 0;
+}
+.cl-columns {
+  background: #090e18;
+  border: 1px solid #233044;
+  border-radius: 10px;
+  padding: 12px;
+  gap: 14px;
+}
+.cl-title {
+  grid-column: 1/-1;
+  font-weight: 600;
+  font-size: 14px;
+  color: white;
+}
+.cl-columns .cl-plot {
   border: 0;
   background: transparent;
+  padding: 0;
 }
-.cl-number .geo-tool:hover {
-  background: #183044;
+.cl-columns .cl-plot strong {
+  font: 12px system-ui;
+  color: white;
+}
+.cl-columns .cl-chain .cl-row:last-of-type,
+.cl-columns .cl-chain strong {
+  color: #fde68a;
+  font: 12px monospace;
+}
+.cl-columns .cl-plot > .cl-row:first-child {
+  min-height: 38px;
+}
+.cl-columns .cl-chain > .cl-row:first-child {
+  flex-wrap: nowrap;
+}
+.cl-triangle {
+  display: grid;
+  gap: 8px;
+}
+.cl-inspect .cl-list {
+  max-height: 380px;
+}
+.cl-inspect .cl-list button {
+  min-height: 36px;
+}
+.clab .cl-inspect .cl-list button[aria-pressed="true"] {
+  background: #0d3040;
+  border-color: #087d96;
+}
+@media (min-width: 1001px) {
+  .cl-inspect .cl-list {
+    grid-row: 1/5;
+  }
+}
+@media (max-width: 640px) {
+  .cl-head h3 {
+    width: 100%;
+  }
+  .cl-stepper {
+    max-width: 100%;
+    gap: 5px;
+  }
+  .cl-stepper form {
+    max-width: calc(100% - 96px);
+    gap: 4px;
+  }
+  .cl-stepper label {
+    flex: 1;
+  }
+  .cl-stepper button {
+    min-width: 42px;
+  }
+  .cl-columns {
+    padding: 8px;
+  }
+  .cl-inspect .cl-list button {
+    min-height: 44px;
+  }
+  .cl-inspect {
+    display: flex;
+    flex-direction: column;
+  }
+  .cl-inspect .cl-list {
+    order: 2;
+    max-height: 210px;
+  }
+  .cl-triangle {
+    order: 3;
+  }
+  .cl-inspect > p {
+    order: 4;
+  }
+  .cl-head details {
+    margin-left: 0;
+  }
+}
+.cl-stepper label {
+  white-space: nowrap;
 }

@@ -19,7 +19,6 @@ interface Props {
   aligned: boolean;
   showDelta: boolean;
   nextColor: string;
-  children: React.ReactNode;
   x: number;
   rows: { a: number; color: string; age: number }[];
   held: LayerDial[];
@@ -35,7 +34,6 @@ export function ContinuousChain({
   moving, setMoving, aligned,
   showDelta,
   nextColor,
-  children,
   x,
   rows,
   held,
@@ -247,7 +245,6 @@ export function ContinuousChain({
           fill="none"
         />
       </svg>
-      {children}
       <div className="cl-row">
         <strong>
           {t("Ponta", "Tip")} ({fmt(chain.re)}, {fmt(chain.im)})
@@ -255,6 +252,7 @@ export function ContinuousChain({
         <span>
           {t("Distância", "Distance")} {fmt(chain.length)}
         </span>
+        <span>{t("Vetores","Vectors")} · {chain.steps.length}</span>
       </div>
       {aligned && (
         <p style={{ color: nextColor }}>

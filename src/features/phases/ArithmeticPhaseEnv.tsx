@@ -115,6 +115,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
     setSelectedPoint,
     pinnedPoints,
     pinPoint,
+    inspectPointers,
     phasesSelectedN,
     setPhasesSelectedN,
     returnOrigin,
@@ -1517,7 +1518,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                 onOpenInArithmetic={sendNumberToArithmetic}
                 onOpenInTrigonometry={(nVal) => {
                   setSelectedNatural(nVal);
-                  setEnv("trigonometry");
+                  inspectPointers({origin:"phases",index:0,entries:[{label:"n = "+nVal+" · t = "+s.im,angle:-s.im*Math.log(nVal)}]});
                 }}
               />
             )}
@@ -1757,7 +1758,7 @@ export const ArithmeticPhaseEnv: React.FC = () => {
                 onOpenInArithmetic={sendNumberToArithmetic}
                 onOpenInTrigonometry={(nVal) => {
                   setSelectedNatural(nVal);
-                  setEnv("trigonometry");
+                  inspectPointers({origin:"phases",index:0,entries:[{label:"n = "+nVal+" · t = "+s.im,angle:-s.im*Math.log(nVal)}]});
                 }}
               />
             </div>

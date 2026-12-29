@@ -1,5 +1,9 @@
 # Changelog — Riemann Zeta Observatory
 
+## Trigonometria dos ponteiros · 2026-12-28
+
+Em Camadas → Arco → Dinâmica contínua, use o contador superior ou expanda Atalhos e ajuste fino. Selecione uma linha para ver as projeções locais. Em Trigonometria & Spin, alterne entre a fase local, a direção dos segmentos e a resultante quando definida. Os triângulos dos divisores e o Círculo de distribuição dos naturais ficam nesse mesmo ambiente. O exemplo x = 12 tem fases locais de 270°, 0° e 90°. Nesses eixos a área é zero.
+
 ## Geometrias comparadas · 2026-12-28
 
 Painel opcional na dinâmica contínua, com energia, Fourier, varredura, modelos auxiliares e exportação. [Protocolo](GEOMETRIAS_COMPARADAS.md).
