@@ -101,6 +101,7 @@ export function ContinuousLayers({
   const [orbitalAngleMode, setOrbitalAngleMode] = useState<OrbitalAngleMode>("own");
   const orbitCamera = useSvgCamera(146);
   const isNormalizedRadius = lengthMode === "normalized_radius" && grid === "integer";
+  const isWeightedLength = lengthMode !== "unit" && grid === "integer";
   const isPerp = grid === "integer" && continuousModel === "perpendicular";
   const aligned = grid === "integer" && continuousModel === "synced";
   const lastColumn = useRef(n);
@@ -189,10 +190,10 @@ export function ContinuousLayers({
   );
   const weightedPendulum = useMemo(
     () =>
-      isNormalizedRadius && isValidZetaSigma(zetaSigma)
-        ? evaluateWeightedPendulum(x, zetaSigma, continuousModel, movingChain)
+      isWeightedLength && isValidZetaSigma(zetaSigma)
+        ? evaluateWeightedPendulum(x, zetaSigma, continuousModel, movingChain, lengthMode)
         : null,
-    [isNormalizedRadius, x, zetaSigma, continuousModel, movingChain]
+    [isWeightedLength, x, zetaSigma, continuousModel, movingChain, lengthMode]
   );
 
   const commitSigma = (raw: string) => {
@@ -712,7 +713,53 @@ export function ContinuousLayers({
           >
             {t("Raio normalizado · ζ(σ)", "Normalized radius · ζ(σ)")}
           </button>
+          <select
+            aria-label={t("Comprimentos geométricos dos triângulos", "Geometric triangle lengths")}
+            value={
+              lengthMode === "unit" || lengthMode === "normalized_radius" ? "" : lengthMode
+            }
+            onChange={(e) => {
+              if (!e.target.value) return;
+              patchContinuousDynamics({
+                lengthMode: e.target.value as typeof lengthMode,
+                grid: "integer",
+              });
+            }}
+            style={{ backgroundColor: "#090f1a", color: "#cbd5e1" }}
+            className="rounded-md border border-slate-700 px-2 py-1 font-mono text-[11px] cursor-pointer"
+          >
+            <option value="" style={{ backgroundColor: "#0b1220", color: "#94a3b8" }}>
+              {t("Geométricos (Triângulos)…", "Geometric (Triangles)…")}
+            </option>
+            <option value="euclidean_radius" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Raio euclidiano R", "Euclidean radius R")}
+            </option>
+            <option value="normalized_euclidean_radius" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Raio normalizado R/x", "Normalized radius R/x")}
+            </option>
+            <option value="base" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Base D = (x/a−a)√2", "Base D = (x/a−a)√2")}
+            </option>
+            <option value="semibase" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Semibase r", "Semibase r")}
+            </option>
+            <option value="height" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Altura h", "Height h")}
+            </option>
+            <option value="normalized_area" style={{ backgroundColor: "#0b1220", color: "#f1f5f9" }}>
+              {t("Área normalizada A/x", "Normalized area A/x")}
+            </option>
+          </select>
         </div>
+
+        {isWeightedLength && !isNormalizedRadius && (
+          <span className="text-[10.5px] font-mono text-amber-200/90">
+            {t(
+              `Modo experimental (${lengthMode}): pondera todas as ${rows.length} camadas nascidas (● indica divisores ocupados de ⌊x⌋ = ${whole}).`,
+              `Experimental mode (${lengthMode}): weights all ${rows.length} born layers (● marks occupied divisors of ⌊x⌋ = ${whole}).`
+            )}
+          </span>
+        )}
 
         {lengthMode === "normalized_radius" && (
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
@@ -1152,7 +1199,7 @@ export function ContinuousLayers({
       </div>
 
       {/* Normalized-Radius Energy E_σ(x) vs ζ(σ) Panel & Chart (Issue #19 / PRL Issue #79) */}
-      {weightedPendulum && (
+      {isNormalizedRadius && weightedPendulum && (
         <NormalizedRadiusEnergyPanel
           pendulum={weightedPendulum}
           en={en}
@@ -1168,7 +1215,7 @@ export function ContinuousLayers({
           color: d.color,
           multiple: d.multiple,
           orbital: d.orbital,
-          mathLength: weightedPendulum?.energy.layers[idx]?.length,
+          mathLength: weightedPendulum?.steps[idx]?.mathLength,
         }))}
         activeLayer={active}
         onSelectLayer={(a) => patchContinuousDynamics({ focusLayer: a })}

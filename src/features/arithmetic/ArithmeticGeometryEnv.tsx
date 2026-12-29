@@ -34,6 +34,7 @@ import { SolutionsCards } from "../../components/SolutionsCards";
 import { PrimeFactorTree } from "../../components/PrimeFactorTree";
 import { Icon, NaturalInput, Tool } from "./GeometryControls";
 import { RadiusExplorer } from "./RadiusExplorer";
+import { SymmetricTrianglesView } from "./SymmetricTrianglesView";
 import "./geometry.css";
 import { MathView } from "../../components/MathView";
 
@@ -56,17 +57,19 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     openPhasesFromArithmetic,
     openTrigonometryFromPointer,
     continuousDynamics,
+    patchContinuousDynamics,
   } = useObservatory();
 
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
-  // Open the original plane by default; only explicit #raios or #camadas links opt in.
-  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers">(() => {
+  // Open the original plane by default; explicit #raios, #camadas or #triangulos links opt in.
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles">(() => {
     if (typeof window === "undefined") return "plane";
     const h = window.location.hash.split("?")[0];
     if (h === "#raios") return "radii";
     if (h === "#camadas") return "layers";
+    if (h === "#triangulos") return "triangles";
     return "plane";
   });
   const en = lang === "en";
@@ -79,10 +82,21 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   useEffect(() => {
     const openGeometry = () => {
       const section = window.location.hash.split("?")[0];
-      if (section === "#raios" || section === "#plano" || section === "#camadas") {
+      if (
+        section === "#raios" ||
+        section === "#plano" ||
+        section === "#camadas" ||
+        section === "#triangulos"
+      ) {
         setActiveTab("geometry2d");
         setEuclideanSubMode(
-          section === "#raios" ? "radii" : section === "#camadas" ? "layers" : "plane"
+          section === "#raios"
+            ? "radii"
+            : section === "#camadas"
+            ? "layers"
+            : section === "#triangulos"
+            ? "triangles"
+            : "plane"
         );
       }
     };
@@ -91,12 +105,19 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   }, []);
   useEffect(() => {
     const section = window.location.hash.split("?")[0];
-    if (section === "#raios" || section === "#plano" || section === "#camadas") {
+    if (
+      section === "#raios" ||
+      section === "#plano" ||
+      section === "#camadas" ||
+      section === "#triangulos"
+    ) {
       const target =
         euclideanSubMode === "radii"
           ? "raios"
           : euclideanSubMode === "layers"
           ? "camadas"
+          : euclideanSubMode === "triangles"
+          ? "triangulos"
           : "plano";
       const params = new URLSearchParams(window.location.hash.split("?")[1]);
       const mode = target === "camadas" && params.get("mode");
@@ -857,6 +878,20 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing}
+                        onClick={() => {
+                          setArithmeticRep("euclidean");
+                          setArithmeticCompareRep(null);
+                          setEuclideanSubMode("triangles");
+                          if (typeof window !== "undefined") {
+                            window.history.replaceState(window.history.state, "", `#triangulos?n=${n}`);
+                          }
+                        }}
+                      >
+                        {en ? "Symmetric Triangles" : "Triângulos simétricos"}
+                      </button>
+                      <button
+                        type="button"
                         aria-pressed={arithmeticRep === "hyperbolic"}
                         onClick={() => {
                           setEuclideanSubMode("plane");
@@ -931,6 +966,49 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         setEuclideanSubMode("plane");
                         setArithmeticRep("interference");
                       }}
+                    />
+                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing ? (
+                    <SymmetricTrianglesView
+                      n={n}
+                      selectedPairIndex={selectedPairIndex}
+                      onSelectNatural={setSelectedNatural}
+                      onSelectPairIndex={setSelectedPairIndex}
+                      onOpenInPendulums={(lengthMode, layerA) => {
+                        patchContinuousDynamics({
+                          x: Math.max(1, Math.min(1000, n)),
+                          playing: false,
+                          grid: "integer",
+                          lengthMode,
+                          focusLayer: layerA,
+                        });
+                        if (typeof window !== "undefined") {
+                          window.history.replaceState(
+                            window.history.state,
+                            "",
+                            `#camadas?n=${n}&path=continuous`
+                          );
+                        }
+                        setEuclideanSubMode("layers");
+                      }}
+                      onOpenInLayers={(displayMode, layerA) => {
+                        const pair = getCanonicalDivisorPairs(n).find((p) => p.d === layerA);
+                        if (pair) setSelectedPairIndex(pair.index);
+                        if (typeof window !== "undefined") {
+                          window.history.replaceState(
+                            window.history.state,
+                            "",
+                            `#camadas?n=${n}&mode=${encodeURIComponent(displayMode)}`
+                          );
+                        }
+                        setEuclideanSubMode("layers");
+                      }}
+                      onOpenInRadii={() => {
+                        if (typeof window !== "undefined") {
+                          window.history.replaceState(window.history.state, "", `#raios?n=${n}`);
+                        }
+                        setEuclideanSubMode("radii");
+                      }}
+                      en={en}
                     />
                   ) : arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing ? (
                     <ArithmeticLayersView

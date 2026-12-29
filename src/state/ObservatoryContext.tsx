@@ -59,7 +59,15 @@ export interface ReturnOriginSnapshot {
 }
 
 export type ContinuousMotionModel = "harmonic" | "synced" | "perpendicular";
-export type ContinuousLengthMode = "unit" | "normalized_radius";
+export type ContinuousLengthMode =
+  | "unit"
+  | "normalized_radius"
+  | "euclidean_radius"
+  | "normalized_euclidean_radius"
+  | "base"
+  | "semibase"
+  | "height"
+  | "normalized_area";
 
 export interface ZetaPendulumOrigin {
   fromEnv: "arithmetic";
@@ -106,7 +114,7 @@ export interface TrigOriginContext {
   fromEnv: WorkspaceEnv;
   hash: string;
   arithmeticRep: ArithmeticRepresentation;
-  euclideanSubMode?: "plane" | "radii" | "layers";
+  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles";
   layersContinuous?: boolean;
   selectedNatural: number;
   continuousX: number;

@@ -1,5 +1,14 @@
 # Changelog — Riemann Zeta Observatory
 
+## [3.6.0] — 2026-12-28
+### Added
+- **Symmetric Triangles (`Triângulos simétricos`, `#triangulos` — `src/math/symmetricTriangles.ts`, `SymmetricTrianglesView.tsx`, `SymmetricTrianglesInspector.tsx`):**
+  - Interactive 1:1 visualization of nested isosceles triangles $O=(0,0), A=(a,b), B=(b,a)$ for all complementary divisor pairs $ab=n$ ($a \le b$) inside `Arithmetic Geometry → Geometria euclidiana`.
+  - Computes and verifies exact simplified & decimal sides $R=\sqrt{a^2+b^2}$, base $D=(b-a)\sqrt{2}$, semibase $r=(b-a)/\sqrt{2}$, height $h=(a+b)/\sqrt{2}$, midpoint $M$, area $A=(b^2-a^2)/2$, perimeter $P$, apex angle $\theta=\arccos(2n/(a^2+b^2))$, hyperbolic phase $u=\ln(b/a)$, inradius/circumradius (with clean degenerate handling for squares), and all 7 elementary/hyperbolic identities in KaTeX.
+  - 17 independent layer toggles (fill, outlines, hyperbola, diagonal, bases, semibases, altitudes, midpoints, radii, origin circles, diagonal circles from `Raios`, apex angles, vertex coordinates, segment values, individual areas, disjoint consecutive regions via `evenodd`, and grid/axes), opacity control, 1:1 cursor-centered wheel/pinch zoom & pan, triangle isolation (single/pair), animation, and SVG/PNG export.
+  - Special mathematical classifications: Pythagorean divisor triangles ($a^2+b^2=c^2$, e.g. $n=48, (6,8)$), integer $\sqrt{2}$-multiple sides ($a^2+b^2=2m^2$) distinguished from negative Pell cases ($a=1, n^2-2m^2=-1$, e.g. $n=7, 41, 239$) with altitude half-decomposition, and degenerate square collapse ($a=b$).
+  - Synchronized area/region panel distinguishing overlapping individual area sum $S(n)=\sum A_i$ from geometric union area $A_1$, comparative mode ($n_1$ vs $n_2$ with $\div\sqrt{n}$ normalization and shared invariant detection, highlighting `60=5×12` vs `120=8×15`), and direct transport to Continuous Dynamics pendulums (`Explorar nos pêndulos`) with experimental geometric arrow lengths (`R`, `R/x`, `D`, `r`, `h`, `A/x`) reusing `evaluateWeightedPendulum`.
+
 ## [3.5.0] — 2026-12-28
 ### Added
 - **Centralized Trigonometry & Spin Laboratory (`src/math/trigonometryLab.ts`, `src/features/trigonometry/`):**

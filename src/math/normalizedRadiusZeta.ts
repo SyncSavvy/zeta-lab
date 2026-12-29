@@ -32,10 +32,40 @@ import {
 } from "./perpendicularFrames";
 import type { ContinuousMotionModel } from "../state/ObservatoryContext";
 
-export type ContinuousLengthMode = "unit" | "normalized_radius";
+export type ContinuousLengthMode =
+  | "unit"
+  | "normalized_radius"
+  | "euclidean_radius"
+  | "normalized_euclidean_radius"
+  | "base"
+  | "semibase"
+  | "height"
+  | "normalized_area";
 
 export const DEFAULT_ZETA_SIGMA = 2;
 export const ZETA_SIGMA_PRESETS = [2, 3, 4, 5, 6] as const;
+
+/**
+ * Computes the experimental geometric arrow length for layer a at time x
+ * (reused by Continuous Dynamics without duplicating path calculations).
+ */
+export function geometricLayerLength(
+  a: number,
+  x: number,
+  mode: ContinuousLengthMode,
+  sigma: number
+): number {
+  if (mode === "unit") return 1;
+  if (mode === "normalized_radius") return normalizedRadiusLength(a, x, sigma);
+  const b = x / a;
+  if (mode === "euclidean_radius") return Math.hypot(a, b);
+  if (mode === "normalized_euclidean_radius") return Math.hypot(1 / a, a / x);
+  if (mode === "base") return Math.max(0, b - a) * Math.SQRT2;
+  if (mode === "semibase") return Math.max(0, b - a) / Math.SQRT2;
+  if (mode === "height") return (a + b) / Math.SQRT2;
+  // normalized_area: A / x = ((x/a)^2 - a^2) / (2x)
+  return Math.max(0, (b * b - a * a) / (2 * x));
+}
 
 export function isValidZetaSigma(sigma: number): boolean {
   return typeof sigma === "number" && Number.isFinite(sigma) && sigma > 1;
@@ -259,14 +289,15 @@ export interface WeightedPendulumState {
 
 /**
  * Reuses the existing orientation paths (perpendicular, harmonic, synced) on the
- * integer layer grid 1..floor(sqrt(x)) and weights each segment by L_{a,σ}(x)
- * BEFORE summing. Reference Zero is NEVER included in the sum.
+ * integer layer grid 1..floor(sqrt(x)) and weights each segment by the selected
+ * mathematical length BEFORE summing. Reference Zero is NEVER included in the sum.
  */
 export function evaluateWeightedPendulum(
   xInput: number,
   sigma: number,
   model: ContinuousMotionModel,
-  movingChain = true
+  movingChain = true,
+  lengthMode: ContinuousLengthMode = "normalized_radius"
 ): WeightedPendulumState {
   const x = Math.max(1, xInput);
   const energy = evaluateNormalizedRadiusEnergy(x, sigma);
@@ -279,8 +310,13 @@ export function evaluateWeightedPendulum(
     const sys = evaluatePerpendicularSystem(x);
     sys.steps.forEach((st, idx) => {
       const term = energy.layers[idx];
-      const mathLength = term ? term.length : 1;
-      const q = term ? term.q : 1;
+      const mathLength =
+        lengthMode === "normalized_radius"
+          ? term
+            ? term.length
+            : 1
+          : geometricLayerLength(st.a, x, lengthMode, sigma);
+      const q = term ? term.q : normalizedRadiusQ(st.a, x);
       const vx = st.vx * mathLength;
       const vy = st.vy * mathLength;
       const from = { x: re, y: im };
@@ -309,8 +345,13 @@ export function evaluateWeightedPendulum(
       const ux = Math.cos(theta);
       const uy = Math.sin(theta);
       const term = energy.layers[idx];
-      const mathLength = term ? term.length : 1;
-      const q = term ? term.q : 1;
+      const mathLength =
+        lengthMode === "normalized_radius"
+          ? term
+            ? term.length
+            : 1
+          : geometricLayerLength(a, x, lengthMode, sigma);
+      const q = term ? term.q : normalizedRadiusQ(a, x);
       const vx = ux * mathLength;
       const vy = uy * mathLength;
       const from = { x: re, y: im };
