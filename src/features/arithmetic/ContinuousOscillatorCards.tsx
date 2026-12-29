@@ -10,6 +10,7 @@ export interface ContinuousOscillatorCardItem {
   color: string;
   multiple: boolean;
   orbital: OrbitalDisplayValues;
+  mathLength?: number;
 }
 
 interface ContinuousOscillatorCardsProps {
@@ -64,7 +65,7 @@ export const ContinuousOscillatorCards: React.FC<ContinuousOscillatorCardsProps>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-2 max-h-80 overflow-y-auto pr-0.5">
-        {items.map(({ a, color, multiple, orbital }) => {
+        {items.map(({ a, color, multiple, orbital, mathLength }) => {
           const selected = activeLayer === a;
           const r = 26;
           const angle = orbital.displayAngleRad;
@@ -144,6 +145,11 @@ export const ContinuousOscillatorCards: React.FC<ContinuousOscillatorCardsProps>
                   <span>T={fmt(orbital.ownPeriod, en, 2)}</span>
                   <span>x₀={fmt(orbital.birthX, en, 2)}</span>
                 </div>
+                {mathLength !== undefined && (
+                  <div className="text-center text-cyan-300 font-semibold">
+                    L={fmt(mathLength, en, 4)}
+                  </div>
+                )}
               </div>
             </button>
           );

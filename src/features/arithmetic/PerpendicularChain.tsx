@@ -7,6 +7,10 @@ import {
 import { getContinuousLayerColor } from "../../math/trigonometryLab";
 import { Arrow } from "./LayerOrbitalPaths";
 import { SvgZoomToolbar, useSvgCamera } from "./useSvgCamera";
+import {
+  evaluateWeightedPendulum,
+  type WeightedPendulumState,
+} from "../../math/normalizedRadiusZeta";
 import type { PerpendicularOverlayFlags } from "../../state/ObservatoryContext";
 
 interface PerpendicularChainProps {
@@ -17,6 +21,7 @@ interface PerpendicularChainProps {
   trail: boolean;
   overlays: PerpendicularOverlayFlags;
   en: boolean;
+  weightedPendulum?: WeightedPendulumState | null;
 }
 
 const fmt = (v: number, digits = 3) => {
@@ -38,14 +43,16 @@ export function PerpendicularChain({
   trail,
   overlays,
   en,
+  weightedPendulum = null,
 }: PerpendicularChainProps) {
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const camera = useSvgCamera(146);
   const [lockedExtent, setLockedExtent] = useState<number | null>(null);
+  const isWeighted = Boolean(weightedPendulum && weightedPendulum.energy.valid);
 
   const comparison = useMemo(
-    () => (overlays.compareOriginal ? comparePerpendicularWithOriginal(x, true) : null),
-    [overlays.compareOriginal, x]
+    () => (overlays.compareOriginal && !isWeighted ? comparePerpendicularWithOriginal(x, true) : null),
+    [overlays.compareOriginal, isWeighted, x]
   );
 
   // Tip trajectory trail since last birth (never connect across square jump)
@@ -57,15 +64,26 @@ export function PerpendicularChain({
   const history = useMemo(() => {
     if (!trail || span <= 1e-5) return [];
     return Array.from({ length: 33 }, (_, i) => {
-      const s = evaluatePerpendicularSystem(x - (span * i) / 32);
+      const xv = x - (span * i) / 32;
+      if (isWeighted && weightedPendulum) {
+        const w = evaluateWeightedPendulum(xv, weightedPendulum.sigma, "perpendicular", true);
+        return { x: w.re, y: w.im };
+      }
+      const s = evaluatePerpendicularSystem(xv);
       return { x: s.re, y: s.im };
     });
-  }, [trail, span, x]);
+  }, [trail, span, x, isWeighted, weightedPendulum]);
 
-  // Fit bounds smoothly over perpendicular chain, optional zero ref, optional original comparison, and trail
+  const tipWorld = isWeighted && weightedPendulum
+    ? { x: weightedPendulum.re, y: weightedPendulum.im }
+    : { x: sys.re, y: sys.im };
+
+  // Fit bounds smoothly over active chain (weighted or unit), optional zero ref, optional comparison, and trail
   const vertices: { x: number; y: number }[] = [
     { x: 0, y: 0 },
-    ...sys.steps.map((s) => s.to),
+    ...(isWeighted && weightedPendulum
+      ? weightedPendulum.steps.map((s) => s.to)
+      : sys.steps.map((s) => s.to)),
     ...history,
   ];
   if (overlays.showZeroRef) vertices.push(sys.referenceZero.to);
@@ -74,7 +92,7 @@ export function PerpendicularChain({
   }
 
   const autoExtent = Math.max(
-    2,
+    isWeighted ? 1.2 : 2,
     ...vertices.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y)))
   );
 
@@ -93,7 +111,7 @@ export function PerpendicularChain({
     y: -py * scale,
   });
 
-  const tip = screen({ x: sys.re, y: sys.im });
+  const tip = screen(tipWorld);
 
   // Track tip automatically while preserving exact zoom when followTip is active
   useEffect(() => {
@@ -363,17 +381,19 @@ export function PerpendicularChain({
 
         {/* Perpendicular Chain Steps + Geometric Overlays */}
         {sys.steps.map((st, idx) => {
-          const from = screen(st.from);
-          const to = screen(st.to);
+          const wStep = isWeighted && weightedPendulum ? weightedPendulum.steps[idx] : null;
+          const from = screen(wStep ? wStep.from : st.from);
+          const to = screen(wStep ? wStep.to : st.to);
           const color = getContinuousLayerColor(st.a);
           const isSelected = active === st.a;
           const prevStep = idx > 0 ? sys.steps[idx - 1] : null;
           const prevVx = prevStep ? prevStep.vx : sys.referenceZero.vx;
           const prevVy = prevStep ? prevStep.vy : sys.referenceZero.vy;
           const showJointDecor = idx > 0 || overlays.showZeroRef;
-          const localAxisLen = Math.min(28, scale * 0.48);
-          const arcR = Math.min(20, scale * 0.34);
-          const sqLen = Math.min(10, scale * 0.2);
+          const segPxLen = Math.hypot(to.x - from.x, to.y - from.y);
+          const localAxisLen = Math.min(28, Math.max(10, segPxLen * 0.48));
+          const arcR = Math.min(20, Math.max(7, segPxLen * 0.34));
+          const sqLen = Math.min(10, Math.max(4, segPxLen * 0.22));
 
           // Birth zero direction for layer a is inheritedAngleRad + π/2
           const birthZeroAngle = st.inheritedAngleRad + Math.PI / 2;
@@ -387,6 +407,7 @@ export function PerpendicularChain({
             >
               <title>
                 a={st.a} · φ={degStr(st.ownPhasePrincipalRad)} · Θ={degStr(st.absolutePrincipalRad)}
+                {wStep ? ` · L=${fmt(wStep.mathLength, 5)} (q=${fmt(wStep.q, 5)})` : " · L=1"}
               </title>
 
               {/* Local Reference Frame (predecessor direction + perpendicular birth zero) */}
@@ -566,15 +587,27 @@ export function PerpendicularChain({
       {/* Unified metrics footer matching Discrete & Continuous chains */}
       <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200 text-[11.5px]">
         <span>
-          {t("Ponta", "Tip")} = ({fmt(sys.re)}, {fmt(sys.im)})
+          {isWeighted ? "P_σ" : t("Ponta", "Tip")} = ({fmt(tipWorld.x)}, {fmt(tipWorld.y)})
         </span>
         <span>
-          {t("Distância", "Distance")} = {fmt(sys.length)}
+          {isWeighted && weightedPendulum
+            ? `|P_σ| = ${fmt(weightedPendulum.tipDistance)} · |P_σ|² = ${fmt(weightedPendulum.tipDistanceSq)}`
+            : `${t("Distância", "Distance")} = ${fmt(sys.length)}`}
         </span>
         <span>
           {t("Vetores", "Vectors")}: {sys.steps.length}
         </span>
       </div>
+      {isWeighted && weightedPendulum && (
+        <div className="flex flex-wrap justify-between gap-2 font-mono text-[10px] text-slate-400">
+          <span>
+            {t("Escala visual:", "Visual scale:")} 1 u = {fmt(scale * camera.cam.zoom, 1)} u SVG ({t("distinta de L_a", "distinct from L_a")})
+          </span>
+          <span className="text-cyan-300">
+            E_σ = Σ L² = {fmt(weightedPendulum.energy.energyE, 6)}
+          </span>
+        </div>
+      )}
 
       {/* Fresh perpendicular birth highlight banner */}
       {newlyBorn.length > 0 && (

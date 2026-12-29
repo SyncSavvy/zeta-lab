@@ -20,6 +20,10 @@ import {
   xiRaw,
   zetaRaw,
 } from "../../math/specialFunctions";
+import {
+  evaluateNormalizedRadiusEnergy,
+  isRealZetaDomainPoint,
+} from "../../math/normalizedRadiusZeta";
 import { MathView } from "../../components/MathView";
 
 interface ComplexInspectorPanelProps {
@@ -55,6 +59,9 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
     removePinnedPoint,
     flyToComplex,
     openPhasesFromObservatory,
+    continuousDynamics,
+    zetaPendulumOrigin,
+    openPendulumFromObservatory,
   } = useObservatory();
 
   const [useHover, setUseHover] = useState(false);
@@ -93,6 +100,24 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
       stripPos,
     };
   }, [activeFunction, s]);
+
+  // Normalized-radius pendulum bridge comparison (real axis σ > 1, Im(s) = 0 ONLY)
+  const pendulumBridge = useMemo(() => {
+    const isRealDomain = isRealZetaDomainPoint(selectedPoint.re, selectedPoint.im);
+    const hasImagPart = Math.abs(selectedPoint.im) > 1e-9;
+    if (!isRealDomain) {
+      return {
+        isRealDomain: false,
+        hasImagPart,
+        evalData: null,
+      };
+    }
+    return {
+      isRealDomain: true,
+      hasImagPart: false,
+      evalData: evaluateNormalizedRadiusEnergy(continuousDynamics.x, selectedPoint.re),
+    };
+  }, [selectedPoint.re, selectedPoint.im, continuousDynamics.x]);
 
   const sAbs = cAbs(s);
   const sArg = cArgSafe(s);
@@ -191,7 +216,7 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
         </div>
       </div>
 
-      <div className="px-3.5 pt-2.5 shrink-0">
+      <div className="px-3.5 pt-2.5 space-y-2 shrink-0">
         <button
           type="button"
           onClick={openPhasesFromObservatory}
@@ -200,6 +225,86 @@ export const ComplexInspectorPanel: React.FC<ComplexInspectorPanelProps> = ({ ho
           <span>{lang === "pt" ? "Ver fases deste ponto" : "View phases of this point"}</span>
           <span>→</span>
         </button>
+
+        {/* Normalized-Radius Pendulums <-> Real-Axis ζ(σ) Bridge Card */}
+        {(activeFunction === "zeta" || zetaPendulumOrigin !== null) && (
+          <div
+            data-testid="inspector-pendulum-bridge"
+            className="rounded-lg border border-teal-500/35 bg-[#0a1320] p-2.5 space-y-2 text-[11px]"
+          >
+            <div className="flex items-center justify-between gap-1.5 font-mono">
+              <span className="text-[10.5px] font-semibold text-teal-200">
+                {lang === "pt"
+                  ? "Pêndulos · Raio normalizado ζ(σ)"
+                  : "Pendulums · Normalized radius ζ(σ)"}
+              </span>
+              <span className="text-[10px] text-slate-400">
+                x = {Number(continuousDynamics.x.toFixed(3))}
+              </span>
+            </div>
+
+            {pendulumBridge.isRealDomain && pendulumBridge.evalData ? (
+              <>
+                <div className="bg-slate-950/70 border border-slate-800/90 rounded-md p-2 space-y-1 font-mono text-[10.5px] tabular-nums">
+                  <Row
+                    label={`E_${Number(selectedPoint.re.toFixed(4))}(x)`}
+                    value={pendulumBridge.evalData.energyE.toFixed(8)}
+                    accent="text-cyan-300 font-semibold"
+                  />
+                  <Row
+                    label={`ζ(${Number(selectedPoint.re.toFixed(4))})`}
+                    value={pendulumBridge.evalData.zetaRef.toFixed(8)}
+                    accent="text-teal-300 font-semibold"
+                  />
+                  <Row
+                    label={lang === "pt" ? "Erro |E − ζ|" : "Abs |E − ζ|"}
+                    value={`${pendulumBridge.evalData.absError.toFixed(6)} (${(
+                      pendulumBridge.evalData.relError * 100
+                    ).toFixed(3)}%)`}
+                    accent="text-amber-300"
+                  />
+                  <Row
+                    label={lang === "pt" ? "Camadas ativas" : "Active layers"}
+                    value={`${pendulumBridge.evalData.layerCount} (a = 1…${pendulumBridge.evalData.layerCount})`}
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="explore-in-pendulums-btn"
+                  onClick={() => openPendulumFromObservatory(selectedPoint.re)}
+                  className="w-full py-1.5 px-2.5 rounded-md bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/45 text-[11px] font-mono font-semibold flex items-center justify-between cursor-pointer transition"
+                >
+                  <span>← {lang === "pt" ? "Explorar nos pêndulos" : "Explore in pendulums"}</span>
+                  <span>σ = {Number(selectedPoint.re.toFixed(4))}</span>
+                </button>
+              </>
+            ) : (
+              <div className="space-y-1.5 text-[10.5px] text-slate-400 leading-relaxed">
+                <p>
+                  {pendulumBridge.hasImagPart
+                    ? lang === "pt"
+                      ? `Ponto complexo (Im = ${selectedPoint.im.toFixed(4)} ≠ 0): a convergência E_σ(x) → ζ(σ) aplica-se apenas no eixo real (t = 0, σ > 1). A parte imaginária não é descartada automaticamente.`
+                      : `Complex point (Im = ${selectedPoint.im.toFixed(4)} ≠ 0): E_σ(x) → ζ(σ) applies only on the real axis (t = 0, σ > 1). Imaginary part is never silently dropped.`
+                    : lang === "pt"
+                    ? `Domínio fora de σ > 1 (σ = ${selectedPoint.re.toFixed(4)}): para σ ≤ 1 a série Σ q_a^σ diverge e não converge a ζ(σ).`
+                    : `Outside σ > 1 domain (σ = ${selectedPoint.re.toFixed(4)}): for σ ≤ 1 the sum Σ q_a^σ diverges.`}
+                </p>
+                {zetaPendulumOrigin && (
+                  <button
+                    type="button"
+                    onClick={() => openPendulumFromObservatory(zetaPendulumOrigin.sigma)}
+                    className="w-full py-1 px-2 rounded-md bg-slate-900 hover:bg-slate-800 text-cyan-200 border border-slate-700 font-mono text-[10.5px] cursor-pointer transition"
+                  >
+                    ←{" "}
+                    {lang === "pt"
+                      ? `Voltar aos pêndulos (σ = ${Number(zetaPendulumOrigin.sigma.toFixed(4))})`
+                      : `Back to pendulums (σ = ${Number(zetaPendulumOrigin.sigma.toFixed(4))})`}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="p-3.5 space-y-3.5 flex-1">

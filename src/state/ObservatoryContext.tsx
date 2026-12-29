@@ -59,6 +59,18 @@ export interface ReturnOriginSnapshot {
 }
 
 export type ContinuousMotionModel = "harmonic" | "synced" | "perpendicular";
+export type ContinuousLengthMode = "unit" | "normalized_radius";
+
+export interface ZetaPendulumOrigin {
+  fromEnv: "arithmetic";
+  hash: string;
+  arithmeticRep: ArithmeticRepresentation;
+  selectedNatural: number;
+  x: number;
+  sigma: number;
+  continuousModel: ContinuousMotionModel;
+  focusLayer: number;
+}
 
 export interface PerpendicularOverlayFlags {
   showZeroRef: boolean;
@@ -78,6 +90,8 @@ export interface ContinuousDynamicsSharedState {
   grid: ContinuousGrid;
   resolution: number;
   continuousModel: ContinuousMotionModel;
+  lengthMode: ContinuousLengthMode;
+  zetaSigma: number;
   lockTurns: boolean;
   showDelta: boolean;
   trail: boolean;
@@ -299,6 +313,12 @@ interface ObservatoryContextValue {
   ) => void;
   returnFromTrigonometry: () => void;
 
+  // Normalized-Radius Pendulum <-> Complex Observatory ζ(σ) bidirectional bridge
+  zetaPendulumOrigin: ZetaPendulumOrigin | null;
+  openZetaGraphFromPendulum: (sigma: number) => void;
+  openPendulumFromObservatory: (sigma: number) => void;
+  clearZetaPendulumOrigin: () => void;
+
   // Cross-environment bridges & return preservation
   returnOrigin: ReturnOriginSnapshot | null;
   openPhasesFromObservatory: () => void;
@@ -389,6 +409,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       : DEFAULT_CAMERA
   );
   const hasFittedInitialSurfaceRef = useRef(false);
+  const pendingInitialRegionRef = useRef<{ region: ComplexViewport; margin: number } | null>(null);
 
   // Bounded view history for Back / Forward navigation
   const [history, setHistory] = useState<{ stack: ComplexCameraState[]; index: number }>({
@@ -449,6 +470,8 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     grid: "integer",
     resolution: 2,
     continuousModel: "harmonic",
+    lengthMode: "unit",
+    zetaSigma: 2,
     lockTurns: false,
     showDelta: false,
     trail: true,
@@ -467,6 +490,8 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       compareOriginal: false,
     },
   });
+
+  const [zetaPendulumOrigin, setZetaPendulumOrigin] = useState<ZetaPendulumOrigin | null>(null);
 
   const [trigLab, setTrigLab] = useState<TrigLabSharedState>({
     source: "continuous_dynamics",
@@ -658,10 +683,15 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       return metrics;
     });
-    // On the very first real canvas measurement, fit initial ρ₁ explore region cleanly
+    // On the very first real canvas measurement, fit pending target region (e.g. from pendulum bridge) or default ρ₁
     if (!hasFittedInitialSurfaceRef.current && metrics.width > 40 && metrics.height > 40) {
       hasFittedInitialSurfaceRef.current = true;
-      const fitted = fitRegionConformal(DEFAULT_EXPLORE_REGION, metrics, 1.06);
+      const target = pendingInitialRegionRef.current ?? {
+        region: DEFAULT_EXPLORE_REGION,
+        margin: 1.06,
+      };
+      pendingInitialRegionRef.current = null;
+      const fitted = fitRegionConformal(target.region, metrics, target.margin);
       setCameraState((prev) =>
         prev.kind === "free" ? convertCameraKind(fitted, "free") : fitted
       );
@@ -892,6 +922,86 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     [setSelectedNatural]
   );
 
+  // Open main Complex Observatory ζ graph framed cleanly at real point s = σ + 0i (σ > 1)
+  const openZetaGraphFromPendulum = useCallback(
+    (sigma: number) => {
+      if (!Number.isFinite(sigma) || sigma <= 1) return;
+      const currentHash =
+        typeof window !== "undefined" && window.location.hash.startsWith("#camadas")
+          ? window.location.hash
+          : `#camadas?n=${Math.max(1, Math.floor(continuousDynamics.x))}&path=continuous`;
+      setZetaPendulumOrigin({
+        fromEnv: "arithmetic",
+        hash: currentHash,
+        arithmeticRep,
+        selectedNatural,
+        x: continuousDynamics.x,
+        sigma,
+        continuousModel: continuousDynamics.continuousModel,
+        focusLayer: continuousDynamics.focusLayer,
+      });
+
+      // Reuse setActiveFunction("zeta", false) so NO default preset overwrites s = (σ, 0)
+      setActiveFunction("zeta", false);
+      setSelectedPoint({ re: sigma, im: 0 });
+
+      const halfRe = Math.max(2.2, Math.min(5, sigma * 0.45));
+      const region: ComplexViewport = {
+        reMin: Math.min(0.4, sigma - halfRe),
+        reMax: sigma + halfRe,
+        imMin: -2.6,
+        imMax: 2.6,
+      };
+      if (!hasFittedInitialSurfaceRef.current) {
+        pendingInitialRegionRef.current = { region, margin: 1.06 };
+      }
+      fitRegion(region, { margin: 1.06, pushHistory: true });
+      setInspectorOpen(true);
+      setEnv("observatory");
+    },
+    [
+      continuousDynamics.x,
+      continuousDynamics.continuousModel,
+      continuousDynamics.focusLayer,
+      arithmeticRep,
+      selectedNatural,
+      setActiveFunction,
+      fitRegion,
+    ]
+  );
+
+  // Return / explore real point σ > 1 in Continuous Dynamics normalized-radius pendulums
+  // Preserves x, continuousModel, focusLayer, and Observatory camera (no sync loop!)
+  const openPendulumFromObservatory = useCallback(
+    (sigma: number) => {
+      if (!Number.isFinite(sigma) || sigma <= 1) return;
+      const targetX = continuousDynamics.x;
+      const targetNat = Math.max(1, Math.floor(targetX));
+      setContinuousDynamics((prev) => ({
+        ...prev,
+        playing: false,
+        grid: "integer",
+        lengthMode: "normalized_radius",
+        zetaSigma: sigma,
+      }));
+      setArithmeticRep("euclidean");
+      setSelectedNaturalState(targetNat);
+      if (typeof window !== "undefined") {
+        const preservedHash =
+          zetaPendulumOrigin?.hash && zetaPendulumOrigin.hash.includes("path=continuous")
+            ? zetaPendulumOrigin.hash
+            : `#camadas?n=${targetNat}&path=continuous`;
+        window.history.replaceState(window.history.state, "", preservedHash);
+      }
+      setEnv("arithmetic");
+    },
+    [continuousDynamics.x, zetaPendulumOrigin]
+  );
+
+  const clearZetaPendulumOrigin = useCallback(() => {
+    setZetaPendulumOrigin(null);
+  }, []);
+
   const saveExperiment = useCallback((exp: ResearchExperiment) => {
     setExperiments((prev) => {
       const idx = prev.findIndex((e) => e.id === exp.id);
@@ -1014,6 +1124,10 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
     patchTrigLab,
     openTrigonometryFromPointer,
     returnFromTrigonometry,
+    zetaPendulumOrigin,
+    openZetaGraphFromPendulum,
+    openPendulumFromObservatory,
+    clearZetaPendulumOrigin,
     returnOrigin,
     openPhasesFromObservatory,
     openPhasesFromArithmetic,

@@ -4,12 +4,18 @@ import { ContinuousChain } from "./ContinuousChain";
 import { PerpendicularChain } from "./PerpendicularChain";
 import { TipTrajectoryPanel } from "./TipTrajectoryPanel";
 import { ContinuousOscillatorCards } from "./ContinuousOscillatorCards";
+import { NormalizedRadiusEnergyPanel } from "./NormalizedRadiusEnergyPanel";
 import { SvgZoomToolbar, useSvgCamera } from "./useSvgCamera";
 import {
   resolvePerpendicularOrbital,
   resolveStandardOrbital,
   type OrbitalAngleMode,
 } from "../../math/continuousOrbitalModes";
+import {
+  evaluateWeightedPendulum,
+  isValidZetaSigma,
+  ZETA_SIGMA_PRESETS,
+} from "../../math/normalizedRadiusZeta";
 import {
   continuousPhase,
   syncedPhase,
@@ -65,6 +71,7 @@ export function ContinuousLayers({
     continuousDynamics,
     patchContinuousDynamics,
     openTrigonometryFromPointer,
+    openZetaGraphFromPendulum,
     arithmeticRep,
   } = useObservatory();
 
@@ -75,6 +82,8 @@ export function ContinuousLayers({
     grid,
     resolution: res,
     continuousModel,
+    lengthMode,
+    zetaSigma,
     showDelta,
     trail,
     compareDiscrete: compare,
@@ -86,9 +95,12 @@ export function ContinuousLayers({
 
   const [input, edit] = useState<string | null>(null);
   const [error, invalid] = useState(false);
+  const [sigmaDraft, setSigmaDraft] = useState<string | null>(null);
+  const [sigmaError, setSigmaError] = useState<string | null>(null);
   const [presetSelectValue, setPresetSelectValue] = useState("");
   const [orbitalAngleMode, setOrbitalAngleMode] = useState<OrbitalAngleMode>("own");
   const orbitCamera = useSvgCamera(146);
+  const isNormalizedRadius = lengthMode === "normalized_radius" && grid === "integer";
   const isPerp = grid === "integer" && continuousModel === "perpendicular";
   const aligned = grid === "integer" && continuousModel === "synced";
   const lastColumn = useRef(n);
@@ -175,6 +187,26 @@ export function ContinuousLayers({
     () => (isPerp ? evaluatePerpendicularSystem(x) : null),
     [isPerp, x]
   );
+  const weightedPendulum = useMemo(
+    () =>
+      isNormalizedRadius && isValidZetaSigma(zetaSigma)
+        ? evaluateWeightedPendulum(x, zetaSigma, continuousModel, movingChain)
+        : null,
+    [isNormalizedRadius, x, zetaSigma, continuousModel, movingChain]
+  );
+
+  const commitSigma = (raw: string) => {
+    const parsed = Number(raw.trim().replace(",", "."));
+    if (!isValidZetaSigma(parsed)) {
+      setSigmaError(
+        t("Exige σ real finito com σ > 1.", "Requires finite real σ > 1.")
+      );
+      return;
+    }
+    setSigmaError(null);
+    setSigmaDraft(null);
+    patchContinuousDynamics({ zetaSigma: parsed });
+  };
   const active =
     isPerp && perpOverlays.showZeroRef && focus === 0
       ? 0
@@ -650,6 +682,112 @@ export function ContinuousLayers({
         </div>
       </div>
 
+      {/* Row 3b: Arrow Length Mode ("Unitário" default vs "Raio normalizado · ζ(σ)") */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1.5 border-t border-slate-800/70 text-[11.5px]">
+        <span className="text-slate-400">{t("Comprimento", "Length")}</span>
+        <div
+          className="inline-flex flex-wrap items-center gap-1"
+          role="group"
+          aria-label={t("Modo de comprimento das setas", "Arrow length mode")}
+        >
+          <button
+            type="button"
+            className={segClass(lengthMode === "unit")}
+            aria-pressed={lengthMode === "unit"}
+            onClick={() => patchContinuousDynamics({ lengthMode: "unit" })}
+          >
+            {t("Unitário (1)", "Unit (1)")}
+          </button>
+          <button
+            type="button"
+            data-testid="length-mode-normalized-btn"
+            className={segClass(lengthMode === "normalized_radius")}
+            aria-pressed={lengthMode === "normalized_radius"}
+            onClick={() =>
+              patchContinuousDynamics({
+                lengthMode: "normalized_radius",
+                grid: "integer",
+              })
+            }
+          >
+            {t("Raio normalizado · ζ(σ)", "Normalized radius · ζ(σ)")}
+          </button>
+        </div>
+
+        {lengthMode === "normalized_radius" && (
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+            <form
+              className="inline-flex items-center gap-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                commitSigma(sigmaDraft ?? String(zetaSigma));
+              }}
+            >
+              <label className="inline-flex items-center gap-1 text-slate-300">
+                <span>σ =</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={t("Expoente real σ > 1", "Real exponent σ > 1")}
+                  value={sigmaDraft ?? fmtLocale(zetaSigma, en, 4)}
+                  onChange={(e) => {
+                    setSigmaDraft(e.target.value);
+                    setSigmaError(null);
+                  }}
+                  onBlur={() => {
+                    if (sigmaDraft !== null) commitSigma(sigmaDraft);
+                  }}
+                  className={`w-16 rounded-md border px-1.5 py-0.5 text-center bg-slate-950 text-cyan-200 focus:outline-none ${
+                    sigmaError ? "border-rose-400" : "border-slate-600 focus:border-cyan-400"
+                  }`}
+                />
+              </label>
+              <button
+                type="submit"
+                className="px-2 py-0.5 rounded border border-cyan-600/60 bg-cyan-950/60 hover:bg-cyan-900/70 text-cyan-200 cursor-pointer"
+              >
+                {t("Aplicar", "Set")}
+              </button>
+            </form>
+
+            <div className="inline-flex items-center gap-1">
+              {ZETA_SIGMA_PRESETS.map((pv) => (
+                <button
+                  key={pv}
+                  type="button"
+                  onClick={() => {
+                    setSigmaDraft(null);
+                    setSigmaError(null);
+                    patchContinuousDynamics({ zetaSigma: pv });
+                  }}
+                  className={`px-1.5 py-0.5 rounded border cursor-pointer transition ${
+                    Math.abs(zetaSigma - pv) < 1e-9
+                      ? "bg-cyan-500/25 border-cyan-400 text-cyan-100 font-semibold"
+                      : "bg-slate-950 border-slate-700 text-slate-400 hover:text-slate-100"
+                  }`}
+                >
+                  {pv}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openZetaGraphFromPendulum(zetaSigma)}
+              className="px-2 py-0.5 rounded border border-teal-500/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 font-semibold cursor-pointer transition"
+            >
+              ζ {t("Ver no gráfico de ζ", "View on ζ graph")} →
+            </button>
+
+            {sigmaError && (
+              <span role="alert" className="text-rose-300 font-sans text-[11px]">
+                {sigmaError}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Dedicated Overlay Controls when "Referenciais perpendiculares" is active (Sections 3 & 4) */}
       {isPerp && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg bg-[#090f1a] border border-amber-500/30 px-3 py-2 text-[11px] text-slate-300">
@@ -990,6 +1128,7 @@ export function ContinuousLayers({
               trail={trail}
               overlays={perpOverlays}
               en={en}
+              weightedPendulum={weightedPendulum}
             />
           ) : (
             <ContinuousChain
@@ -1006,18 +1145,30 @@ export function ContinuousLayers({
               setMoving={(v) => patchContinuousDynamics({ movingChain: v })}
               showDelta={grid === "integer" && showDelta}
               nextColor={getContinuousLayerColor(rows.length + 1)}
+              weightedPendulum={weightedPendulum}
             />
           )}
         </div>
       </div>
 
+      {/* Normalized-Radius Energy E_σ(x) vs ζ(σ) Panel & Chart (Issue #19 / PRL Issue #79) */}
+      {weightedPendulum && (
+        <NormalizedRadiusEnergyPanel
+          pendulum={weightedPendulum}
+          en={en}
+          onJumpX={(nextX) => jump(nextX)}
+          onOpenZetaGraph={() => openZetaGraphFromPendulum(zetaSigma)}
+        />
+      )}
+
       {/* Individual Oscillator Cards (Image 2 style, synchronized with x & orbitalAngleMode) */}
       <ContinuousOscillatorCards
-        items={rows.map((d) => ({
+        items={rows.map((d, idx) => ({
           a: d.a,
           color: d.color,
           multiple: d.multiple,
           orbital: d.orbital,
+          mathLength: weightedPendulum?.energy.layers[idx]?.length,
         }))}
         activeLayer={active}
         onSelectLayer={(a) => patchContinuousDynamics({ focusLayer: a })}
