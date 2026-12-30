@@ -114,7 +114,7 @@ export interface TrigOriginContext {
   fromEnv: WorkspaceEnv;
   hash: string;
   arithmeticRep: ArithmeticRepresentation;
-  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles" | "successors";
+  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles";
   layersContinuous?: boolean;
   selectedNatural: number;
   continuousX: number;

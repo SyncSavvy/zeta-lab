@@ -1,4 +1,3 @@
-import { SuccessorsView } from "./SuccessorsView";
 import { PairLattice } from "./PairLattice";
 import React, { useEffect, useMemo, useState } from "react";
 import { useObservatory } from "../../state/ObservatoryContext";
@@ -65,12 +64,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
   // Open the original plane by default; explicit #raios, #camadas or #triangulos links opt in.
-  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "successors">(() => {
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles">(() => {
     if (typeof window === "undefined") return "plane";
     const h = window.location.hash.split("?")[0];
     if (h === "#raios") return "radii";
     if (h === "#camadas") return "layers";
-    if (h === "#sucessores") return "successors";
     if (h === "#triangulos") return "triangles";
     return "plane";
   });
@@ -87,7 +85,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       if (
         section === "#raios" ||
         section === "#plano" ||
-        section === "#sucessores" || section === "#camadas" ||
+        section === "#camadas" ||
         section === "#triangulos"
       ) {
         setActiveTab("geometry2d");
@@ -96,7 +94,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             ? "radii"
             : section === "#camadas"
             ? "layers"
-            : section === "#sucessores" ? "successors"
             : section === "#triangulos"
             ? "triangles"
             : "plane"
@@ -111,7 +108,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
     if (
       section === "#raios" ||
       section === "#plano" ||
-      section === "#sucessores" || section === "#camadas" ||
+      section === "#camadas" ||
       section === "#triangulos"
     ) {
       const target =
@@ -119,7 +116,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
           ? "raios"
           : euclideanSubMode === "layers"
           ? "camadas"
-          : euclideanSubMode === "successors" ? "sucessores"
           : euclideanSubMode === "triangles"
           ? "triangulos"
           : "plano";
@@ -896,20 +892,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       </button>
                       <button
                         type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "successors" && !isComparing}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setArithmeticCompareRep(null);
-                          setEuclideanSubMode("successors");
-                          if (typeof window !== "undefined") {
-                            window.history.replaceState(window.history.state, "", `#sucessores?n=${n}`);
-                          }
-                        }}
-                      >
-                        {en ? "Multiplicative space and successors" : "Espaço multiplicativo e sucessores"}
-                      </button>
-                      <button
-                        type="button"
                         aria-pressed={arithmeticRep === "hyperbolic"}
                         onClick={() => {
                           setEuclideanSubMode("plane");
@@ -983,15 +965,6 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       onOpenInterference={() => {
                         setEuclideanSubMode("plane");
                         setArithmeticRep("interference");
-                      }}
-                    />
-                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "successors" && !isComparing ? (
-                    <SuccessorsView n={n} en={en} select={setSelectedNatural}
-                      openLayers={(x, focusLayer) => {
-                        patchContinuousDynamics({ x, focusLayer, playing: false, grid: "integer",
-                          continuousModel: "harmonic", syncWithTable: false });
-                        window.history.replaceState(window.history.state, "", `#camadas?n=${n}&mode=rotation&path=continuous`);
-                        setEuclideanSubMode("layers");
                       }}
                     />
                   ) : arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing ? (
