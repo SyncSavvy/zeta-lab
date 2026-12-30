@@ -78,6 +78,7 @@ const WorkspaceShell: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
+        section === "#sucessores" ||
         section === "#triangulos"
       ) {
         const n = Number(new URLSearchParams(query).get("n"));

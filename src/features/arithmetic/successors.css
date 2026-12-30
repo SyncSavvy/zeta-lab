@@ -1,0 +1,94 @@
+.successors {
+  container-type: inline-size;
+  background: #08111e;
+  color: #bcd0e6;
+  padding: 14px;
+  border: 1px solid #27394d;
+  border-radius: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.successors strong,
+.successors b {
+  color: #eff6ff;
+}
+.successors .su-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 7px 0;
+}
+.successors button,
+.successors select {
+  background: #101f32;
+  color: #bfd0df;
+  border: 1px solid #31425a;
+  border-radius: 8px;
+  padding: 7px 10px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.successors button:is(:hover, [aria-pressed="true"]),
+.successors .su-play {
+  border-color: #32b8bf;
+  background: #10303e;
+  color: #74ede6;
+}
+.successors button:disabled {
+  opacity: 0.45;
+}
+.successors input {
+  flex: 1;
+  min-width: 70px;
+  accent-color: #44ded7;
+  cursor: pointer;
+}
+.su-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 34%);
+  gap: 14px;
+  align-items: start;
+}
+.su-grid article {
+  background: #0e1b2c;
+  border: 1px solid #25374a;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 8px 0;
+}
+.su-grid article p {
+  margin: 7px 0;
+  color: #9fb5ce;
+  max-height: 85px;
+  overflow: auto;
+}
+.su-grid svg[role] {
+  display: block;
+  max-width: 720px;
+  margin: auto;
+}
+.su-list {
+  max-height: 225px;
+  overflow: auto;
+}
+.su-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0;
+  text-align: left;
+  font-size: 12px;
+}
+.su-list meter {
+  display: block;
+  width: 76px;
+}
+@container (max-width:690px) {
+  .su-grid {
+    grid-template-columns: 100%;
+  }
+}
