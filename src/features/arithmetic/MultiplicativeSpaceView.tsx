@@ -434,12 +434,17 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               viewBox={`0 0 ${svgW} ${svgH}`}
               className="w-full h-[350px] block"
               style={{ cursor: "grab", touchAction: "none" }}
+              onContextMenu={(e) => {
+                if (dimMode === "3d") e.preventDefault();
+              }}
               onPointerDown={(e) => {
-                if (e.button !== 0 || !e.isPrimary) return;
+                const rightDrag = dimMode === "3d" && e.button === 2;
+                if (!e.isPrimary || (e.button !== 0 && !rightDrag)) return;
+                if (rightDrag) e.preventDefault();
                 dragRef.current = {
                   id: e.pointerId, start: new DOMPoint(e.clientX, e.clientY),
                   x: view.x, y: view.y, yaw, pitch,
-                  rotate: dimMode === "3d" && e.shiftKey, moved: false,
+                  rotate: rightDrag || (dimMode === "3d" && e.shiftKey), moved: false,
                 };
               }}
               onPointerMove={(e) => {
@@ -705,8 +710,8 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                 ⊕ {t("Origem", "Origin")}
               </button>
               <span className="rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-300">
-                {t("Arraste para mover · Roda para zoom", "Drag to pan · Scroll to zoom")}
-                {dimMode === "3d" && t(" · Shift + arraste para girar", " · Shift + drag to rotate")}
+                {t("Esquerdo: mover · Roda: zoom", "Left: pan · Wheel: zoom")}
+                {dimMode === "3d" && t(" · Direito ou Shift + esquerdo: girar", " · Right or Shift + left: rotate")}
               </span>
             </div>
           </div>
