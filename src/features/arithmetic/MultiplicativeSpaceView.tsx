@@ -157,6 +157,37 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
   // 3D / 2D Projection helper
   const svgW = 580;
   const svgH = 380;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
+  const resetZoom = () => setView({ zoom: 1, x: 0, y: 0 });
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || !event.deltaY) return;
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      event.preventDefault();
+      // SVG user units account for letterboxing and responsive sizing.
+      const anchor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? svg.clientHeight : 1;
+      const factor = Math.exp(-Math.max(-300, Math.min(300, event.deltaY * unit)) * 0.002);
+      setView(prev => {
+        const zoom = Math.min(8, Math.max(0.5, prev.zoom * factor));
+        if (zoom === prev.zoom) return prev;
+        const ratio = zoom / prev.zoom;
+        return {
+          zoom,
+          x: anchor.x + (prev.x - anchor.x) * ratio,
+          y: anchor.y + (prev.y - anchor.y) * ratio,
+        };
+      });
+    };
+    svg.addEventListener("wheel", wheel, { passive: false });
+    return () => svg.removeEventListener("wheel", wheel);
+  }, [subTab]);
+
   const maxExt = Math.max(
     2,
     box.maxCoords[0] ?? 0,
@@ -327,7 +358,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               <div className="flex items-center p-0.5 rounded bg-slate-950 border border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setDimMode("2d")}
+                  onClick={() => { setDimMode("2d"); resetZoom(); }}
                   className={`px-2 py-0.5 rounded cursor-pointer ${
                     dimMode === "2d" ? "bg-cyan-500/25 text-cyan-200 font-semibold" : "text-slate-400"
                   }`}
@@ -336,7 +367,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDimMode("3d")}
+                  onClick={() => { setDimMode("3d"); resetZoom(); }}
                   className={`px-2 py-0.5 rounded cursor-pointer ${
                     dimMode === "3d" ? "bg-cyan-500/25 text-cyan-200 font-semibold" : "text-slate-400"
                   }`}
@@ -378,6 +409,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
           {/* Interactive 2D/3D Divisibility Box SVG */}
           <div className="relative bg-[#070b18] border border-slate-800/80 rounded-lg overflow-hidden select-none">
             <svg
+              ref={svgRef}
               viewBox={`0 0 ${svgW} ${svgH}`}
               className="w-full h-[350px] block"
               style={{ cursor: dimMode === "3d" ? "grab" : "default", touchAction: "none" }}
@@ -402,6 +434,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
             >
               <rect width={svgW} height={svgH} fill="#070b18" />
 
+              <g transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
               {/* Coordinate Axes from Origin (0,0,0) */}
               {(() => {
                 const o = projectPoint(0, 0, 0);
@@ -595,6 +628,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                     </g>
                   );
                 })}
+              </g>
             </svg>
 
             <div className="absolute top-2 left-2.5 px-2 py-0.5 rounded bg-slate-950/88 border border-slate-800 text-[10px] font-mono text-slate-300 pointer-events-none">
@@ -603,11 +637,16 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               {t("divisores", "divisors")}
             </div>
 
-            {dimMode === "3d" && (
-              <div className="absolute bottom-2 right-2.5 px-2 py-0.5 rounded bg-slate-950/85 border border-slate-800 text-[9.5px] font-mono text-slate-400 pointer-events-none">
-                {t("Arraste para rotacionar 3D", "Drag to orbit 3D")}
-              </div>
-            )}
+            <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none">
+              <button type="button" className="pointer-events-auto rounded border border-slate-700 bg-slate-950/90 px-2 py-1 text-xs text-cyan-200"
+                onClick={resetZoom} title={t("Restaurar zoom", "Reset zoom")}>
+                ↺ {Math.round(view.zoom * 100)}%
+              </button>
+              <span className="rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-300">
+                {t("Roda do mouse para zoom", "Scroll to zoom")}
+                {dimMode === "3d" && t(" · Arraste para girar", " · Drag to rotate")}
+              </span>
+            </div>
           </div>
 
           {/* Bidirectional Exponent Editor + Experimental 4th Axis Discrete Slice Control */}
