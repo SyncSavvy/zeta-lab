@@ -1,0 +1,31 @@
+.eff-circle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 1.3rem;
+  align-items: center;
+  padding: clamp(12px, 3%, 28px);
+  border-radius: 16px;
+  background: #091324;
+  color: #d5e3f5;
+  font-size: 15px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.eff-circle h3 { font-size: 1.15rem; margin: 0; color: white; }
+.eff-circle p { margin: .7rem 0; }
+.eff-circle svg { display: block; width: 100%; max-width: 560px; margin: auto; }
+.eff-pairs { display: grid; gap: 5px; max-height: 240px; overflow: auto; padding: 4px; }
+.eff-pairs button {
+  display: flex;
+  justify-content: space-between;
+  background: #132640;
+  color: #d5e3f5;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  padding: 10px;
+  min-height: 44px;
+  font: inherit;
+}
+.eff-pairs button:hover, .eff-pairs button:focus-visible { border-color: white; }
+.eff-pairs button[aria-pressed=true] { border-color: #48e6cc; background: #10373e; color: #48e6cc; }
