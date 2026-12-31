@@ -1,3 +1,4 @@
+import { LevelPlanes } from "./LevelPlanes";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Complex } from "../../types/math";
 import {
@@ -25,7 +26,7 @@ interface MultiplicativeSpaceViewProps {
 const MATRIX_PRIMES = getDefaultMatrixPrimes();
 const AXIS_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#34d399"] as const;
 
-type MultSubTab = "space" | "operations" | "bridge";
+type MultSubTab = "space" | "planes" | "operations" | "bridge";
 
 export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = ({
   n,
@@ -79,6 +80,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
 
   const fullN = useMemo(() => factorizeCanonicalBigInt(BigInt(n)), [n]);
   // Keep the default matrix columns, including zeros. Name extra primes explicitly.
+  const offAxes = fullN.factors.filter(f => !activeAxes.includes(f.prime));
   const columns = useMemo(() => [
     ...MATRIX_PRIMES,
     ...fullN.factors.map(f => f.prime).filter(p => !MATRIX_PRIMES.includes(p)),
@@ -275,10 +277,11 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-          <div className="flex items-center p-0.5 rounded bg-slate-950 border border-slate-800">
+          <div className="flex flex-wrap items-center p-0.5 rounded bg-slate-950 border border-slate-800">
             {(
               [
                 ["space", t("Espaço Φ(n)", "Φ(n) Space")],
+                ["planes", t("Planos de nível", "Level planes")],
                 ["operations", t("Operações (A, B)", "Operations (A, B)")],
                 ["bridge", t("Ponte t_d & σ_z(n)", "Bridge t_d & σ_z(n)")],
               ] as [MultSubTab, string][]
@@ -301,14 +304,14 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
       </div>
 
       {/* Explicit Omitted-Factors Scientific Warning (NEVER present partial projection as complete!) */}
-      {!box.isCompleteProjection && subTab === "space" && (
+      {offAxes.length > 0 && subTab === "space" && (
         <div
           role="status"
           className="px-3.5 py-1.5 bg-amber-950/55 border-b border-amber-500/40 text-[11px] font-mono text-amber-200 flex flex-wrap items-center justify-between gap-2"
         >
           <span>
             ⚠ {t("Projeção parcial: fatores omitidos fora dos eixos selecionados:", "Partial projection: prime factors omitted from selected axes:")}{" "}
-            <strong className="text-amber-100">{formatFactorizationEntries(box.omittedFactors)}</strong>
+            <strong className="text-amber-100">{formatFactorizationEntries(offAxes)}</strong>
           </span>
           <button
             type="button"
@@ -330,6 +333,24 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
       )}
 
       {/* SUB-TAB 1: 2D/3D Multiplicative Space + Bidirectional Exponent Editor */}
+      {subTab === "planes" && (
+        <LevelPlanes key={n} n={n} axes={axisPrimes} options={primeOptions} en={en}
+          selected={selectedPairIndex}
+          setAxes={next => {
+            setAxisPrimes(next);
+            if (fourthPrime && next.includes(fourthPrime)) {
+              setFourthPrime(null);
+              setFourthSlice("all");
+            }
+          }}
+          select={(idx, a, b) => {
+            setSelectedDivisor(a);
+            onSelectPairIndex(idx);
+            onTrianglePointChange({ x: a, y: b });
+          }}
+        />
+      )}
+
       {subTab === "space" && (
         <div className="p-3 bg-[#060919] space-y-3">
           {/* Quick Presets, n-1 / n / n+1 Stepping, Dimension Toggle & Prime Axis Pickers */}
@@ -688,7 +709,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               </div>
               <span className="rounded bg-slate-950/85 px-2">
                 {t("Eixos", "Axes")} ({activeAxes.join(", ")}) → ({activeAxes.map(p => fullN.valuationMap.get(p) ?? 0).join(", ")})
-                {!box.isCompleteProjection && t(" [parcial]", " [partial]")} · {visiblePoints.length}/{box.points.length} {t("divisores", "divisors")}
+                {offAxes.length > 0 && t(" [parcial]", " [partial]")} · {visiblePoints.length}/{box.points.length} {t("divisores", "divisors")}
               </span>
             </div>
 
@@ -1065,3 +1086,4 @@ const OpCard: React.FC<{
     <div className="text-[10px] text-slate-500 truncate">{meta}</div>
   </div>
 );
+

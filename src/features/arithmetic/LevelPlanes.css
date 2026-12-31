@@ -1,0 +1,111 @@
+.level-planes {
+  color: #d3dff4;
+  padding: 12px;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+  background: #080e1d;
+  min-width: 0;
+}
+.level-planes p {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.level-planes small {
+  font-size: 11px;
+  color: #9cafca;
+}
+.lp-tools,
+.lp-tools label,
+.lp-actions,
+.lp-readout {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lp-tools {
+  margin: 8px 0;
+}
+.level-planes :is(button, select, input[type="number"]) {
+  cursor: pointer;
+  color: inherit;
+  background: #101c31;
+  border: 1px solid #2b405a;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font: inherit;
+}
+.level-planes :is(button:hover, button[aria-pressed="true"]) {
+  background: #103442;
+  color: #64efe4;
+  border-color: #247376;
+}
+.level-planes input {
+  accent-color: #5ce5d8;
+}
+.level-planes input[type="range"] {
+  width: 102px;
+}
+.level-planes input[type="number"] {
+  width: 94px;
+}
+.lp-stage {
+  position: relative;
+  border: 1px solid #243451;
+  border-radius: 9px;
+  background: #060b18;
+}
+.lp-stage svg {
+  width: 100%;
+  height: clamp(300px, 44vh, 510px);
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  font:
+    14px ui-monospace,
+    monospace;
+}
+.lp-hud,
+.lp-actions {
+  position: absolute;
+  left: 9px;
+}
+.lp-hud {
+  top: 8px;
+  pointer-events: none;
+  color: #76e6d7;
+  background: #060b18cc;
+}
+.lp-actions {
+  bottom: 8px;
+}
+.lp-readout {
+  border-top: 1px solid #253654;
+  padding-top: 9px;
+  gap: 14px;
+}
+.lp-readout div {
+  flex: 1;
+  min-width: min(180px, 100%);
+}
+.lp-readout svg {
+  width: 112px;
+  height: 112px;
+}
+.lp-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .lp-touch {
+    display: block;
+  }
+  .lp-actions {
+    gap: 4px;
+    flex-wrap: wrap;
+    right: 4px;
+  }
+  .lp-actions button {
+    padding: 6px 5px;
+  }
+}
