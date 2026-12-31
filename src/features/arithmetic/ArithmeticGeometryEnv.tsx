@@ -1,3 +1,4 @@
+import { EfficiencyCircle } from "./EfficiencyCircle";
 import { PairLattice } from "./PairLattice";
 import React, { useEffect, useMemo, useState } from "react";
 import { useObservatory } from "../../state/ObservatoryContext";
@@ -63,10 +64,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ArithTab>("geometry2d");
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
-  // Open the original plane by default; explicit #raios, #camadas or #triangulos links opt in.
-  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles">(() => {
+  // Open the original plane by default; explicit #raios, #camadas, #eficiencia or #triangulos links opt in.
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "efficiency">(() => {
     if (typeof window === "undefined") return "plane";
     const h = window.location.hash.split("?")[0];
+    if (h === "#eficiencia") return "efficiency";
     if (h === "#raios") return "radii";
     if (h === "#camadas") return "layers";
     if (h === "#triangulos") return "triangles";
@@ -86,7 +88,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos"
+        section === "#triangulos" || section === "#eficiencia"
       ) {
         setActiveTab("geometry2d");
         setEuclideanSubMode(
@@ -94,6 +96,8 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             ? "radii"
             : section === "#camadas"
             ? "layers"
+            : section === "#eficiencia"
+            ? "efficiency"
             : section === "#triangulos"
             ? "triangles"
             : "plane"
@@ -109,13 +113,15 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       section === "#raios" ||
       section === "#plano" ||
       section === "#camadas" ||
-      section === "#triangulos"
+      section === "#triangulos" || section === "#eficiencia"
     ) {
       const target =
         euclideanSubMode === "radii"
           ? "raios"
           : euclideanSubMode === "layers"
           ? "camadas"
+          : euclideanSubMode === "efficiency"
+          ? "eficiencia"
           : euclideanSubMode === "triangles"
           ? "triangulos"
           : "plano";
@@ -892,6 +898,20 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "efficiency" && !isComparing}
+                        onClick={() => {
+                          setArithmeticRep("euclidean");
+                          setArithmeticCompareRep(null);
+                          setEuclideanSubMode("efficiency");
+                          if (typeof window !== "undefined") {
+                            window.history.replaceState(window.history.state, "", `#eficiencia?n=${n}`);
+                          }
+                        }}
+                      >
+                        {en ? "Multiplicative efficiency" : "Eficiência multiplicativa"}
+                      </button>
+                      <button
+                        type="button"
                         aria-pressed={arithmeticRep === "hyperbolic"}
                         onClick={() => {
                           setEuclideanSubMode("plane");
@@ -967,6 +987,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                         setArithmeticRep("interference");
                       }}
                     />
+                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "efficiency" && !isComparing ? (
+                    <EfficiencyCircle pairs={canonicalPairs} selected={selectedPairIndex}
+                      onSelect={setSelectedPairIndex} en={en} />
                   ) : arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing ? (
                     <SymmetricTrianglesView
                       n={n}
