@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Complex } from "../../types/math";
 import {
   buildDivisibilityBox,
+  getDefaultMatrixPrimes,
   computeMultiplicativeOperationsBigInt,
   factorizeCanonicalBigInt,
   formatFactorizationEntries,
@@ -21,7 +22,7 @@ interface MultiplicativeSpaceViewProps {
   en?: boolean;
 }
 
-const PRIME_POOL = [2, 3, 5, 7, 11, 13, 17, 19, 23] as const;
+const MATRIX_PRIMES = getDefaultMatrixPrimes();
 const AXIS_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#34d399"] as const;
 
 type MultSubTab = "space" | "operations" | "bridge";
@@ -46,7 +47,10 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
   // Smooth 3D orbit angles (radians)
   const [yaw, setYaw] = useState(0.68);
   const [pitch, setPitch] = useState(0.46);
-  const orbitRef = useRef({ active: false, sx: 0, sy: 0, syaw: 0, spitch: 0 });
+  const dragRef = useRef<{
+    id: number; start: DOMPoint; yaw: number; pitch: number;
+    x: number; y: number; rotate: boolean; moved: boolean;
+  } | null>(null);
 
   // Animated transition indicator when stepping n-1 <-> n <-> n+1
   const [animProgress, setAnimProgress] = useState(1);
@@ -74,6 +78,13 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
   );
 
   const fullN = useMemo(() => factorizeCanonicalBigInt(BigInt(n)), [n]);
+  // Keep the default matrix columns, including zeros. Name extra primes explicitly.
+  const columns = useMemo(() => [
+    ...MATRIX_PRIMES,
+    ...fullN.factors.map(f => f.prime).filter(p => !MATRIX_PRIMES.includes(p)),
+  ], [fullN]);
+  const primeOptions = [...new Set([...columns, ...axisPrimes, ...(fourthPrime ? [fourthPrime] : [])])]
+    .sort((a, b) => a - b);
   const box = useMemo(
     () => buildDivisibilityBox(n, activeAxes, fourthPrime),
     [n, activeAxes, fourthPrime]
@@ -165,7 +176,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
     const svg = svgRef.current;
     if (!svg) return;
     const wheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey || !event.deltaY) return;
+      if (dragRef.current || event.ctrlKey || event.metaKey || !event.deltaY) return;
       const matrix = svg.getScreenCTM();
       if (!matrix) return;
       event.preventDefault();
@@ -255,7 +266,11 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
             {n} = {fullN.label}
           </span>
           <span className="text-[10.5px] font-mono text-slate-400">
-            Ω={fullN.bigOmega} · ω={fullN.smallOmega} · τ={fullN.tau.toString()}
+            <span title={t("Fatores primos com repetição", "Prime factors with multiplicity")}>Ω={fullN.bigOmega}</span>
+            {" · "}
+            <span title={t("Fatores primos distintos", "Distinct prime factors")}>ω={fullN.smallOmega}</span>
+            {" · "}
+            <span title={t("Divisores positivos", "Positive divisors")}>τ={fullN.tau.toString()}</span>
           </span>
         </div>
 
@@ -387,16 +402,22 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                     value={pVal}
                     onChange={(e) => {
                       const nextP = Number(e.target.value);
+                      if (nextP === fourthPrime) {
+                        setFourthPrime(null);
+                        setFourthSlice("all");
+                      }
                       setAxisPrimes((prev) => {
                         const copy: [number, number, number] = [...prev];
+                        const other = copy.indexOf(nextP);
+                        if (other >= 0) copy[other] = copy[idx];
                         copy[idx] = nextP;
                         return copy;
                       });
                     }}
                     className="bg-slate-950 text-slate-100 outline-none cursor-pointer"
                   >
-                    {PRIME_POOL.map((pp) => (
-                      <option key={pp} value={pp}>
+                    {primeOptions.map((pp) => (
+                      <option key={pp} value={pp} disabled={pp !== pVal && activeAxes.includes(pp)}>
                         p={pp}
                       </option>
                     ))}
@@ -412,25 +433,42 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               ref={svgRef}
               viewBox={`0 0 ${svgW} ${svgH}`}
               className="w-full h-[350px] block"
-              style={{ cursor: dimMode === "3d" ? "grab" : "default", touchAction: "none" }}
+              style={{ cursor: "grab", touchAction: "none" }}
               onPointerDown={(e) => {
-                if (dimMode !== "3d" || e.button !== 0) return;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                orbitRef.current = { active: true, sx: e.clientX, sy: e.clientY, syaw: yaw, spitch: pitch };
+                if (e.button !== 0 || !e.isPrimary) return;
+                dragRef.current = {
+                  id: e.pointerId, start: new DOMPoint(e.clientX, e.clientY),
+                  x: view.x, y: view.y, yaw, pitch,
+                  rotate: dimMode === "3d" && e.shiftKey, moved: false,
+                };
               }}
               onPointerMove={(e) => {
-                if (!orbitRef.current.active) return;
-                setYaw(orbitRef.current.syaw + (e.clientX - orbitRef.current.sx) * 0.009);
-                setPitch(
-                  Math.max(-1.2, Math.min(1.2, orbitRef.current.spitch + (e.clientY - orbitRef.current.sy) * 0.008))
-                );
+                const drag = dragRef.current;
+                if (!drag || drag.id !== e.pointerId) return;
+                const dx = e.clientX - drag.start.x;
+                const dy = e.clientY - drag.start.y;
+                if (!drag.moved) {
+                  if (Math.hypot(dx, dy) < 4) return;
+                  // Capture only after movement, so a click still selects a divisor.
+                  drag.moved = true;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }
+                if (drag.rotate) {
+                  setYaw(drag.yaw + dx * 0.009);
+                  setPitch(Math.max(-1.2, Math.min(1.2, drag.pitch + dy * 0.008)));
+                } else {
+                  const matrix = e.currentTarget.getScreenCTM();
+                  if (!matrix) return;
+                  const delta = new DOMPoint(dx, dy, 0, 0).matrixTransform(matrix.inverse());
+                  setView(prev => ({ ...prev, x: drag.x + delta.x, y: drag.y + delta.y }));
+                }
               }}
-              onPointerUp={() => {
-                orbitRef.current.active = false;
+              onPointerLeave={(e) => {
+                if (!e.currentTarget.hasPointerCapture(e.pointerId)) dragRef.current = null;
               }}
-              onPointerCancel={() => {
-                orbitRef.current.active = false;
-              }}
+              onPointerUp={() => { dragRef.current = null; }}
+              onPointerCancel={() => { dragRef.current = null; }}
+              onLostPointerCapture={() => { dragRef.current = null; }}
             >
               <rect width={svgW} height={svgH} fill="#070b18" />
 
@@ -631,10 +669,22 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               </g>
             </svg>
 
-            <div className="absolute top-2 left-2.5 px-2 py-0.5 rounded bg-slate-950/88 border border-slate-800 text-[10px] font-mono text-slate-300 pointer-events-none">
-              Φ({n}) = ({activeAxes.map((p) => fullN.valuationMap.get(p) ?? 0).join(", ")})
-              {!box.isCompleteProjection ? " [projeção]" : ""} · {visiblePoints.length}/{box.points.length}{" "}
-              {t("divisores", "divisors")}
+            <div className="absolute top-2 left-2.5 right-2.5 flex flex-col items-start gap-1 text-[10px] font-mono text-slate-300 pointer-events-none">
+              <div className="max-w-full flex flex-wrap gap-x-1 items-end px-2 py-1 rounded bg-slate-950/90 border border-slate-800">
+                <span className="grid text-cyan-300 pr-1"><span>p</span><span>Φ({n})</span></span>
+                {columns.map(p => (
+                  <span key={p} className="grid min-w-4 text-center">
+                    <span className="text-slate-400">{p}</span>
+                    <span className={fullN.valuationMap.has(p) ? "bg-cyan-500/20 text-cyan-200" : "text-slate-400"}>
+                      {fullN.valuationMap.get(p) ?? 0}
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <span className="rounded bg-slate-950/85 px-2">
+                {t("Eixos", "Axes")} ({activeAxes.join(", ")}) → ({activeAxes.map(p => fullN.valuationMap.get(p) ?? 0).join(", ")})
+                {!box.isCompleteProjection && t(" [parcial]", " [partial]")} · {visiblePoints.length}/{box.points.length} {t("divisores", "divisors")}
+              </span>
             </div>
 
             <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none">
@@ -642,9 +692,21 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                 onClick={resetZoom} title={t("Restaurar zoom", "Reset zoom")}>
                 ↺ {Math.round(view.zoom * 100)}%
               </button>
+              <button type="button" className="pointer-events-auto rounded border border-slate-700 bg-slate-950/90 px-2 py-1 text-xs text-cyan-200"
+                title={t("Centralizar na origem dos eixos", "Center on the axes' origin")}
+                onClick={() => {
+                  const origin = projectPoint(0, 0, 0);
+                  setView(prev => ({
+                    zoom: prev.zoom,
+                    x: svgW / 2 - origin.sx * prev.zoom,
+                    y: svgH / 2 - origin.sy * prev.zoom,
+                  }));
+                }}>
+                ⊕ {t("Origem", "Origin")}
+              </button>
               <span className="rounded bg-slate-950/85 px-2 py-1 text-[10px] text-slate-300">
-                {t("Roda do mouse para zoom", "Scroll to zoom")}
-                {dimMode === "3d" && t(" · Arraste para girar", " · Drag to rotate")}
+                {t("Arraste para mover · Roda para zoom", "Drag to pan · Scroll to zoom")}
+                {dimMode === "3d" && t(" · Shift + arraste para girar", " · Shift + drag to rotate")}
               </span>
             </div>
           </div>
@@ -704,7 +766,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
                   className="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] text-emerald-200 outline-none"
                 >
                   <option value="">{t("Nenhum", "None")}</option>
-                  {PRIME_POOL.filter((p) => !activeAxes.includes(p)).map((p) => (
+                  {primeOptions.filter((p) => !activeAxes.includes(p)).map((p) => (
                     <option key={p} value={p}>
                       p₄ = {p}
                     </option>
