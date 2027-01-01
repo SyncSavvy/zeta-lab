@@ -1,3 +1,4 @@
+import { PendulumZeta } from "./PendulumZeta";
 import {LayerDials} from "./LayerDials";
 import {rotations,type RotationMode} from "../../math/layerRotation";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -22,7 +23,7 @@ import { ArithmeticLayersWavePanel } from "./ArithmeticLayersWavePanel";
 
 type RangePreset = "30" | "100" | "500" | "1000" | "10000" | "custom";
 type CellDensity = "compact" | "normal" | "comfortable";
-type SubViewMode = "table" | "waves" | "split" | "integers";
+type SubViewMode = "table" | "waves" | "split" | "integers" | "pendulum";
 type PatternHighlight =
   | "none"
   | "births"
@@ -76,9 +77,11 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const t = (pt: string, eng: string) => (en ? eng : pt);
 
   // ℤ has its own selection and bounds. The rest of the lab only accepts naturals.
-  const [subView, setSubView] = useState<SubViewMode>(() =>
-    new URLSearchParams(window.location.hash.split("?")[1]).get("path") === "integers" ? "integers" : "table"
-  );
+  const [subView, setSubView] = useState<SubViewMode>(() => {
+    const path = new URLSearchParams(window.location.hash.split("?")[1]).get("path");
+    return path === "pendulum" || path === "integers" ? path : "table";
+  });
+  const pendulum = subView === "pendulum";
   const integers = subView === "integers";
   const [limit, setLimit] = useState(12);
   const [layerCount, setLayerCount] = useState(12);
@@ -115,10 +118,11 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       const [section, query] = window.location.hash.split("?");
       if (section !== "#camadas") return;
       const path = new URLSearchParams(query).get("path");
-      if (path === "integers") {
+      if (path === "pendulum") setSubView("pendulum");
+      else if (path === "integers") {
         setIntegerMode(modeFromLink());
         setSubView("integers");
-      } else if (integers) {
+      } else if (integers || pendulum) {
         setNaturalMode(modeFromLink());
         setNaturalPath(path === "natural");
         setContinuous(path === "continuous");
@@ -127,12 +131,12 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     };
     window.addEventListener("hashchange", openLink);
     return () => window.removeEventListener("hashchange", openLink);
-  }, [integers]);
+  }, [integers, pendulum]);
   useEffect(() => {
-    if (window.location.hash.split("?")[0] !== "#camadas" && !integers) return;
+    if (window.location.hash.split("?")[0] !== "#camadas" && !integers && !pendulum) return;
     const suffix = displayMode === "radical" ? "" : `&mode=${displayMode}`;
-    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${integers ? "&path=integers" : continuous ? "&path=continuous" : naturalPath ? "&path=natural" : ""}`);
-  }, [displayMode, globalN, naturalPath, continuous, integers]);
+    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${pendulum ? "&path=pendulum" : integers ? "&path=integers" : continuous ? "&path=continuous" : naturalPath ? "&path=natural" : ""}`);
+  }, [displayMode, globalN, naturalPath, continuous, integers, pendulum]);
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
   const logMode = displayMode === "logRatio";
@@ -1009,7 +1013,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               {t("Camadas Aritméticas", "Arithmetic Layers")}
             </h2>
             <span className="font-mono text-[11px] text-cyan-300 bg-cyan-500/10 border border-cyan-500/25 rounded px-2 py-0.5">
-              {formula} · {integers ? "a ∣ n" : "n = a² + ak"}
+              {pendulum ? "ωₐ = π / (2a)" : <>{formula} · {integers ? "a ∣ n" : "n = a² + ak"}</>}
             </span>
           </div>
 
@@ -1021,6 +1025,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   ["waves", t("Ondas & Periodicidade", "Waves & Periodicity")],
                   ["split", t("Tabela + Ondas", "Table + Waves")],
                   ["integers", t("Tabela estendida em ℤ", "Extended table over ℤ")],
+                  ["pendulum", t("Pêndulos e ζ", "Pendulums & ζ")],
                 ] as [SubViewMode, string][]
               ).map(([id, label]) => (
                 <button
@@ -1043,6 +1048,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               ))}
             </div>
 
+            {!pendulum && <>
             <button
               type="button"
               onClick={handleExportCsv}
@@ -1057,6 +1063,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             >
               PNG
             </button>
+            </>}
             <button
               type="button"
               onClick={() => setFullscreen((f) => !f)}
@@ -1067,6 +1074,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
           </div>
         </div>
 
+        {!pendulum && <>
         {/* Row 2: Range Presets + Custom Range + Jump to n + Zoom & Density */}
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono pt-1 border-t border-slate-800/70">
           {integers ? (
@@ -1429,10 +1437,12 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             )}
           </div>
         )}
+        </>}
       </div>
+      {pendulum && <PendulumZeta en={en} />}
 
       {/* Main Table + Inspector Grid */}
-      {subView !== "waves" && (
+      {!pendulum && subView !== "waves" && (
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start">
           <div className="min-w-0 space-y-3.5">
             {/* Virtualized Scientific Table Card */}
