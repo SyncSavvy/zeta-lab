@@ -6,6 +6,7 @@ import {
   evaluateHelixPoint,
   getHelicalLayerColor,
   getRollingRadius,
+  unrollPoint,
   sampleHelixCurve,
   type HelicalLayerState,
   type HelicalRadiusConvention,
@@ -224,81 +225,94 @@ export const CylindricalUnrollingView: React.FC<{
 }> = ({ en, layers, highlightedLayer, onSelectLayer }) => {
   const tr = (pt: string, eng: string) => (en ? eng : pt);
   const born = layers.filter((l) => l.born);
-  const maxS = Math.max(1, ...born.map((l) => l.unrolledS));
-  const maxZ = Math.max(0.5, ...born.map((l) => l.z));
-
-  const W = 760;
-  const H = 340;
-  const padL = 54;
-  const padR = 28;
-  const padT = 26;
-  const padB = 40;
-  const sx = (s: number) => padL + (s / (maxS * 1.08)) * (W - padL - padR);
-  const sy = (z: number) => H - padB - (z / (maxZ * 1.12)) * (H - padT - padB);
-
+  const active = born.find(l => l.a === highlightedLayer) ?? born[0];
+  const [progress, setProgress] = React.useState(0);
+  const [playing, setPlaying] = React.useState(false);
+  React.useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const start = performance.now() - progress * 5000;
+    const tick = (now: number) => {
+      const value = Math.min(1, Math.max(0, (now - start) / 5000));
+      setProgress(value);
+      if (value < 1) frame = requestAnimationFrame(tick);
+      else setPlaying(false);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  if (!active) return null;
+  const { radius, unrolledS: length, z, color } = active;
+  const seam = length * progress;
+  // Rotate the orthographic view toward the s,z plane as the cylinder opens.
+  const tilt = (1 - progress) * 0.48;
+  const project = (s: number, height: number) => {
+    const p = unrollPoint(s, seam, radius);
+    return [p.x, height * Math.cos(tilt) + p.y * Math.sin(tilt)];
+  };
+  const count = Math.min(3200, Math.max(64, Math.ceil((length - seam) * 12 / radius)));
+  const curve = [[0, 0], ...Array.from({length: count + 1}, (_, i) => {
+    const t = progress + (1 - progress) * i / count;
+    return project(length * t, z * t);
+  })];
+  const xs = curve.map(p => p[0]);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const top = Math.max(...curve.map(p => p[1]));
+  const scale = Math.min(418 / Math.max(0.1, right - left), 252 / Math.max(0.1, top));
+  const xy = ([x,y]: number[]) => [240 + (x - (left + right)/2)*scale, 155 + (top/2 - y)*scale];
+  const path = curve.map(p => xy(p).join(",")).join(" ");
+  const [cx, cy] = xy(curve[1]);
+  const [ex, ey] = xy(curve[curve.length-1]);
+  const maxS = Math.max(1, ...born.map(l => l.unrolledS));
+  const maxZ = Math.max(.5, ...born.map(l => l.z));
+  const grid = Array.from({length: 6}, (_,i) => i/5);
   return (
-    <div className="bg-[#060B16] border border-[#263449] rounded-xl p-3 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-        <span className="text-slate-200 font-semibold">
-          {tr("Desenvolvimento cilíndrico plano: s = Rₐ·θₐ(x) vs altura z = kₐ(x)/4", "Flat cylindrical unrolling: s = Rₐ·θₐ(x) vs height z = kₐ(x)/4")}
-        </span>
-        <span className="text-emerald-300">
-          {tr("Conservação exata: S₃D = √(s² + z²)", "Exact length conservation: S₃D = √(s² + z²)")}
-        </span>
+    <section className="rounded-xl border border-[#233044] bg-[#090e18] p-3 space-y-3 text-xs">
+      <div className="flex flex-wrap gap-3 items-center">
+        <label>{tr("Camada", "Layer")} <select className="bg-slate-950 rounded border border-slate-700 p-1"
+          value={active.a} onChange={e => onSelectLayer(Number(e.target.value))}>
+          {born.map(l => <option key={l.a} value={l.a}>a = {l.a}</option>)}
+        </select></label>
+        <button type="button" className="rounded-md px-3 py-1.5 border border-cyan-700 bg-cyan-950 text-cyan-100 cursor-pointer"
+          onClick={() => { if (progress === 1) setProgress(0); setPlaying(!playing); }}>
+          {playing ? tr("Pausar","Pause") : progress === 1 ? tr("Repetir","Replay") : tr("Desenrolar","Unroll")}
+        </button>
+        <input aria-label={tr("Desenrolamento","Unrolling")} type="range" min={0} max={1} step={0.001}
+          className="accent-cyan-400 flex-1 min-w-24" value={progress}
+          onChange={e => { setPlaying(false); setProgress(Number(e.target.value)); }} />
+        <output className="w-10 font-mono">{Math.round(progress*100)}%</output>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-[330px]" role="img" aria-label={tr("Desenvolvimento cilíndrico", "Cylindrical unrolling")}>
-        {/* Horizontal grid lines for integer turns z */}
-        {Array.from({ length: Math.min(8, Math.ceil(maxZ) + 1) }, (_, i) => {
-          const zVal = (maxZ * i) / Math.max(1, Math.min(7, Math.ceil(maxZ)));
-          return (
-            <g key={`zg-${i}`}>
-              <line x1={padL} y1={sy(zVal)} x2={W - padR} y2={sy(zVal)} stroke="#1E293B" strokeWidth="1" />
-              <text x={padL - 8} y={sy(zVal) + 3} fill="#94A3B8" fontSize="10" fontFamily="monospace" textAnchor="end">
-                {fmtNum(zVal, 2, en)}
-              </text>
-            </g>
-          );
-        })}
-        {/* Axes */}
-        <line x1={padL} y1={H - padB} x2={W - padR} y2={H - padB} stroke="#475569" strokeWidth="1.2" />
-        <line x1={padL} y1={padT} x2={padL} y2={H - padB} stroke="#475569" strokeWidth="1.2" />
-        <text x={W - padR} y={H - 12} fill="#94A3B8" fontSize="11" fontFamily="monospace" textAnchor="end">
-          s = Rₐ · θₐ(x)
-        </text>
-        <text x={14} y={padT + 4} fill="#94A3B8" fontSize="11" fontFamily="monospace">
-          z
-        </text>
-
-        {/* Unrolled straight segments from (0,0) to (R_a θ_a, z_a) */}
-        {born.map((l) => {
-          const dim = highlightedLayer !== null && highlightedLayer !== l.a ? 0.22 : 0.95;
-          const x2 = sx(l.unrolledS);
-          const y2 = sy(l.z);
-          return (
-            <g
-              key={`unroll-${l.a}`}
-              opacity={dim}
-              className="cursor-pointer"
-              onClick={() => onSelectLayer(highlightedLayer === l.a ? null : l.a)}
-            >
-              <line
-                x1={sx(0)}
-                y1={sy(0)}
-                x2={x2}
-                y2={y2}
-                stroke={l.color}
-                strokeWidth={highlightedLayer === l.a ? 3 : 2.1}
-                strokeDasharray={l.status === "intermediate" ? "5 3" : undefined}
-              />
-              <circle cx={x2} cy={y2} r="4.5" fill={l.color} />
-              <text x={x2 + 6} y={y2 - 4} fill={l.color} fontSize="10.5" fontFamily="monospace">
-                a={l.a} (S={fmtNum(l.unrolledLength, 2, en)})
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+      <div className="grid md:grid-cols-2 gap-3">
+        <div>
+          <h3>{tr("Hélice e reta tangente","Helix and tangent line")} · 1:1</h3>
+          <svg viewBox="0 0 480 310" className="w-full bg-[#070b14] mt-2 border border-slate-800 rounded">
+            <polyline points={path} fill="none" stroke={color} strokeWidth="1.5"/>
+            <circle cx={ex} cy={ey} r="3" fill={color}/>
+            <circle cx={cx} cy={cy} r="5" stroke="white" fill="none"/>
+          </svg>
+        </div>
+        <div>
+          <h3>{tr("Plano desenvolvido", "Unrolled plane")} · s = Rₐθₐ</h3>
+          <svg viewBox="0 0 480 310" className="w-full bg-[#070b14] mt-2 border border-slate-800 rounded font-mono">
+            {grid.map(t => <g key={t} fill="#94a3b8" fontSize="11">
+              <path d={`M44 ${270-240*t}h400 M${44+400*t} 30v240`} stroke="#243040" strokeWidth=".7"/>
+              <text x="38" textAnchor="end" y={274-240*t}>{fmtNum(maxZ*t,2,en)}</text>
+              <text x={44+400*t} y="289" textAnchor="middle">{fmtNum(maxS*t,2,en)}</text>
+            </g>)}
+            <text x="40" y="18" fill="#94a3b8">z</text><text x="462" y="274" fill="#94a3b8">s</text>
+            {born.map(l => <g key={l.a} stroke={l.color} opacity={l===active ? .9 : .42}
+              className="cursor-pointer" onClick={() => onSelectLayer(l.a)}>
+              <line x1="44" y1="270" x2={44+400*l.unrolledS/maxS} y2={270-240*l.z/maxZ} strokeDasharray={l===active ? "4 4" : undefined}/>
+              <circle cx={44+400*l.unrolledS/maxS} cy={270-240*l.z/maxZ} r="3" fill={l.color}><title>a={l.a}</title></circle>
+            </g>)}
+            <line x1="44" y1="270" x2={44+400*seam/maxS} y2={270-240*z*progress/maxZ} stroke={color} strokeWidth="1.6"/>
+            <circle cx={44+400*seam/maxS} cy={270-240*z*progress/maxZ} r="5" stroke="white" fill="none"/>
+          </svg>
+        </div>
+      </div>
+      <p className="font-mono" style={{color}}>a = {active.a} · s = {fmtNum(length,3,en)} · z = {fmtNum(z,3,en)} · S = √(s² + z²) = {fmtNum(active.unrolledLength,3,en)}</p>
+    </section>
   );
 };
 

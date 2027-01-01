@@ -206,10 +206,10 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
   };
 
   const is3DMode = (m: HelicalViewMode) =>
-    m === "helices3d" || m === "staircase" || m === "surfaces";
+    m === "helices3d" || m === "surfaces";
 
   const scene3DStyleFor = (m: HelicalViewMode): Scene3DStyle =>
-    m === "staircase" ? "staircase" : m === "surfaces" ? "surfaces" : "helices";
+    m === "surfaces" ? "surfaces" : "helices";
 
   const renderModePanel = (mode: HelicalViewMode, isPrimary: boolean) => {
     if (is3DMode(mode)) {
@@ -287,7 +287,6 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
   const TABS: { id: HelicalViewMode; pt: string; en: string }[] = [
     { id: "helices3d", pt: "Hélices 3D", en: "3D Helices" },
     { id: "projections", pt: "Projeções", en: "Projections" },
-    { id: "staircase", pt: "Escada", en: "Staircase" },
     { id: "unrolling", pt: "Desenrolamento", en: "Unrolling" },
     { id: "rolling", pt: "Rolamento", en: "Rolling" },
     { id: "surfaces", pt: "Superfícies", en: "Surfaces" },
@@ -331,7 +330,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
   const chipBtn = (active: boolean) =>
     `px-2.5 py-1 rounded-md border text-xs font-mono transition cursor-pointer whitespace-nowrap ${
       active
-        ? "bg-[#241F48] border-[#7C6CE0]/70 text-[#E9E5FF] font-semibold"
+        ? "bg-cyan-950 border-cyan-500/70 text-cyan-100 font-semibold"
         : "bg-[#11192B] border-[#263449] text-slate-300 hover:text-white hover:border-slate-600"
     }`;
 
@@ -626,7 +625,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                 onClick={() => jumpToX(Math.max(1, Math.ceil(x) - 1))}
                 aria-label={tr("Recuar unidade", "Step back 1")}
               >
-                ⏮
+                ◀
               </button>
               <button
                 type="button"
@@ -637,7 +636,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                 }}
                 aria-label={playing ? tr("Pausar", "Pause") : tr("Reproduzir", "Play")}
               >
-                {playing ? "⏸" : "▶"}
+                {playing ? tr("Pausar", "Pause") : tr("Animar", "Play")}
               </button>
               <button
                 type="button"
@@ -645,7 +644,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                 onClick={() => jumpToX(Math.min(100_000, Math.floor(x) + 1))}
                 aria-label={tr("Avançar unidade", "Step forward 1")}
               >
-                ⏭
+                ▶
               </button>
             </div>
 
@@ -662,7 +661,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                 const val = Number(e.target.value);
                 setX(dynamics === "discrete" ? Math.round(val) : val);
               }}
-              className="flex-1 min-w-[140px] accent-[#A78BFA]"
+              className="flex-1 min-w-[140px] accent-cyan-400"
             />
 
             <select
@@ -714,7 +713,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                   onClick={() => jumpToX(val)}
                   className={`px-1.5 py-0.5 rounded border cursor-pointer ${
                     x === val
-                      ? "bg-[#241F48] border-[#A78BFA]/70 text-white"
+                      ? "bg-cyan-950 border-cyan-500/70 text-cyan-100"
                       : "bg-[#0B1222] border-[#263449] text-slate-400 hover:text-slate-200"
                   }`}
                 >

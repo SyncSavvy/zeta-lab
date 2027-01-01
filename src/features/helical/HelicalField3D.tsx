@@ -4,7 +4,6 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   evaluateHelixPoint,
   sampleEvolutionTrail,
-  sampleHelicalStaircase,
   sampleHelixCurve,
   type HelicalLayerState,
   type HelicalPoint3D,
@@ -13,7 +12,7 @@ import {
 
 export type CameraProjection = "perspective" | "orthographic";
 export type CameraPreset = "iso" | "top" | "front" | "side";
-export type Scene3DStyle = "helices" | "staircase" | "surfaces";
+export type Scene3DStyle = "helices" | "surfaces";
 
 export interface HelicalField3DHandle {
   exportPng: () => string | null;
@@ -340,8 +339,8 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
       group.clear();
       tipMeshesRef.current = [];
 
-      const tubeRadius = Math.max(0.015, Math.min(0.032, maxR * 0.022));
-      const tipRadius = Math.max(0.052, Math.min(0.11, maxR * 0.068));
+      const tipRadius = Math.max(0.026, Math.min(0.062, maxR * 0.036));
+
 
       // A. Central vertical dashed Z axis + label "Z"
       if (showAxes) {
@@ -461,65 +460,26 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
           group.add(cyl);
         }
 
-        // Main curve / staircase / ruled helical surface
-        if (sceneStyle === "staircase") {
-          const stairPts = sampleHelicalStaircase(layer).map((p) => toThree(p, zScale));
-          if (stairPts.length >= 2) {
-            for (let i = 0; i < stairPts.length - 1; i++) {
-              const segCurve = new THREE.LineCurve3(stairPts[i], stairPts[i + 1]);
-              const segGeo = new THREE.TubeGeometry(segCurve, 2, tubeRadius * 0.85, 8, false);
-              const segMat = new THREE.MeshStandardMaterial({
-                color: threeColor,
-                emissive: threeColor,
-                emissiveIntensity: 0.48,
-                roughness: 0.35,
-                transparent: layerOpacity < 0.99,
-                opacity: layerOpacity,
-              });
-              group.add(new THREE.Mesh(segGeo, segMat));
-            }
-            // Station spheres at quarter-turn stops
-            const fullSteps = Math.floor(layer.k);
-            const nodeGeo = new THREE.SphereGeometry(tipRadius * 0.45, 10, 10);
-            const nodeMat = new THREE.MeshBasicMaterial({
-              color: threeColor,
-              transparent: layerOpacity < 0.99,
-              opacity: layerOpacity,
-            });
-            for (let j = 0; j <= fullSteps; j++) {
-              const m = new THREE.Mesh(nodeGeo, nodeMat);
-              m.position.copy(toThree(evaluateHelixPoint(j, layer.radius), zScale));
-              group.add(m);
-            }
-          }
-        } else {
-          // Smooth continuous 3D helix tube
-          const rawPts = sampleHelixCurve(layer, 18);
-          if (rawPts.length >= 2) {
-            const vecPts = rawPts.map((p) => toThree(p, zScale));
-            const curve = new THREE.CatmullRomCurve3(vecPts);
-            const tubularSegs = Math.min(720, Math.max(24, vecPts.length));
-            const tubeGeo = new THREE.TubeGeometry(
-              curve,
-              tubularSegs,
-              highlightedLayer === layer.a ? tubeRadius * 1.25 : tubeRadius,
-              10,
-              false
-            );
-            const tubeMat = new THREE.MeshStandardMaterial({
-              color: threeColor,
-              emissive: threeColor,
-              emissiveIntensity: 0.52,
-              roughness: 0.35,
-              transparent: layerOpacity < 0.99,
-              opacity: layerOpacity,
-            });
-            const tubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
-            group.add(tubeMesh);
-          }
+        // Screen-space hairlines keep their weight when the camera zooms.
+        const rawPts = sampleHelixCurve(layer, 24);
+        if (rawPts.length >= 2) {
+          const points = rawPts.map(p => toThree(p, zScale));
+          group.add(new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(points),
+            new THREE.LineBasicMaterial({color: threeColor, transparent: true, opacity: layerOpacity})
+          ));
 
-          // Ruled helical surface (helicoid ribbon from Z axis to helix!)
-          if (sceneStyle === "surfaces" && rawPts.length >= 2) {
+          if (sceneStyle === "surfaces") {
+            const rulings: THREE.Vector3[] = [];
+            const stride = Math.max(1, Math.ceil(points.length / 72));
+            for (let i = 0; i < points.length; i += stride) {
+              rulings.push(new THREE.Vector3(0, points[i].y, 0), points[i]);
+            }
+            group.add(new THREE.LineSegments(
+              new THREE.BufferGeometry().setFromPoints(rulings),
+              new THREE.LineBasicMaterial({color: threeColor, transparent: true,
+                depthWrite: false, opacity: 0.19 * layerOpacity})
+            ));
             const positions: number[] = [];
             const indices: number[] = [];
             for (let i = 0; i < rawPts.length; i++) {
@@ -545,7 +505,7 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
               emissiveIntensity: 0.25,
               roughness: 0.5,
               transparent: true,
-              opacity: Math.min(0.45, layerOpacity * 0.42),
+              opacity: layerOpacity * 0.105,
               side: THREE.DoubleSide,
               depthWrite: false,
             });

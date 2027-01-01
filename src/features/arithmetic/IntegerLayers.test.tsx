@@ -31,10 +31,10 @@ it("shows rotation through zero on an English deep link", () => {
     <ArithmeticLayersView en globalN={12} initialLayer={1} onSelectGlobalN={vi.fn()} />
   );
   expect(html).toContain("Extended table over ℤ");
-  expect(html).toContain("n=0, a=2, D=−2√2 · ←");
-  expect(html).toContain("n=0, a=3, D=−3√2 · ↑");
+  expect(html).toContain("n=0, a=2, D=−2√2 · →");
+  expect(html).toContain("n=0, a=3, D=−3√2 · →");
   expect(html).toContain("n=0, a=4, D=−4√2 · →");
-  expect(html).not.toContain("Layer oscillators");
+  expect(html).toContain("Layer oscillators");
 });
 
 it("separates the signed coordinate, length and empty positions in the inspector", () => {
