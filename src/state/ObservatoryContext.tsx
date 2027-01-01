@@ -13,7 +13,7 @@ import type {
   WorkspaceEnv,
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
-export type GeometryView = ArithmeticRepresentation | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids";
+export type GeometryView = ArithmeticRepresentation | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles";
 import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
 import type { Grid as ContinuousGrid } from "../math/continuousLayers";
 import { supportsUniversalOrigin } from "../math/trigOrigin";
@@ -116,7 +116,7 @@ export interface TrigOriginContext {
   fromEnv: WorkspaceEnv;
   hash: string;
   arithmeticRep: ArithmeticRepresentation;
-  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids";
+  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles";
   layersContinuous?: boolean;
   selectedNatural: number;
   continuousX: number;

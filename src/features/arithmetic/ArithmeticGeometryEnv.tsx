@@ -1,3 +1,4 @@
+import { RightTrianglesView } from "./RightTrianglesView";
 import type { GeometryView } from "../../state/ObservatoryContext";
 import { TrapezoidExplorer } from "./TrapezoidExplorer";
 import { EfficiencyCircle } from "./EfficiencyCircle";
@@ -67,12 +68,13 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
   // Open the original plane by default; explicit #raios, #camadas, #eficiencia or #triangulos links opt in.
-  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids">(() => {
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles">(() => {
     if (typeof window === "undefined") return "plane";
     const h = window.location.hash.split("?")[0];
     if (h === "#eficiencia") return "efficiency";
     if (h === "#raios") return "radii";
     if (h === "#camadas") return "layers";
+    if (h === "#retangulos") return "rightTriangles";
     if (h === "#triangulos") return "triangles";
     return "plane";
   });
@@ -90,7 +92,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
+        section === "#retangulos" || section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         setActiveTab("geometry2d");
         setEuclideanSubMode(
@@ -100,6 +102,8 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             ? "layers"
             : section === "#eficiencia"
             ? "efficiency"
+            : section === "#retangulos"
+            ? "rightTriangles"
             : section === "#triangulos"
             ? "triangles"
             : "plane"
@@ -115,7 +119,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       section === "#raios" ||
       section === "#plano" ||
       section === "#camadas" ||
-      section === "#triangulos" || section === "#eficiencia"
+      section === "#retangulos" || section === "#triangulos" || section === "#eficiencia"
     ) {
       const target =
         (euclideanSubMode === "radii" || euclideanSubMode === "trapezoids")
@@ -124,6 +128,8 @@ export const ArithmeticGeometryEnv: React.FC = () => {
           ? "camadas"
           : euclideanSubMode === "efficiency"
           ? "eficiencia"
+          : euclideanSubMode === "rightTriangles"
+          ? "retangulos"
           : euclideanSubMode === "triangles"
           ? "triangulos"
           : "plano";
@@ -531,6 +537,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
           <div className="geo-body">
             {activeTab !== "geometry2d" && indicators}
             {activeTab === "geometry2d" && (() => {
+              const radiusViews = ["radii", "trapezoids", "triangles", "rightTriangles"] as const;
+              const isRadiusView = (id: GeometryView): id is typeof radiusViews[number] =>
+                radiusViews.some(view => view === id);
               const repOptions: { id: GeometryView; label: string; short: string }[] = [
                 { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: en ? "Plane & 3D" : "Plano e 3D" },
                 { id: "radii", label: en ? "Radii" : "Raios", short: "" },
@@ -544,6 +553,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 { id: "gaussian", label: en ? "Gaussian projection" : "Projeção gaussiana", short: "Gaussiana z²" },
                 { id: "trapezoids", label: en ? "Multiplicative trapezoids" : "Trapézios multiplicativos", short: "" },
                 { id: "triangles", label: en ? "Symmetric triangles" : "Triângulos simétricos", short: "" },
+                { id: "rightTriangles", label: en ? "Right triangles" : "Triângulos retângulos", short: "" },
               ];
 
               const renderRepresentation = (rep: ArithmeticRepresentation) => {
@@ -850,7 +860,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 ? euclideanSubMode : arithmeticRep;
               const choose = (view: GeometryView) => {
                 if (view === arithmeticCompareRep) setArithmeticCompareRep(primary);
-                if (view === "layers" || view === "radii" || view === "triangles" || view === "efficiency" || view === "trapezoids") {
+                if (view === "layers" || isRadiusView(view) || view === "efficiency") {
                   setArithmeticRep("euclidean");
                   setEuclideanSubMode(view);
                 } else {
@@ -864,9 +874,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   else if (target === primary) choose(view);
                   else setArithmeticCompareRep(target);
                 };
-                const radiusMenu = view === "radii" || view === "trapezoids" || view === "triangles" ? (
+                const radiusMenu = isRadiusView(view) ? (
                   <nav className="geo-switch geo-radius-menu" aria-label={en ? "Radii views" : "Vistas de Raios"}>
-                    {repOptions.filter(o => o.id === "radii" || o.id === "trapezoids" || o.id === "triangles").map(o => (
+                    {repOptions.filter(o => isRadiusView(o.id)).map(o => (
                       <button key={o.id} type="button" aria-pressed={view === o.id} onClick={() => navigate(o.id)}>
                         {o.label}
                       </button>
@@ -889,6 +899,9 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     />
                   ) : view === "efficiency" ? (
                     <EfficiencyCircle pairs={canonicalPairs} selected={selectedPairIndex}
+                      onSelect={setSelectedPairIndex} en={en} />
+                  ) : view === "rightTriangles" ? (
+                    <RightTrianglesView n={n} pairs={canonicalPairs} selected={selectedPairIndex}
                       onSelect={setSelectedPairIndex} en={en} />
                   ) : view === "triangles" ? (
                     <SymmetricTrianglesView
@@ -959,13 +972,13 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       <Icon name="down" />
                       <select aria-label={en ? "Representation" : "Representação"} value={primary}
                         onChange={e => choose(e.target.value as GeometryView)}>
-                        {repOptions.filter(o => isComparing || o.id === primary || !["triangles", "trapezoids"].includes(o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                        {repOptions.filter(o => isComparing || o.id === primary || o.id === "radii" || !isRadiusView(o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
                       </select>
                     </label>
                     <div className="geo-switch flex-wrap">
-                      {repOptions.filter(o => !["triangles", "trapezoids", "trigonometric", "gaussian"].includes(o.id)).map(o =>
+                      {repOptions.filter(o => (o.id === "radii" || !isRadiusView(o.id)) && !["trigonometric", "gaussian"].includes(o.id)).map(o =>
                         <button key={o.id} type="button" onClick={() => choose(o.id)}
-                          aria-pressed={primary === o.id || (o.id === "radii" && (primary === "triangles" || primary === "trapezoids"))}>
+                          aria-pressed={primary === o.id || (o.id === "radii" && isRadiusView(primary))}>
                           {o.short || o.label}
                         </button>
                       )}

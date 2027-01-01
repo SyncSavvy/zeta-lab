@@ -78,7 +78,7 @@ const WorkspaceShell: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
+        section === "#retangulos" || section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         const n = Number(new URLSearchParams(query).get("n"));
         const simplex = section === "#semiprimos";
