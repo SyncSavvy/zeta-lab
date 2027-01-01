@@ -11,7 +11,7 @@ it("opens the signed grid beside the existing views and never selects a global z
   const html = renderToStaticMarkup(
     <ArithmeticLayersView en={false} globalN={16} initialLayer={2} onSelectGlobalN={select} />
   );
-  expect(html).toContain("Tabela + Ondas");
+  expect(html).not.toContain("Tabela + Ondas");
   expect(html).toContain("Ondas &amp; Periodicidade");
   expect(html).toContain("Tabela estendida em ℤ");
   expect(html).toContain("n ∈ ℤ");
