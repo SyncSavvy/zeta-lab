@@ -23,7 +23,7 @@ import { ArithmeticLayersWavePanel } from "./ArithmeticLayersWavePanel";
 
 type RangePreset = "30" | "100" | "500" | "1000" | "10000" | "custom";
 type CellDensity = "compact" | "normal" | "comfortable";
-type SubViewMode = "table" | "waves" | "split" | "integers" | "pendulum";
+type SubViewMode = "table" | "waves" | "integers" | "pendulum";
 type PatternHighlight =
   | "none"
   | "births"
@@ -1024,7 +1024,6 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   ["table", t("Tabela", "Table")],
                   ["integers", t("Tabela estendida em ℤ", "Extended table over ℤ")],
                   ["waves", t("Ondas & Periodicidade", "Waves & Periodicity")],
-                  ["split", t("Tabela + Ondas", "Table + Waves")],
                   ["pendulum", t("Pêndulos e ζ", "Pendulums & ζ")],
                 ] as [SubViewMode, string][]
               ).map(([id, label]) => (
@@ -1517,8 +1516,6 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 style={{
                   maxHeight: fullscreen
                     ? "calc(100dvh - 250px)"
-                    : subView === "split"
-                    ? "360px"
                     : "clamp(340px, 56dvh, 560px)",
                   minHeight: Math.min(stickyHeaderH + totalBodyH + 16, 260),
                   backgroundColor: "#080d16",
@@ -1909,7 +1906,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       )}
 
       {/* Secondary Optional Wave & Periodicity Panel (Section 6) */}
-      {(subView === "waves" || subView === "split") && (
+      {subView === "waves" && (
         <ArithmeticLayersWavePanel
           startN={startN}
           endN={endN}
