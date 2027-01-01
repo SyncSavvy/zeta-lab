@@ -6,7 +6,7 @@
 .pz-lab :is(button,select,input[type=number]){border:1px solid #304359;background:#101d31;border-radius:7px;padding:6px 9px;color:inherit;cursor:pointer;font:inherit}
 .pz-lab :is(button:hover,button[aria-pressed=true]){background:#123e50;border-color:#3fc6da;color:#a2f7ff}
 .pz-lab button.pz-play{background:#68e6ed;color:#092337;font-weight:700}
-.pz-lab input[type=number]{width:85px;font:13px monospace;cursor:text}
+.pz-lab input[type=number]{width:110px;font:13px monospace;cursor:text}
 .pz-lab input{accent-color:#58dce8}
 .pz-lab input[type=range]{flex:1;min-width:125px}
 .pz-lab :is(.pz-controls,.pz-plot,aside,.pz-moment,details){background:#0e1726;border:1px solid #24344b;border-radius:12px;padding:14px}

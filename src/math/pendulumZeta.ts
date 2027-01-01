@@ -24,3 +24,29 @@ export function pendulum(mode: ChainMode, count: number, time: number, origin = 
     : 8 * (mode === "joint" ? energy : loss) / (Math.PI * time) ** 2;
   return {x, y, rods, moment, loss, energy, estimate};
 }
+
+export const timeBounds = [32,100,500,1000,10_000,100_000,1_000_000];
+export function timeBound(x: number, current: number) {
+  return timeBounds.find(b => b >= Math.max(Math.abs(x),current)) ?? 1_000_000;
+}
+
+export function advanceTime(x:number, delta:number, bound:number, repeat:boolean) {
+  const next = x + delta;
+  if (!repeat) return Math.min(bound, Math.max(-bound, next));
+  if (next >= -bound && next <= bound) return next;
+  return ((next+bound) % (2*bound) + 2*bound) % (2*bound) - bound;
+}
+
+// Sample only the tip for the trace; avoid building hundreds of arrays of rods per frame.
+export function tracePoint(mode:ChainMode,count:number,time:number,origin:number) {
+  let x=0, y=0, cumulative=0;
+  for(let a=1;a<=count;a++){
+    const local=time*(Math.PI/(2*a));
+    cumulative+=local;
+    const angle=origin*Math.PI/180+(mode==="joint"?cumulative:local);
+    const length=mode==="distance"?Math.SQRT2*Math.abs(Math.abs(time)/a-a):1;
+    x+=length*Math.cos(angle);
+    y+=length*Math.sin(angle);
+  }
+  return {x,y};
+}
