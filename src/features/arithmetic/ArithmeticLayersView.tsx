@@ -1022,9 +1022,9 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               {(
                 [
                   ["table", t("Tabela", "Table")],
+                  ["integers", t("Tabela estendida em ℤ", "Extended table over ℤ")],
                   ["waves", t("Ondas & Periodicidade", "Waves & Periodicity")],
                   ["split", t("Tabela + Ondas", "Table + Waves")],
-                  ["integers", t("Tabela estendida em ℤ", "Extended table over ℤ")],
                   ["pendulum", t("Pêndulos e ζ", "Pendulums & ζ")],
                 ] as [SubViewMode, string][]
               ).map(([id, label]) => (
@@ -1439,7 +1439,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         )}
         </>}
       </div>
-      {pendulum && <PendulumZeta en={en} />}
+      {pendulum && <PendulumZeta en={en} globalN={globalN} selectNatural={onSelectGlobalN} />}
 
       {/* Main Table + Inspector Grid */}
       {!pendulum && subView !== "waves" && (

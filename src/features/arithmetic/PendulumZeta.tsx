@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { pendulum, zetaValues, type ChainMode } from "../../math/pendulumZeta";
+import { useEffect, useRef, useState } from "react";
+import { pendulum, zetaValues, advanceTime, timeBound, timeBounds, tracePoint, type ChainMode } from "../../math/pendulumZeta";
 import "./PendulumZeta.css";
 
 const colors = ["#4de7ef", "#73acff", "#b296ff", "#ed91d0", "#ffba74", "#f5df83", "#65e6bc"];
 const color = (a: number) => colors[(a - 1) % colors.length];
 
-export function PendulumZeta({en}: {en: boolean}) {
+export function PendulumZeta({en,globalN,selectNatural}: {
+  en:boolean; globalN:number; selectNatural:(n:number)=>void;
+}) {
   const t = (pt: string, english: string) => en ? english : pt;
   const [mode, setMode] = useState<ChainMode>("fixed");
   const [count, setCount] = useState(12);
@@ -18,29 +20,55 @@ export function PendulumZeta({en}: {en: boolean}) {
   const distance = mode === "distance";
   const fixed = mode === "fixed";
   const f = (v: number, digits = 5) => v.toFixed(digits).replace(".", en ? "." : ",");
-  const jump = (v: number) => {
+  const [sync,setSync] = useState(false);
+  const [bound,setBound] = useState(32);
+  const [direction,setDirection] = useState(1);
+  const [step,setStep] = useState(1);
+  const [repeat,setRepeat] = useState(false);
+  const [draft,setDraft] = useState<string|null>(null);
+  const previousN = useRef(globalN);
+  const jump = (v:number) => {
     setPlaying(false);
-    setTime(Math.max(-32, Math.min(32, v)));
+    setDraft(null);
+    if (!Number.isFinite(v)) return;
+    setBound(old => timeBound(v,old));
+    setTime(Math.max(-1e6, Math.min(1e6, v)));
   };
+  // Keep the fractional clock moving when the parent echoes our own integer.
+  useEffect(()=>{
+    if(!sync) { previousN.current=globalN; return; }
+    if(previousN.current!==globalN) {
+      previousN.current=globalN;
+      jump(globalN);
+      return;
+    }
+    const integer = Math.floor(Math.abs(time));
+    if(integer>0 && integer!==globalN) {
+      previousN.current=integer;
+      selectNatural(integer);
+    }
+  },[sync,globalN,time,selectNatural]);
   useEffect(() => {
     if (!playing) return;
     let last = performance.now(), id = 0;
     function frame(now: number) {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      setTime(prev => Math.min(32, prev + speed * dt));
+      setTime(prev => advanceTime(prev,direction*speed*dt,bound,repeat));
       id = requestAnimationFrame(frame);
     }
     id = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(id);
-  }, [playing, speed]);
-  useEffect(() => { if (time === 32) setPlaying(false); }, [time]);
+  }, [playing, speed, direction, bound, repeat]);
+  useEffect(() => {
+    if (!repeat && time*direction>=bound) setPlaying(false);
+  }, [time,direction,bound,repeat]);
 
   const p = pendulum(mode, count, time, origin, order);
-  const path = trail ? Array.from({length: 121}, (_, j) => {
-    const {x,y} = pendulum(mode, count, time * j / 120, origin);
-    return {x,y};
-  }) : [];
+  const traceStart = Math.sign(time)*Math.max(0,Math.abs(time)-32);
+  const samples=Math.max(2,Math.ceil(Math.abs(time-traceStart)*16));
+  const path = trail ? Array.from({length:samples+1},(_,j)=>
+    tracePoint(mode,count,traceStart+(time-traceStart)*j/samples,origin)) : [];
   const points = [{x:0, y:0}, ...p.rods, ...path];
   const xs = points.map(v => v.x), ys = points.map(v => v.y);
   const xmin = Math.min(...xs), xmax = Math.max(...xs);
@@ -62,21 +90,43 @@ export function PendulumZeta({en}: {en: boolean}) {
         onClick={()=>setMode(id)}>{name}</button>)}</div>
     </header>
     <div className="pz-controls">
-      <button className="pz-play" onClick={()=>{if(time===32)setTime(-32); setPlaying(!playing);}}>
+      <button className="pz-play" onClick={()=>{if(time*direction>=bound)setTime(-direction*bound); setPlaying(!playing);}}>
         {playing ? t("Ⅱ Pausar","Ⅱ Pause") : t("▶ Animar","▶ Play")}</button>
       <button onClick={()=>jump(0)}>{t("Zero","Zero")}</button>
-      <label>x <input type="number" min="-32" max="32" step="0.01" value={Number(time.toFixed(4))}
-        onChange={e=>jump(Number(e.target.value))}/></label>
-      <input type="range" aria-label={t("Tempo","Time")} min="-32" max="32" step="0.01"
+      <label>x <input type="number" min="-1000000" max="1000000" step="any"
+        value={draft ?? Number(time.toFixed(5))}
+        onChange={e=>{setPlaying(false);setDraft(e.target.value);}}
+        onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur();}}
+        onBlur={()=>jump(draft?.trim()?Number(draft):time)}/></label>
+      <input type="range" aria-label={t("Tempo","Time")} min={-bound} max={bound} step="any"
         value={time} onChange={e=>jump(Number(e.target.value))}/>
+      <label>{t("Intervalo","Range")} <select value={bound} onChange={e=>{
+        const limit=Number(e.target.value);
+        setBound(limit);setPlaying(false);setTime(Math.min(limit,Math.max(-limit,time)));
+      }}>{timeBounds.map(v=><option key={v} value={v}>±{v}</option>)}</select></label>
       <select aria-label={t("Velocidade","Speed")} value={speed} onChange={e=>setSpeed(Number(e.target.value))}>
-        {[0.01,0.1,0.5,1,2].map(v=><option key={v} value={v}>{v}×</option>)}
+        {[0.001,0.01,0.1,0.5,1,2,5,10,32,100].map(v=><option key={v} value={v}>{v}×</option>)}
       </select>
       <label>{t("Hastes","Rods")} <select value={count} onChange={e=>setCount(Number(e.target.value))}>
         {[1,2,3,4,6,8,12,20,32,64,128,256].map(a=><option key={a}>{a}</option>)}</select></label>
       <label>θ₀ <input type="number" value={origin} step="any"
         onChange={e=>setOrigin(Number(e.target.value)%360)}/>°</label>
       <label><input type="checkbox" checked={trail} onChange={e=>setTrail(e.target.checked)}/> {t("Rastro","Trace")}</label>
+    </div>
+    <div className="pz-controls">
+      <button aria-label={t("Recuar um passo","Step back")} onClick={()=>jump(time-step)}>−{step}</button>
+      <label>{t("Passo","Step")} <select value={step} onChange={e=>setStep(+e.target.value)}>
+        {[0.001,0.01,0.1,1,10,100,1000].map(v=><option key={v}>{v}</option>)}</select></label>
+      <button aria-label={t("Avançar um passo","Step forward")} onClick={()=>jump(time+step)}>+{step}</button>
+      <button aria-pressed={direction<0} onClick={()=>setDirection(-direction)}>
+        {direction>0?t("→ Crescente","→ Forward"):t("← Decrescente","← Reverse")}</button>
+      <label><input type="checkbox" checked={repeat} onChange={e=>setRepeat(e.target.checked)}/> {t("Repetir","Loop")}</label>
+      <label><input type="checkbox" checked={sync} onChange={e=>{
+        if(e.target.checked) {previousN.current=globalN;jump(globalN);}
+        setSync(e.target.checked);
+      }}/> {t("Sincronizar n","Sync n")}</label>
+      <button onClick={()=>jump(globalN)}>x ← n ({globalN})</button>
+      {trail && <small>{t("Rastro","Trace")} · {f(traceStart,2)} → {f(time,2)}</small>}
     </div>
     <div className="pz-layout">
       <div className="pz-plot">
@@ -126,6 +176,6 @@ export function PendulumZeta({en}: {en: boolean}) {
         <td>{f(r.rate)}</td><td>{f(r.angle*180/Math.PI,2)}</td>
         <td>{f(distance ? r.tangential : fixed ? 2*Math.sin(r.rate*time/2)**2 : (r.rate*time)**2/2)}</td></tr>)}</tbody></table></div>
     </details>
-    <p>{t("Tempo x independente do n global. Todas as hastes estão presentes desde zero. O movimento segue ângulos prescritos, sem gravidade.","Time x is independent of global n. All rods are present from zero. Motion follows prescribed angles without gravity.")}</p>
+    <p>{t("Com sincronização, n acompanha ⌊|x|⌋ a partir de 1. Zero preserva o último natural. Todas as hastes estão presentes desde zero. O movimento segue ângulos prescritos, sem gravidade.","When synced, n follows ⌊|x|⌋ from 1. Zero keeps the last natural. All rods are present from zero. Motion follows prescribed angles without gravity.")}</p>
   </section>;
 }
