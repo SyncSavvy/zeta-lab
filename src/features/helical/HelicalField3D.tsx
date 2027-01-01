@@ -2,10 +2,14 @@ import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } 
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
+  computeMisalignment,
   evaluateHelixPoint,
+  evaluateIsometricUnrollPoint,
+  evaluateRollingPoint,
   sampleEvolutionTrail,
   sampleHelicalStaircase,
   sampleHelixCurve,
+  type CycloidLaw,
   type HelicalLayerState,
   type HelicalPoint3D,
   type HelicalRadiusConvention,
@@ -13,7 +17,7 @@ import {
 
 export type CameraProjection = "perspective" | "orthographic";
 export type CameraPreset = "iso" | "top" | "front" | "side";
-export type Scene3DStyle = "helices" | "staircase" | "surfaces";
+export type Scene3DStyle = "helices" | "staircase" | "surfaces" | "integrated3d" | "misalignment3d";
 
 export interface HelicalField3DHandle {
   exportPng: () => string | null;
@@ -39,6 +43,16 @@ export interface HelicalField3DProps {
   trailWindow: number;
   sliceEnabled: boolean;
   sliceZ: number;
+  /** Optional isometric cylinder-to-plane unroll progress in [0, 1] */
+  unrollProgress?: number;
+  /** Plane orientation for cycloidal trails in integrated3d mode */
+  cycloidPlane?: "horizontal" | "vertical";
+  /** Rolling law for integrated3d cycloids */
+  cycloidLaw?: CycloidLaw;
+  /** Modulate layer opacity/intensity by misalignment D_a(x) = sin²(πx/a) */
+  misalignmentModulation?: boolean;
+  /** Highlight prime rigidity state (when n is prime) */
+  isPrimeRigidity?: boolean;
   heightPx?: number;
   onSelectLayer?: (a: number | null) => void;
 }
@@ -116,6 +130,11 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
       trailWindow,
       sliceEnabled,
       sliceZ,
+      unrollProgress = 0,
+      cycloidPlane = "horizontal",
+      cycloidLaw = "multiplicative",
+      misalignmentModulation = false,
+      isPrimeRigidity = false,
       heightPx = 460,
       onSelectLayer,
     },
@@ -343,7 +362,89 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
       const tubeRadius = Math.max(0.015, Math.min(0.032, maxR * 0.022));
       const tipRadius = Math.max(0.052, Math.min(0.11, maxR * 0.068));
 
-      // A. Central vertical dashed Z axis + label "Z"
+      // Special 3D scalar surface for the continuous misalignment field D_a(x) = sin²(πx/a)
+      if (sceneStyle === "misalignment3d") {
+        const xSpan = 16;
+        const xLo = Math.max(1, Math.floor(x) - xSpan / 2);
+        const xHi = xLo + xSpan;
+        const maxLayerA = Math.max(4, Math.min(10, bornLayers.length + 2));
+        const nx = 96;
+        const na = (maxLayerA - 1) * 4;
+        const scaleW = 4.6;
+        const scaleD = 2.6;
+        const scaleH = 1.35;
+
+        const positions: number[] = [];
+        const colors: number[] = [];
+        const indices: number[] = [];
+
+        for (let ia = 0; ia <= na; ia++) {
+          const aVal = 1 + (ia / na) * (maxLayerA - 1);
+          const aInt = Math.max(1, Math.round(aVal));
+          const z3 = ((ia / na) - 0.5) * scaleD;
+          for (let ix = 0; ix <= nx; ix++) {
+            const xv = xLo + (ix / nx) * (xHi - xLo);
+            const x3 = ((ix / nx) - 0.5) * scaleW;
+            const dVal = computeMisalignment(xv, aInt);
+            const y3 = dVal * scaleH;
+            positions.push(x3, y3, z3);
+            // Deep cyan at exact alignment (D=0) → warm amber at peak misalignment (D=1)
+            const c = new THREE.Color().setRGB(
+              0.12 + 0.84 * dVal,
+              0.74 - 0.12 * dVal,
+              0.96 - 0.78 * dVal
+            );
+            colors.push(c.r, c.g, c.b);
+          }
+        }
+        const stride = nx + 1;
+        for (let ia = 0; ia < na; ia++) {
+          for (let ix = 0; ix < nx; ix++) {
+            const v0 = ia * stride + ix;
+            const v1 = v0 + 1;
+            const v2 = v0 + stride;
+            const v3 = v2 + 1;
+            indices.push(v0, v2, v1, v1, v2, v3);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        group.add(
+          new THREE.Mesh(
+            geo,
+            new THREE.MeshStandardMaterial({
+              vertexColors: true,
+              roughness: 0.42,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: Math.max(0.55, opacity * 0.9),
+            })
+          )
+        );
+        // Subtle base grid + current x slice line
+        const baseGrid = new THREE.GridHelper(scaleW, 16, "#334155", "#1E293B");
+        baseGrid.position.y = -0.02;
+        group.add(baseGrid);
+        const curNormX = ((x - xLo) / (xHi - xLo) - 0.5) * scaleW;
+        const curLineGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(curNormX, 0, -scaleD / 2),
+          new THREE.Vector3(curNormX, scaleH + 0.25, -scaleD / 2),
+          new THREE.Vector3(curNormX, scaleH + 0.25, scaleD / 2),
+          new THREE.Vector3(curNormX, 0, scaleD / 2),
+        ]);
+        group.add(
+          new THREE.Line(
+            curLineGeo,
+            new THREE.LineBasicMaterial({ color: isPrimeRigidity ? "#34D399" : "#38BDF8" })
+          )
+        );
+        return;
+      }
+
+      // A. Central vertical dashed Z axis + label "Z" (emerald tint when prime rigidity highlight is active!)
       if (showAxes) {
         const zBottom = -Math.max(0.25, scaledMaxZ * 0.09);
         const zTop = scaledMaxZ + Math.max(0.25, scaledMaxZ * 0.08);
@@ -352,11 +453,11 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
           new THREE.Vector3(0, zTop, 0),
         ]);
         const axisMat = new THREE.LineDashedMaterial({
-          color: "#64748B",
+          color: isPrimeRigidity ? "#34D399" : "#64748B",
           dashSize: 0.11,
           gapSize: 0.09,
           transparent: true,
-          opacity: 0.72,
+          opacity: isPrimeRigidity ? 0.92 : 0.72,
         });
         const axisLine = new THREE.Line(axisGeo, axisMat);
         axisLine.computeLineDistances();
@@ -439,14 +540,16 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
         );
       }
 
-      // E. Render each born layer
+      // E. Render each born layer (supports isometric cylinder unrolling when unrollProgress > 0!)
+      const isUnrolling = unrollProgress > 1e-4;
       for (const layer of bornLayers) {
         const isHighlighted = highlightedLayer === null || highlightedLayer === layer.a;
-        const layerOpacity = Math.max(0.12, opacity * (isHighlighted ? 1 : 0.22));
+        const misFactor = misalignmentModulation ? 1 - 0.65 * layer.misalignment : 1;
+        const layerOpacity = Math.max(0.12, opacity * misFactor * (isHighlighted ? 1 : 0.22));
         const threeColor = new THREE.Color(layer.color);
 
-        // Optional translucent guide cylinder
-        if (showCylinders && layer.z > 0.01) {
+        // Optional translucent guide cylinder (unrolls isometrically alongside the helix!)
+        if (showCylinders && layer.z > 0.01 && !isUnrolling) {
           const cylH = layer.z * zScale;
           const cylGeo = new THREE.CylinderGeometry(layer.radius, layer.radius, cylH, 48, 1, true);
           const cylMat = new THREE.MeshBasicMaterial({
@@ -461,7 +564,14 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
           group.add(cyl);
         }
 
-        // Main curve / staircase / ruled helical surface
+        // Main curve / staircase / ruled helical surface / isometric unroll
+        let tipPos = toThree(
+          isUnrolling
+            ? evaluateIsometricUnrollPoint(Math.max(0, layer.k), layer.radius, unrollProgress)
+            : layer.tip,
+          zScale
+        );
+
         if (sceneStyle === "staircase") {
           const stairPts = sampleHelicalStaircase(layer).map((p) => toThree(p, zScale));
           if (stairPts.length >= 2) {
@@ -493,8 +603,17 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
             }
           }
         } else {
-          // Smooth continuous 3D helix tube
-          const rawPts = sampleHelixCurve(layer, 18);
+          // Smooth continuous 3D helix tube (or isometric cylinder-unrolled curve)
+          const rawPts = isUnrolling
+            ? (() => {
+                const clampedK = Math.max(0, layer.k);
+                const steps = Math.max(16, Math.min(720, Math.ceil(clampedK * 18)));
+                return Array.from({ length: steps + 1 }, (_, i) =>
+                  evaluateIsometricUnrollPoint((clampedK * i) / steps, layer.radius, unrollProgress)
+                );
+              })()
+            : sampleHelixCurve(layer, 18);
+
           if (rawPts.length >= 2) {
             const vecPts = rawPts.map((p) => toThree(p, zScale));
             const curve = new THREE.CatmullRomCurve3(vecPts);
@@ -524,7 +643,6 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
             const indices: number[] = [];
             for (let i = 0; i < rawPts.length; i++) {
               const pOuter = toThree(rawPts[i], zScale);
-              // Inner vertex on central Z axis at same height
               positions.push(0, pOuter.y, 0);
               positions.push(pOuter.x, pOuter.y, pOuter.z);
               if (i < rawPts.length - 1) {
@@ -554,7 +672,6 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
         }
 
         // Tip circular/spherical marker (clickable!)
-        const tipPos = toThree(layer.tip, zScale);
         const sphereGeo = new THREE.SphereGeometry(
           highlightedLayer === layer.a ? tipRadius * 1.25 : tipRadius,
           18,
@@ -586,6 +703,91 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
         const radLine = new THREE.Line(radGeo, radMat);
         radLine.computeLineDistances();
         group.add(radLine);
+
+        // Integrated 3D cycloidal plane + rolling circle + auxiliary bridge connector (Section 8)
+        if (sceneStyle === "integrated3d") {
+          const cycScale = (maxR * 1.45) / Math.max(4, Math.min(20, x + 2));
+          const xCenter = x;
+          const planeOffsetZ = maxR * 1.55;
+          const mapCyc = (cx: number, cy: number): THREE.Vector3 => {
+            const lx = (cx - xCenter) * cycScale;
+            const ly = cy * cycScale;
+            return cycloidPlane === "horizontal"
+              ? new THREE.Vector3(lx, 0, planeOffsetZ + ly)
+              : new THREE.Vector3(lx, ly, -planeOffsetZ);
+          };
+
+          // Cycloidal trail on selected 3D plane
+          const tLo = Math.max(0, x - 12);
+          const tHi = x + 6;
+          const trailPts: THREE.Vector3[] = [];
+          const steps = 96;
+          for (let i = 0; i <= steps; i++) {
+            const u = tLo + ((tHi - tLo) * i) / steps;
+            const rp = evaluateRollingPoint(u, layer.a, cycloidLaw, false);
+            trailPts.push(mapCyc(rp.x, rp.y));
+          }
+          group.add(
+            new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(trailPts),
+              new THREE.LineBasicMaterial({
+                color: threeColor,
+                transparent: true,
+                opacity: layerOpacity * 0.85,
+              })
+            )
+          );
+
+          // Rolling circle & spoke on the auxiliary plane
+          const curRp = evaluateRollingPoint(x, layer.a, cycloidLaw, false);
+          const ringPts: THREE.Vector3[] = [];
+          for (let i = 0; i < 48; i++) {
+            const ang = (i / 48) * Math.PI * 2;
+            ringPts.push(
+              mapCyc(
+                curRp.centerX + curRp.r * Math.cos(ang),
+                curRp.centerY + curRp.r * Math.sin(ang)
+              )
+            );
+          }
+          group.add(
+            new THREE.LineLoop(
+              new THREE.BufferGeometry().setFromPoints(ringPts),
+              new THREE.LineBasicMaterial({
+                color: threeColor,
+                transparent: true,
+                opacity: layerOpacity * 0.65,
+              })
+            )
+          );
+          const cycCenterVec = mapCyc(curRp.centerX, curRp.centerY);
+          const cycTipVec = mapCyc(curRp.x, curRp.y);
+          group.add(
+            new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints([cycCenterVec, cycTipVec]),
+              new THREE.LineBasicMaterial({ color: threeColor, transparent: true, opacity: layerOpacity })
+            )
+          );
+          const cycDot = new THREE.Mesh(
+            new THREE.SphereGeometry(tipRadius * 0.72, 12, 12),
+            new THREE.MeshBasicMaterial({ color: threeColor })
+          );
+          cycDot.position.copy(cycTipVec);
+          group.add(cycDot);
+
+          // Auxiliary dashed bridge linking helix angular state to cycloid tip
+          const bridgeGeo = new THREE.BufferGeometry().setFromPoints([tipPos, cycTipVec]);
+          const bridgeMat = new THREE.LineDashedMaterial({
+            color: "#94A3B8",
+            dashSize: 0.08,
+            gapSize: 0.07,
+            transparent: true,
+            opacity: layerOpacity * 0.55,
+          });
+          const bridgeLine = new THREE.Line(bridgeGeo, bridgeMat);
+          bridgeLine.computeLineDistances();
+          group.add(bridgeLine);
+        }
 
         // Optional radial & unit tangent vectors at tip
         if (showVectors) {
@@ -652,6 +854,11 @@ export const HelicalField3D = React.forwardRef<HelicalField3DHandle, HelicalFiel
       radiusConvention,
       sliceEnabled,
       sliceZ,
+      unrollProgress,
+      cycloidPlane,
+      cycloidLaw,
+      misalignmentModulation,
+      isPrimeRigidity,
       x,
     ]);
 

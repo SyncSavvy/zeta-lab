@@ -19,6 +19,10 @@ import {
   HelicalRollingView,
   MisalignmentFieldView,
 } from "./HelicalSubViews";
+import {
+  CycloidalFieldPanel,
+  type CycloidalPresetId,
+} from "./CycloidalFieldPanel";
 
 const LANDMARK_NUMBERS = [1, 2, 3, 4, 6, 9, 12, 16, 19, 25, 28, 36, 120];
 const SPEED_OPTIONS = [0.5, 1, 2, 4];
@@ -83,6 +87,10 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
   const [controlsDrawerOpen, setControlsDrawerOpen] = useState(false);
   const [scientificTableOpen, setScientificTableOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [activePreset, setActivePreset] = useState<CycloidalPresetId | null>(null);
+  const [misalignment3D, setMisalignment3D] = useState(false);
+  const [misalignmentModulation, setMisalignmentModulation] = useState(false);
+  const [primeRigidityHighlight, setPrimeRigidityHighlight] = useState(true);
 
   // Playback & temporal evolution
   const [playing, setPlaying] = useState(false);
@@ -158,22 +166,59 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
       if (!Number.isFinite(nextVal)) return;
       setPlaying(false);
       setDraftX(null);
-      const clamped = Math.max(1, Math.min(100_000, nextVal));
+      const clamped = Math.max(-1000, Math.min(100_000, nextVal));
       setX(clamped);
       if (clamped > rangeMax) setRangeMax(Math.ceil(clamped));
-      if (clamped < rangeMin) setRangeMin(Math.max(1, Math.floor(clamped)));
-      if (Number.isInteger(clamped)) setSelectedNatural(clamped);
+      if (clamped < rangeMin) setRangeMin(Math.floor(clamped));
+      if (Number.isInteger(clamped) && clamped >= 1) setSelectedNatural(clamped);
     },
     [rangeMax, rangeMin, setSelectedNatural]
   );
 
+  const handleApplyPreset = useCallback(
+    (presetId: CycloidalPresetId) => {
+      setActivePreset(presetId);
+      setViewMode("cycloidal_field");
+      if (presetId === "A") {
+        setRangeMin(0);
+        setRangeMax(16);
+        setX(16);
+        setHighlightedLayer(null);
+      } else if (presetId === "B") {
+        setRangeMin(1);
+        setRangeMax(36);
+        setX(12);
+        setHighlightedLayer(null);
+      } else if (presetId === "C") {
+        setRangeMin(1);
+        setRangeMax(36);
+        setX(12);
+        setRadiusConvention("rolling");
+        setHighlightedLayer(2);
+      } else if (presetId === "D") {
+        setRangeMin(1);
+        setRangeMax(36);
+        setX(19);
+        setPrimeRigidityHighlight(true);
+        setHighlightedLayer(null);
+      } else if (presetId === "E") {
+        setRangeMin(-16);
+        setRangeMax(16);
+        setX(0);
+        setHighlightedLayer(null);
+      }
+    },
+    []
+  );
+
   // Single mathematical evaluation shared across ALL synchronized views
+  const absXForHelix = Math.max(1, Math.abs(x));
   const { summary, layers } = useMemo(
     () =>
-      evaluateHelicalFieldState(x, radiusConvention, {
+      evaluateHelicalFieldState(absXForHelix, radiusConvention, {
         includeUnbornExtra: showUnbornPreview ? 2 : 0,
       }),
-    [x, radiusConvention, showUnbornPreview]
+    [absXForHelix, radiusConvention, showUnbornPreview]
   );
 
   const bornLayers = useMemo(() => layers.filter((l) => l.born), [layers]);
@@ -233,8 +278,27 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
           trailWindow={trailWindow}
           sliceEnabled={sliceEnabled}
           sliceZ={sliceZ}
+          misalignmentModulation={misalignmentModulation}
+          isPrimeRigidity={primeRigidityHighlight && summary.kind === "prime"}
           heightPx={fullscreen ? Math.max(440, window.innerHeight - 250) : splitSecondary !== "none" ? 410 : 470}
           onSelectLayer={(a) => setHighlightedLayer((prev) => (prev === a ? null : a))}
+        />
+      );
+    }
+    if (mode === "cycloidal_field") {
+      return (
+        <CycloidalFieldPanel
+          en={en}
+          x={x}
+          layers={layers}
+          radiusConvention={radiusConvention}
+          projection={projection}
+          highlightedLayer={highlightedLayer}
+          onSelectLayer={(a) => setHighlightedLayer(a)}
+          onJumpX={jumpToX}
+          onSetRadiusConvention={setRadiusConvention}
+          activePreset={activePreset}
+          onApplyPreset={handleApplyPreset}
         />
       );
     }
@@ -272,13 +336,56 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
     }
     if (mode === "misalignment") {
       return (
-        <MisalignmentFieldView
-          en={en}
-          x={x}
-          layers={layers}
-          highlightedLayer={highlightedLayer}
-          onJumpX={jumpToX}
-        />
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              className={chipBtn(!misalignment3D)}
+              onClick={() => setMisalignment3D(false)}
+            >
+              {tr("Gráfico 2D por camada", "2D per-layer chart")}
+            </button>
+            <button
+              type="button"
+              data-testid="misalignment-3d-surface-btn"
+              className={chipBtn(misalignment3D)}
+              onClick={() => setMisalignment3D(true)}
+            >
+              {tr("Superfície 3D Dₐ(x)", "3D Surface Dₐ(x)")}
+            </button>
+          </div>
+          {misalignment3D ? (
+            <HelicalField3D
+              en={en}
+              x={absXForHelix}
+              layers={layers}
+              radiusConvention={radiusConvention}
+              sceneStyle="misalignment3d"
+              projection={projection}
+              highlightedLayer={highlightedLayer}
+              opacity={opacity}
+              showAxes={true}
+              showAuxRings={false}
+              showCylinders={false}
+              showCoordPlanes={false}
+              showVectors={false}
+              showEvolutionTrail={false}
+              trailWindow={12}
+              sliceEnabled={false}
+              sliceZ={1}
+              isPrimeRigidity={primeRigidityHighlight && summary.kind === "prime"}
+              heightPx={400}
+            />
+          ) : (
+            <MisalignmentFieldView
+              en={en}
+              x={absXForHelix}
+              layers={layers}
+              highlightedLayer={highlightedLayer}
+              onJumpX={jumpToX}
+            />
+          )}
+        </div>
       );
     }
     return <CompareNextView en={en} n={Math.round(x)} radiusConvention={radiusConvention} />;
@@ -286,6 +393,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
 
   const TABS: { id: HelicalViewMode; pt: string; en: string }[] = [
     { id: "helices3d", pt: "Hélices 3D", en: "3D Helices" },
+    { id: "cycloidal_field", pt: "Campo Cicloidal", en: "Cycloidal Field" },
     { id: "projections", pt: "Projeções", en: "Projections" },
     { id: "staircase", pt: "Escada", en: "Staircase" },
     { id: "unrolling", pt: "Desenrolamento", en: "Unrolling" },
@@ -555,6 +663,22 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
               <label className="flex items-center gap-1 cursor-pointer">
                 <input
                   type="checkbox"
+                  checked={misalignmentModulation}
+                  onChange={(e) => setMisalignmentModulation(e.target.checked)}
+                />
+                {tr("Intensidade por Dₐ(x)", "Intensity by Dₐ(x)")}
+              </label>
+              <label className="flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={primeRigidityHighlight}
+                  onChange={(e) => setPrimeRigidityHighlight(e.target.checked)}
+                />
+                {tr("Rigidez prima", "Prime rigidity")}
+              </label>
+              <label className="flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
                   checked={showUnbornPreview}
                   onChange={(e) => setShowUnbornPreview(e.target.checked)}
                 />
@@ -623,7 +747,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
               <button
                 type="button"
                 className={smallBtn}
-                onClick={() => jumpToX(Math.max(1, Math.ceil(x) - 1))}
+                onClick={() => jumpToX(Math.max(Math.min(-1000, rangeMin), Math.ceil(x) - 1))}
                 aria-label={tr("Recuar unidade", "Step back 1")}
               >
                 ⏮
@@ -728,7 +852,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                 <input
                   type="number"
                   aria-label={tr("Valor de x", "Value of x")}
-                  min={1}
+                  min={-1000}
                   max={100000}
                   step={dynamics === "discrete" ? 1 : "any"}
                   value={draftX ?? Number(x.toFixed(3))}
@@ -839,6 +963,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                       "x/a",
                       "kₐ = x/a − a",
                       "θₐ (acum.)",
+                      "φₐ (rol.)",
                       "θₐ mod 360°",
                       "φₐ − θₐ",
                       tr("Voltas / zₐ", "Turns / zₐ"),
@@ -869,6 +994,7 @@ export const MultiplicativeHelicalFieldEnv: React.FC = () => {
                       <td className="px-2.5 py-1.5 text-slate-200">{fmt(l.quotient, 3)}</td>
                       <td className="px-2.5 py-1.5 text-slate-200">{fmt(l.k, 3)}</td>
                       <td className="px-2.5 py-1.5 text-slate-100">{fmt(l.thetaDeg, 2)}°</td>
+                      <td className="px-2.5 py-1.5 text-amber-200">{fmt((l.phiRad * 180) / Math.PI, 2)}°</td>
                       <td className="px-2.5 py-1.5 text-slate-300">{fmt(l.thetaModDeg, 2)}°</td>
                       <td className="px-2.5 py-1.5 text-cyan-300">{l.a * 90}°</td>
                       <td className="px-2.5 py-1.5 text-slate-200">{fmt(l.z, 3)}</td>

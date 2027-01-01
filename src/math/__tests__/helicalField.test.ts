@@ -5,6 +5,8 @@ import {
   computeMisalignment,
   evaluateHelicalFieldState,
   evaluateHelicalLayer,
+  evaluateIsometricUnrollPoint,
+  getCycloidArchMetrics,
   getHelicalRadius,
   getRollingRadius,
   isExactDivisorBigInt,
@@ -212,5 +214,78 @@ describe("Multiplicative Helical Field — Mathematical Core & Acceptance Criter
     expect(primes).toBe(1229); // exact π(10,000)
     expect(computeMisalignment(12, 3)).toBe(0);
     expect(computeMisalignment(19, 3)).toBeGreaterThan(0.5);
+  });
+
+  it("satisfies Section 14 & 15 cycloidal integration acceptance criteria (n=12 rolling phases, 2-adic 1:2:4, R_a·θ_a = x - a², misalignment invariance, 4 cardinals & isometric unroll)", () => {
+    // 1. Section 14 n = 12 table: helical phase, rolling phase, height
+    const { layers } = evaluateHelicalFieldState(12, "rolling");
+    expect(layers[0].thetaDeg).toBeCloseTo(990, 12);
+    expect((layers[0].phiRad * 180) / Math.PI).toBeCloseTo(1080, 12);
+    expect(layers[0].z).toBeCloseTo(2.75, 14);
+    expect(layers[0].cardinalKind).toBe("cusp"); // 12 mod 4 = 0
+
+    expect(layers[1].thetaDeg).toBeCloseTo(360, 12);
+    expect((layers[1].phiRad * 180) / Math.PI).toBeCloseTo(540, 12);
+    expect(layers[1].z).toBeCloseTo(1, 14);
+    expect(layers[1].cardinalKind).toBe("max_height"); // 12/2 = 6 ≡ 2 (mod 4)
+
+    expect(layers[2].thetaDeg).toBeCloseTo(90, 12);
+    expect((layers[2].phiRad * 180) / Math.PI).toBeCloseTo(360, 12);
+    expect(layers[2].z).toBeCloseTo(0.25, 14);
+    expect(layers[2].cardinalKind).toBe("cusp"); // 12/3 = 4 ≡ 0 (mod 4)
+
+    // 2. Exact cylindrical unrolling identity R_a · θ_a(x) === x - a² when ρ_a = R_a = 2a/π
+    for (const x of [4, 9, 12, 19.7, 36]) {
+      for (let a = 1; a <= 5; a++) {
+        const l = evaluateHelicalLayer(x, a, "rolling");
+        expect(l.rollingRadius * l.thetaRad).toBeCloseTo(x - a * a, 12);
+        if (l.born) expect(l.unrolledS).toBeCloseTo(x - a * a, 12);
+
+        // 3. Misalignment phase-shift invariance: sin²(πx/a) = sin²(2φ_a) = sin²(2θ_a)
+        const dBase = Math.sin((Math.PI * x) / a) ** 2;
+        const dPhi = Math.sin(2 * l.phiRad) ** 2;
+        const dTheta = Math.sin(2 * l.thetaRad) ** 2;
+        expect(dPhi).toBeCloseTo(dBase, 12);
+        expect(dTheta).toBeCloseTo(dBase, 12);
+      }
+    }
+
+    // 4. Preset A 2-adic hierarchy proportions: 1:2:4 radii/heights/periods and 4:2:1 arches on [0, 16]
+    const m1 = getCycloidArchMetrics(1, "dyadic");
+    const m2 = getCycloidArchMetrics(2, "dyadic");
+    const m3 = getCycloidArchMetrics(3, "dyadic");
+    expect(m2.radius / m1.radius).toBeCloseTo(2, 14);
+    expect(m3.radius / m1.radius).toBeCloseTo(4, 14);
+    expect(m2.maxHeight / m1.maxHeight).toBeCloseTo(2, 14);
+    expect(m3.maxHeight / m1.maxHeight).toBeCloseTo(4, 14);
+    expect(m1.circumference).toBe(4);
+    expect(m2.circumference).toBe(8);
+    expect(m3.circumference).toBe(16);
+    expect([16 / m1.circumference, 16 / m2.circumference, 16 / m3.circumference]).toEqual([4, 2, 1]);
+
+    // 5. Four cardinal states along multiplicative cycloid: 0, a, 2a, 3a, 4a -> heights 0, R_a, 2R_a, R_a, 0
+    for (const a of [1, 2, 3]) {
+      const r = getRollingRadius(a);
+      expect(evaluateHelicalLayer(a, a, "rolling").cycloidTip.y).toBeCloseTo(r, 12);
+      expect(evaluateHelicalLayer(2 * a, a, "rolling").cycloidTip.y).toBeCloseTo(2 * r, 12);
+      expect(evaluateHelicalLayer(3 * a, a, "rolling").cycloidTip.y).toBeCloseTo(r, 12);
+      expect(evaluateHelicalLayer(4 * a, a, "rolling").cycloidTip.y).toBeCloseTo(0, 12);
+    }
+
+    // 6. Exact isometric cylinder-to-plane unrolling preserves intrinsic arc length for every alpha ∈ [0, 1]
+    const rho = 1.25;
+    const uMax = 6;
+    const exactLen = Math.hypot(rho * ((Math.PI * uMax) / 2), uMax / 4);
+    for (const alpha of [0, 0.25, 0.5, 0.75, 1]) {
+      const steps = 400;
+      let poly = 0;
+      let prev = evaluateIsometricUnrollPoint(0, rho, alpha);
+      for (let i = 1; i <= steps; i++) {
+        const cur = evaluateIsometricUnrollPoint((uMax * i) / steps, rho, alpha);
+        poly += Math.hypot(cur.x - prev.x, cur.y - prev.y, cur.z - prev.z);
+        prev = cur;
+      }
+      expect(poly).toBeCloseTo(exactLen, 2);
+    }
   });
 });

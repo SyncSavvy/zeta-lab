@@ -17,6 +17,7 @@ import {
 export interface CycloidEventsConfig {
   cusps: boolean;
   maxHeights: boolean;
+  lateralPoints?: boolean;
   alignments: boolean;
   collapses: boolean;
   synchronizations: boolean;
@@ -504,6 +505,7 @@ export const CycloidalCanvas: React.FC<CycloidalCanvasProps> = ({
     if (
       events.cusps ||
       events.maxHeights ||
+      events.lateralPoints ||
       events.collapses ||
       events.alignments
     ) {
@@ -546,6 +548,31 @@ export const CycloidalCanvas: React.FC<CycloidalCanvasProps> = ({
             ctx.beginPath();
             ctx.arc(sx, sy, 4, 0, Math.PI * 2);
             ctx.stroke();
+          }
+        }
+
+        // Lateral cardinal states (90° ascending and 270° descending, height Y = R_a!)
+        if (events.lateralPoints && trajectoryType !== "variable" && !isTrailsOnly) {
+          const q = layerQuarterPeriod(a, law);
+          const period = 4 * q;
+          const k0 = Math.ceil((eventWindowMin - q) / period);
+          const k1 = Math.floor((eventWindowMax + q) / period);
+          if (k1 - k0 <= 80) {
+            for (let k = k0; k <= k1; k++) {
+              for (const offset of [q, 3 * q]) {
+                const tl = k * period + offset;
+                if (tl < eventWindowMin || tl > eventWindowMax) continue;
+                const p = evaluateRollingPoint(tl, a, law, false);
+                const sx = toSX(p.x);
+                const sy = toSY(p.y);
+                if (sx < -10 || sx > size.w + 10 || sy < -10 || sy > size.h + 10) continue;
+                ctx.fillStyle = "#38BDF8";
+                ctx.strokeStyle = "#080e19";
+                ctx.lineWidth = 1;
+                ctx.fillRect(sx - 3, sy - 3, 6, 6);
+                ctx.strokeRect(sx - 3, sy - 3, 6, 6);
+              }
+            }
           }
         }
 

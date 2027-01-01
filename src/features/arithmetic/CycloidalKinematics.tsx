@@ -877,7 +877,7 @@ export function CycloidalKinematics({
           <button
             key={key}
             type="button"
-            className={pillBtn(events[key])}
+            className={pillBtn(Boolean(events[key]))}
             onClick={() => setEvents((prev) => ({ ...prev, [key]: !prev[key] }))}
           >
             {label}

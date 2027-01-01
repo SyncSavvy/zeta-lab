@@ -23,12 +23,31 @@
  *   - "rolling":                     R_a = 2a / π
  */
 
+import {
+  classifyArithmeticNumber,
+  evaluateRollingPoint,
+  getCycloidArchMetrics,
+  layerSynchronizationPeriods,
+  variablePendulumLength,
+  type CycloidLaw,
+} from "./cycloidalKinematics";
+
+export {
+  classifyArithmeticNumber,
+  evaluateRollingPoint,
+  getCycloidArchMetrics,
+  layerSynchronizationPeriods,
+  variablePendulumLength,
+  type CycloidLaw,
+};
+
 export type HelicalRadiusConvention = "visual_separation" | "unit" | "rolling";
 
 export type HelicalLayerStatus = "divisor" | "intermediate" | "unborn";
 
 export type HelicalViewMode =
   | "helices3d"
+  | "cycloidal_field"
   | "projections"
   | "staircase"
   | "unrolling"
@@ -36,6 +55,13 @@ export type HelicalViewMode =
   | "surfaces"
   | "misalignment"
   | "compare";
+
+export type CycloidalCardinalKind =
+  | "cusp"
+  | "lateral_asc"
+  | "max_height"
+  | "lateral_desc"
+  | "none";
 
 export interface HelicalPoint3D {
   x: number;
@@ -93,6 +119,10 @@ export interface HelicalLayerState {
   tangentDir: HelicalPoint3D;
   /** Rolling circle / classical cycloid tip (X_cyc, Y_cyc) using R_a^{roll} = 2a/π */
   cycloidTip: { x: number; y: number; centerX: number; centerY: number };
+  /** Exact cardinal state on the cycloid (cusp, lateral_asc, max_height, lateral_desc, or none) */
+  cardinalKind: CycloidalCardinalKind;
+  /** Local displacement from birth s_a(x) = x - a² (so θ_a = s_a / R_a^{roll}) */
+  localDisplacement: number;
   /** Layer color adhering to mandatory palette (#38BDF8, #A78BFA, #FBBF24, ...) */
   color: string;
 }
@@ -281,13 +311,28 @@ export function evaluateHelicalLayer(
   const tNorm = Math.hypot(tx, ty, tz) || 1;
   const tangentDir: HelicalPoint3D = { x: tx / tNorm, y: ty / tNorm, z: tz / tNorm };
 
-  // No-slip rolling circle tip with R_a^{roll} = 2a / π and φ_a(x) = πx/(2a)
+  // Reuse canonical rolling point from PR #40 cycloidalKinematics (no duplicate cycloid formula!)
+  const rollPt = evaluateRollingPoint(x, a, "multiplicative", false);
   const cycloidTip = {
-    x: x - rollingRadius * Math.sin(phiRad),
-    y: rollingRadius * (1 - Math.cos(phiRad)),
-    centerX: x,
-    centerY: rollingRadius,
+    x: rollPt.x,
+    y: rollPt.y,
+    centerX: rollPt.centerX,
+    centerY: rollPt.centerY,
   };
+
+  // Exact modular 4-cardinal state classification on the cycloid (for integer x and a | x)
+  let cardinalKind: CycloidalCardinalKind = "none";
+  if (isInteger && isExactDivisorBigInt(x, a)) {
+    const qMod = ((Math.trunc(x / a) % 4) + 4) % 4;
+    cardinalKind =
+      qMod === 0
+        ? "cusp"
+        : qMod === 1
+        ? "lateral_asc"
+        : qMod === 2
+        ? "max_height"
+        : "lateral_desc";
+  }
 
   return {
     a,
@@ -315,6 +360,8 @@ export function evaluateHelicalLayer(
     radialDir,
     tangentDir,
     cycloidTip,
+    cardinalKind,
+    localDisplacement: x - a * a,
     color: getHelicalLayerColor(a),
   };
 }
@@ -467,6 +514,36 @@ export function sampleEvolutionTrail(
     pts.push(evaluateHelixPoint(xv / a - a, radius));
   }
   return pts;
+}
+
+/**
+ * Exact isometric cylinder-to-plane unrolling deformation!
+ * As alpha runs from 0 (rolled cylinder of radius rho) to 1 (flat plane),
+ * the bend radius expands as R(alpha) = rho / (1 - alpha) while angle scales as
+ * beta(alpha) = (1 - alpha) * theta, keeping the seam at (rho, 0, z) fixed and
+ * preserving intrinsic arc length R(alpha) * beta(alpha) === rho * theta EXACTLY
+ * at every single frame!
+ */
+export function evaluateIsometricUnrollPoint(
+  u: number,
+  rho: number,
+  alphaInput: number
+): HelicalPoint3D {
+  const alpha = Math.max(0, Math.min(1, Number.isFinite(alphaInput) ? alphaInput : 0));
+  const theta = (Math.PI * u) / 2;
+  const z = u / 4;
+  if (alpha >= 0.9999) {
+    return { x: rho, y: rho * theta, z };
+  }
+  const oneMinus = 1 - alpha;
+  const bendR = rho / oneMinus;
+  const beta = oneMinus * theta;
+  const cx = rho - bendR; // circle center shifts so seam stays at (rho, 0)
+  return {
+    x: cx + bendR * Math.cos(beta),
+    y: bendR * Math.sin(beta),
+    z,
+  };
 }
 
 /**
