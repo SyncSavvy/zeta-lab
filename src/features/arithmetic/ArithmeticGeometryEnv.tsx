@@ -128,7 +128,12 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       const params = new URLSearchParams(window.location.hash.split("?")[1]);
       const mode = target === "camadas" && params.get("mode");
       const path = target === "camadas" && params.get("path");
-      const hash = `#${target}?n=${n}` + (mode ? `&mode=${encodeURIComponent(mode)}` : "") + (path === "natural" || path === "continuous" || path === "integers" || path === "pendulum" ? "&path=" + path : "");
+      const view = target === "raios" && params.get("view");
+      const hash =
+        `#${target}?n=${n}` +
+        (mode ? `&mode=${encodeURIComponent(mode)}` : "") +
+        (path === "natural" || path === "continuous" || path === "integers" || path === "pendulum" ? "&path=" + path : "") +
+        (view === "escada" || view === "staircase" || view === "zeta" || view === "trapezios" ? `&view=${view}` : "");
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
     }
   }, [n, euclideanSubMode]);
@@ -991,6 +996,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       onOpenInterference={() => {
                         setEuclideanSubMode("plane");
                         setArithmeticRep("interference");
+                      }}
+                      onOpenPendulumZeta={(targetN) => {
+                        setSelectedNatural(targetN);
+                        if (typeof window !== "undefined") {
+                          window.history.replaceState(
+                            window.history.state,
+                            "",
+                            `#camadas?n=${targetN}&path=pendulum`
+                          );
+                        }
+                        setEuclideanSubMode("layers");
                       }}
                     />
                   ) : arithmeticRep === "euclidean" && euclideanSubMode === "efficiency" && !isComparing ? (
