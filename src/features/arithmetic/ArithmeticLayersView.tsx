@@ -1442,7 +1442,31 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         )}
         </>}
       </div>
-      {cycloidal && <CycloidalKinematics en={en} globalN={globalN} />}
+      {cycloidal && (
+        <CycloidalKinematics
+          en={en}
+          globalN={globalN}
+          initialLayer={selectedLayer ?? initialLayer}
+          onSelectGlobalN={onSelectGlobalN}
+          onJumpToTable={(targetN, targetLayer) => {
+            const safeInt = Math.trunc(targetN);
+            const layer = targetLayer ?? 1;
+            if (safeInt <= 0) {
+              setLimit((prev) =>
+                Math.max(prev, Math.min(INTEGER_LIMIT, Math.max(12, Math.abs(safeInt) + 4)))
+              );
+              setIntegerCell({ n: safeInt, a: layer });
+              setSubView("integers");
+            } else {
+              setSelectedCell({ n: safeInt, a: layer });
+              setSelectedColumn(safeInt);
+              setSelectedLayer(layer);
+              onSelectGlobalN(safeInt, layer);
+              setSubView("table");
+            }
+          }}
+        />
+      )}
       {pendulum && !cycloidal && <PendulumZeta en={en} globalN={globalN} selectNatural={onSelectGlobalN} />}
 
       {/* Main Table + Inspector Grid */}
