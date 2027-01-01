@@ -19,8 +19,13 @@ function project(exponents: number[]): Position {
   ];
 }
 
-export function primeSimplex(count: AxisCount) {
-  const axes = [2, 3, 5, 7].slice(0, count);
+// The first d unit vectors are the reference frame, not a bound on the
+// available primes. Keep the requested support, then fill with small primes.
+export function primeSimplex(count: AxisCount, required: readonly number[] = []) {
+  const base = [2, 3, 5, 7].slice(0, count);
+  const axes = [...new Set([...required, ...base])].slice(0, count).sort((a, b) => a - b);
+  const added = axes.filter((p) => !base.includes(p));
+  const removed = base.filter((p) => !axes.includes(p));
   const point = (...factors: number[]): SimplexPoint => {
     const exponents = axes.map((p) => factors.filter((f) => f === p).length);
     return {
@@ -37,7 +42,16 @@ export function primeSimplex(count: AxisCount) {
     axes.slice(i + 1).map((q, j) => ({ i, j: i + 1 + j, middle: point(p, q) })),
   );
   const products = [...squares, ...edges.map((e) => e.middle)].sort((u, v) => u.n - v.n);
-  return { axes, primes, squares, edges, products, points: [origin, ...primes, ...products] };
+  return {
+    axes,
+    added,
+    removed,
+    primes,
+    squares,
+    edges,
+    products,
+    points: [origin, ...primes, ...products],
+  };
 }
 
 export function rotate([x, y, z]: Position, yaw: number, pitch: number): Position {
