@@ -466,7 +466,7 @@ export const SymmetricTrianglesView: React.FC<SymmetricTrianglesViewProps> = ({
       </div>
 
       {/* Main 2-Column Stage: Left 1:1 Interactive Canvas + Controls | Right Inspector */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.42fr)_minmax(320px,0.88fr)] gap-3 items-start">
+      <div className="geo-inspected grid grid-cols-1 lg:grid-cols-[minmax(0,1.42fr)_minmax(320px,0.88fr)] gap-3 items-start">
         <div className="space-y-3 min-w-0">
           {/* Canvas Card */}
           <div className="rounded-xl border border-slate-800/90 bg-[#0b101b] p-3 space-y-2">

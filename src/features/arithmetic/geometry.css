@@ -300,3 +300,9 @@
   .number-flags b { letter-spacing: -.06em; }
   .number-flags button { gap: 4px; }
 }
+
+/* Keep the drawing above its inspector in narrow comparison panels. */
+.geo-comparison-pane { container-type: inline-size; }
+@container (max-width: 880px) {
+  .geo-comparison-pane :is(.rx, .geo-inspected) { grid-template-columns: minmax(0, 1fr); }
+}

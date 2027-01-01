@@ -43,10 +43,10 @@ const REFERENCE_FRAMES: { id: TrigReferenceFrame; pt: string; en: string }[] = [
 ];
 
 const LAB_MODES: { id: TrigLabMode; pt: string; en: string }[] = [
-  { id: "unit_circle", pt: "Círculo trigonométrico", en: "Unit circle" },
-  { id: "triangle", pt: "Triângulo trigonométrico", en: "Trigonometric triangle" },
-  { id: "pointers", pt: "Análise de ponteiros", en: "Pointer analysis" },
-  { id: "rotations_spin", pt: "Rotações e Spin", en: "Rotations & Spin" },
+  { id: "unit_circle", pt: "Círculo", en: "Circle" },
+  { id: "triangle", pt: "Triângulo", en: "Triangle" },
+  { id: "pointers", pt: "Ponteiros", en: "Pointers" },
+  { id: "rotations_spin", pt: "Spin", en: "Spin" },
 ];
 
 const MANUAL_PRESETS_DEG = [
@@ -728,6 +728,8 @@ export const TrigonometryLabEnv: React.FC = () => {
               </div>
             )}
 
+            <details className="w-full space-y-2">
+              <summary className="cursor-pointer text-cyan-200">{t("Raio e referencial", "Radius and frame")}</summary>
             {/* Radius Mode Switch: r=1 | r original | r custom */}
             <div className="flex flex-wrap items-center gap-1.5 ml-auto font-mono text-[11px]">
               <span className="text-slate-400">{t("Raio:", "Radius:")}</span>
@@ -796,6 +798,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                 </span>
               </div>
             )}
+            </details>
           </div>
 
           {pinnedSnapshot && (
@@ -1010,6 +1013,8 @@ export const TrigonometryLabEnv: React.FC = () => {
                 </div>
               </div>
 
+              <details className="space-y-3">
+                <summary className="text-cyan-200 cursor-pointer">{t("Projeções e identidades", "Projections and identities")}</summary>
               {/* Projections (signed) vs Geometric Legs (positive) + Identities */}
               <div className="rounded-lg bg-[#080d16] border border-slate-800 p-2.5 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
@@ -1171,6 +1176,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                   })()}
                 </div>
               )}
+              </details>
             </aside>
           </div>
         )}
@@ -1186,6 +1192,8 @@ export const TrigonometryLabEnv: React.FC = () => {
         )}
 
         {/* BOTTOM PANEL: Synchronized Sin/Cos Curves & Comparative Pointer Table (Section 11) */}
+        <details key={mode} open={mode === "pointers"} className="rounded-xl border border-[#233044] bg-[#0e1521] p-3 space-y-3">
+          <summary className="text-cyan-200 cursor-pointer text-xs">{t("Ondas e ponteiros", "Waves and pointers")}</summary>
         <TrigSineCosineChart
           evaluation={evaluation}
           pointer={frameActivePointer}
@@ -1194,6 +1202,7 @@ export const TrigonometryLabEnv: React.FC = () => {
           en={en}
           onSelectPointer={handleSelectPointer}
         />
+        </details>
       </div>
     </div>
   );

@@ -30,7 +30,6 @@ export type HelicalLayerStatus = "divisor" | "intermediate" | "unborn";
 export type HelicalViewMode =
   | "helices3d"
   | "projections"
-  | "staircase"
   | "unrolling"
   | "rolling"
   | "surfaces"
@@ -513,4 +512,11 @@ export function buildHelicalFieldCsv(layers: readonly HelicalLayerState[]): stri
     ].join(",")
   );
   return [header, ...rows].join("\n");
+}
+
+/** Unwrap up to a moving tangent. Both branches have unit horizontal speed in arc length. */
+export function unrollPoint(s: number, seam: number, radius: number) {
+  if (s <= seam) return { x: s, y: 0 };
+  const angle = (s - seam) / radius;
+  return { x: seam + radius * Math.sin(angle), y: radius * (1 - Math.cos(angle)) };
 }
