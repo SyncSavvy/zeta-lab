@@ -1,0 +1,29 @@
+.pz-lab {font: 13px/1.5 system-ui,sans-serif;color:#cad9eb;display:grid;gap:12px;grid-template-columns:minmax(0,1fr);color-scheme:dark}
+.pz-lab * {box-sizing:border-box}
+.pz-lab :is(header,header div,.pz-controls,.pz-caption,.pz-moment,.pz-pair){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pz-lab :is(header,.pz-caption,.pz-pair,.pz-moment){justify-content:space-between}
+.pz-lab h3{font-size:18px;color:white;margin:0;font-weight:600}
+.pz-lab :is(button,select,input[type=number]){border:1px solid #304359;background:#101d31;border-radius:7px;padding:6px 9px;color:inherit;cursor:pointer;font:inherit}
+.pz-lab :is(button:hover,button[aria-pressed=true]){background:#123e50;border-color:#3fc6da;color:#a2f7ff}
+.pz-lab button.pz-play{background:#68e6ed;color:#092337;font-weight:700}
+.pz-lab input[type=number]{width:85px;font:13px monospace;cursor:text}
+.pz-lab input{accent-color:#58dce8}
+.pz-lab input[type=range]{flex:1;min-width:125px}
+.pz-lab :is(.pz-controls,.pz-plot,aside,.pz-moment,details){background:#0e1726;border:1px solid #24344b;border-radius:12px;padding:14px}
+.pz-lab .pz-layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:12px}
+.pz-lab .pz-plot{display:flex;flex-direction:column;justify-content:space-between;background:radial-gradient(#27415a 0.8px,transparent 1px) 0 0/21px 21px,#080f1d}
+.pz-lab svg{width:100%;max-height:410px;display:block}
+.pz-lab .pz-caption{font:12px monospace;color:#a8bfd8}
+.pz-lab .pz-caption button{padding:4px 6px;margin:2px}
+.pz-lab aside{display:flex;flex-direction:column;justify-content:center;gap:12px}
+.pz-lab :is(small,p){color:#a8bad1;font-size:12px;line-height:1.65;margin:0}
+.pz-lab :is(strong,b){display:block;font:600 15px monospace;color:#e0ebfc}
+.pz-lab strong{color:#70eff4;font-size:29px}
+.pz-lab code{color:#e0c1ff}
+.pz-lab .pz-moment p{max-width:300px}
+.pz-lab summary{cursor:pointer}
+.pz-lab details div{overflow:auto;max-height:230px}
+.pz-lab table{width:100%;text-align:right;font:12px monospace;border-collapse:collapse}
+.pz-lab :is(th,td){padding:7px;border-bottom:1px solid #223044}
+.pz-lab th{position:sticky;top:0;background:#101d31}
+@media(max-width:850px){.pz-lab .pz-layout{grid-template-columns:minmax(0,1fr)}.pz-lab .pz-controls{gap:6px}.pz-lab .pz-moment p{max-width:none}.pz-lab .pz-caption button{padding:7px}}
