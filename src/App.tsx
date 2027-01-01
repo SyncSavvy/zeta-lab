@@ -19,11 +19,6 @@ const PrimeObservatoryEnv = React.lazy(() =>
     default: m.PrimeObservatoryEnv,
   }))
 );
-const TrigSpinMode = React.lazy(() =>
-  import("./components/TrigSpinMode").then((m) => ({
-    default: m.TrigSpinMode,
-  }))
-);
 const TrigonometryLabEnv = React.lazy(() =>
   import("./features/trigonometry/TrigonometryLabEnv").then((m) => ({
     default: m.TrigonometryLabEnv,
@@ -53,7 +48,6 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
   { id: "primes", icon: "ℙ", key: "navPrimes" },
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
-  { id: "circular", icon: "◌", key: "navCircular" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
   { id: "modular", icon: "▦", key: "navModular" },
@@ -79,7 +73,6 @@ const WorkspaceShell: React.FC = () => {
       if (section === "#research") setEnv("research");
       if (section === "#modular") setEnv("modular");
       if (section === "#helicoidal" || section === "#helical") setEnv("helical");
-      if (section === "#circular") setEnv("circular");
       if (section === "#trigonometria" || section === "#trig") setEnv("trigonometry");
       if (
         section === "#raios" ||
@@ -100,7 +93,7 @@ const WorkspaceShell: React.FC = () => {
     return () => window.removeEventListener("hashchange", openLink);
   }, [setEnv, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep]);
 
-  // Keyboard navigation Alt+1..7 between mathematical environments (never while typing)
+  // Keyboard navigation Alt+1..8 between mathematical environments (never while typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
@@ -210,7 +203,6 @@ const WorkspaceShell: React.FC = () => {
           {env === "arithmetic" && <ArithmeticGeometryEnv />}
           {env === "primes" && <PrimeObservatoryEnv />}
           {env === "trigonometry" && <TrigonometryLabEnv />}
-          {env === "circular" && <TrigSpinMode />}
           {env === "research" && <ResearchLabEnv />}
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}

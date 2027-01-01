@@ -8,6 +8,7 @@ import {
   extractDiscretePointers,
   extractDivisorPairPointers,
   extractVectorPathPointers,
+  resolvePointerAngleForFrame,
 } from "../trigonometryLab";
 
 describe("Trigonometry & Spin Laboratory — Mathematical Validation", () => {
@@ -211,5 +212,33 @@ describe("Trigonometry & Spin Laboratory — Mathematical Validation", () => {
     const pairs = extractDivisorPairPointers(12);
     expect(pairs.length).toBe(3);
     expect(pairs.some((p) => p.divisorPair?.[0] === 3 && p.divisorPair?.[1] === 4)).toBe(true);
+  });
+});
+
+describe("Universal angular origin", () => {
+  const continuous = (x: number, aligned = false) => extractContinuousPointers({
+    x, grid: "integer", resolution: 2, aligned, movingChain: true,
+  });
+  it("keeps x = 1 at +Y and preserves the original birth frame", () => {
+    const [p] = continuous(1);
+    expect(resolvePointerAngleForFrame(p, "global").angleRad).toBe(0);
+    const ev = evaluateTrigonometry(resolvePointerAngleForFrame(p, "universal").angleRad, 1);
+    expect([ev.principalDeg, ev.cos, ev.sin]).toEqual([90, 0, 1]);
+  });
+
+  it("retains winding, fractional phases and discrete holds", () => {
+    const turns = (p: ReturnType<typeof continuous>[number]) =>
+      resolvePointerAngleForFrame(p, "universal").angleRad * 2 / Math.PI;
+    expect(turns(continuous(12)[0])).toBeCloseTo(12);
+    expect(turns(continuous(5)[1])).toBeCloseTo(2.5);
+    expect(turns(continuous(5, true)[1])).toBeCloseTo(2);
+    expect(turns(extractDiscretePointers(5)[1])).toBeCloseTo(2);
+    expect(turns(extractArithmeticLayerPointers(6)[1])).toBeCloseTo(3);
+  });
+
+  it("leaves manual and divisor-pair angles intact", () => {
+    for (const p of [createManualPointer(-45, 1), ...extractDivisorPairPointers(12)]) {
+      expect(resolvePointerAngleForFrame(p, "universal").angleRad).toBe(p.accumulatedRad);
+    }
   });
 });
