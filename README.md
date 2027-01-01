@@ -47,6 +47,8 @@ São cinco pontos. Os pares $(1,16)$ e $(2,8)$ têm reflexos distintos. Já $(4,
 
 Em **Geometria 2D → Espaço Φ(n) → Primos e semiprimos**, abra o [triângulo de três eixos](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=6&dim=3) ou o [tetraedro de quatro eixos](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=14&dim=4). Selecione um número para ver os expoentes. Arraste o tetraedro para girá-lo e use **Salvar SVG** para guardar a vista.
 
+Com **Ajustar eixos a n** ativo, o laboratório inclui os fatores primos de n e completa a vista com os menores primos disponíveis. Compare [11](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=11&dim=4) nos eixos 2, 3, 5 e 11 com [77](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=77&dim=4) nos eixos 2, 3, 7 e 11. Cada figura mostra apenas os eixos indicados. Desmarque a opção para voltar aos primeiros três ou quatro primos.
+
 Cada passo multiplica por um primo. O primeiro nível contém os primos dos eixos escolhidos. No segundo, os quadrados ficam nos vértices e cada produto de dois primos distintos ocupa o ponto médio de uma aresta. Por exemplo, $\Phi(6)=(\Phi(4)+\Phi(9))/2$. A projeção preserva os pontos médios. A distância na tela depende da orientação.
 
 ## Dos pares de fatores às fases

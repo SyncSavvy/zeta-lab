@@ -59,8 +59,9 @@ const WorkspaceShell: React.FC = () => {
   const { env, setEnv, lang, setLang, computeMetrics, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep } = useObservatory();
 
   useEffect(() => {
-    const openLink = () => {
-      let [section, query] = window.location.hash.split("?");
+    const openLink = (event?: HashChangeEvent) => {
+      const targetHash = event?.newURL ? new URL(event.newURL).hash : window.location.hash;
+      let [section, query] = targetHash.split("?");
       if (section === "#naturais") {
         const n = Number(new URLSearchParams(query).get("n"));
         // Keep bookmarks from the retired standalone view working in Layers.

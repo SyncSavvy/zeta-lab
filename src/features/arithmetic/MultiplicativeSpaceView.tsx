@@ -31,9 +31,9 @@ const AXIS_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#34d399"] as const;
 
 type MultSubTab = "space" | "simplex" | "planes" | "operations" | "bridge";
 
-function linkedSimplex(): AxisCount | null {
+function linkedSimplex(hash?: string): AxisCount | null {
   if (typeof window === "undefined") return null;
-  const [section, query] = window.location.hash.split("?");
+  const [section, query] = (hash ?? window.location.hash).split("?");
   if (section !== "#semiprimos") return null;
   return new URLSearchParams(query).get("dim") === "4" ? 4 : 3;
 }
@@ -52,8 +52,9 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
   const [axisCount, setAxisCount] = useState<AxisCount>(() => linkedSimplex() ?? 3);
   useEffect(() => {
     if (!primary) return;
-    const open = () => {
-      const count = linkedSimplex();
+    const open = (event: HashChangeEvent) => {
+      // Updating n can rewrite the live URL before this listener reads dim.
+      const count = linkedSimplex(event.newURL ? new URL(event.newURL).hash : undefined);
       if (count) {
         setSubTab("simplex");
         setAxisCount(count);
@@ -369,7 +370,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
       )}
 
       {subTab === "simplex" && (
-        <PrimeSimplex n={n} count={axisCount} onCount={setAxisCount}
+        <PrimeSimplex n={n} factors={fullN.factors} count={axisCount} onCount={setAxisCount}
           en={en} onSelectNatural={onSelectNatural} />
       )}
 

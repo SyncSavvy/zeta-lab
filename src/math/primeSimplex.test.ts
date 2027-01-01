@@ -38,3 +38,31 @@ for (const count of [3, 4] as const) {
     });
   });
 }
+
+it("swaps only the necessary axes to include 11 and its products", () => {
+  const view = primeSimplex(4, [11]);
+  expect(view.axes).toEqual([2, 3, 5, 11]);
+  expect(view.added).toEqual([11]);
+  expect(view.removed).toEqual([7]);
+  expect(view.products.map((p) => p.n)).toEqual([4, 6, 9, 10, 15, 22, 25, 33, 55, 121]);
+  expect(primeSimplex(4, [7, 11]).axes).toEqual([2, 3, 7, 11]);
+  expect(primeSimplex(3, [11, 13]).axes).toEqual([2, 11, 13]);
+});
+
+it("represents every requested prime, square or mixed product exactly within the selected axes", () => {
+  for (const count of [3, 4] as const) {
+    for (const a of [2, 3, 5, 7, 11, 13, 31, 101, 997, 999983]) {
+      for (const b of [1, 2, 7, 11, 13, 997, a]) {
+        if (a * b > 1_000_000) continue;
+        const required = b === 1 ? [a] : [a, b];
+        const { axes, points } = primeSimplex(count, required);
+        expect(new Set(axes).size).toBe(count);
+        const target = points.find((pt) => pt.n === a * b);
+        expect(target?.exponents).toEqual(
+          axes.map((axis) => required.filter((p) => p === axis).length),
+        );
+        expect(points.every((pt) => Number.isSafeInteger(pt.n))).toBe(true);
+      }
+    }
+  }
+});
