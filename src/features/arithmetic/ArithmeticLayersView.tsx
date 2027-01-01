@@ -1,4 +1,5 @@
 import { CycloidalKinematics } from "./CycloidalKinematics";
+import { ReferencePendulums } from "./ReferencePendulums";
 import { PendulumZeta } from "./PendulumZeta";
 import {LayerDials} from "./LayerDials";
 import {rotations,type RotationMode} from "../../math/layerRotation";
@@ -87,8 +88,13 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const integers = subView === "integers";
   const [limit, setLimit] = useState(12);
   const [layerCount, setLayerCount] = useState(12);
-  const [reference, setReference] = useState<"layer" | "zero" | "custom">("layer");
-  const [initialAngle, setInitialAngle] = useState("0");
+  type Reference = "layer" | "zero" | "custom";
+  const signedReference = useState<Reference>("zero");
+  const naturalReference = useState<Reference>("layer");
+  const [reference, setReference] = integers ? signedReference : naturalReference;
+  const signedAngle = useState("0");
+  const naturalAngle = useState("0");
+  const [initialAngle, setInitialAngle] = integers ? signedAngle : naturalAngle;
   const origin = reference === "layer" ? null : reference === "zero" ? 0 : Number(initialAngle) % 360 || 0;
   const [integerCell, setIntegerCell] = useState({ n: 0, a: 1 });
   const [focusRequest, setFocusRequest] = useState(0);
@@ -143,7 +149,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
   const logMode = displayMode === "logRatio";
-  const formula = integers ? integerLayerFormula(displayMode, origin) : logMode ? "u = ln(b/a) · θ = tu" : mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
+  const formula = integers || (origin !== null && (mode || arc)) ? integerLayerFormula(displayMode, origin) : logMode ? "u = ln(b/a) · θ = tu" : mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
   const [density, setDensity] = useState<CellDensity>("normal");
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
@@ -596,14 +602,14 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const readCell = integers ? evaluateIntegerLayerCell : evaluateLayerCell;
   const formatCell = (cell: ReturnType<typeof readCell>) => "turns" in cell
     ? formatIntegerLayerCell(cell, displayMode, en, origin)
-    : formatLayerCellValue(cell, displayMode, en);
+    : formatLayerCellValue(cell, displayMode, en, origin);
 
   // CSV export
   const handleExportCsv = () => {
     // Cap CSV range safely if user asks for huge range, warn or export current up to 2000 rows cleanly
     const csvEnd = integers ? endN : Math.min(endN, startN + 1999);
     const csv = integers ? buildIntegerLayersCsv(limit, maxLayer, displayMode, en, origin)
-      : buildArithmeticLayersCsv(startN, csvEnd, Math.min(maxLayer, 60), displayMode, en);
+      : buildArithmeticLayersCsv(startN, csvEnd, Math.min(maxLayer, 60), displayMode, en, origin);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -1279,7 +1285,6 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             ))}
           </div>
 
-          {integers ? (
             <div className="flex flex-wrap items-center gap-2 text-slate-300">
               <label className="inline-flex items-center gap-2">
                 {t("Referencial angular", "Angular reference")}
@@ -1295,12 +1300,14 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1"
                   onChange={e => setInitialAngle(e.target.value)} />°
               </label>}
+              {integers && <>
               <span className="text-rose-300">● {t("|n| primo", "Prime |n|")}</span>
               <span className="text-slate-400">
               {t("A seleção em ℤ é independente do n global.", "Selection in ℤ is independent of the global n.")}
               </span>
+              </>}
             </div>
-          ) : (
+          {!integers && (
           <div className="flex flex-wrap items-center gap-2.5 text-slate-300">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
@@ -1471,7 +1478,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
       {/* Main Table + Inspector Grid */}
       {!pendulum && subView !== "waves" && (
-        <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start">
+        <div className="geo-inspected grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start">
           <div className="min-w-0 space-y-3.5">
             {/* Virtualized Scientific Table Card */}
             <div className="bg-[#0e1521] border border-[#233044] rounded-xl overflow-hidden min-w-0">
@@ -1527,7 +1534,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-amber-300">
                     <span className="w-3 h-3 rounded-[3px] bg-amber-500/30 border border-amber-400 inline-block" />
-                    {integers ? "D = 0 (n = ±a²)" : logMode ? "u = 0 (n = a²)" : mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
+                    {origin !== null && (mode || arc) ? "D = 0 (|n| = a²)" : integers ? "D = 0 (n = ±a²)" : logMode ? "u = 0 (n = a²)" : mode ? "k = 0 (n = a²)" : arc ? "L = 0 (n = a²)" : "d = 0 (n = a²)"}
                   </span>
                 </div>
               </div>
@@ -1892,8 +1899,12 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </div>
               </div>
             </div>
-            {/* Oscillators and global selection operate on naturals only. */}
-            {!integers && <LayerDials
+            {/* The original dial model assumes positive n and births at a². */}
+            {integers || origin !== null ? (
+              <ReferencePendulums key={subView} n={selectedColumn ?? startN} origin={origin}
+                layers={integers ? layerCount : Math.floor(Math.sqrt(selectedColumn ?? startN))}
+                start={startN} end={endN} en={en} go={integers ? goToInteger : jumpToNatural} />
+            ) : <LayerDials
               continuous={continuous}
               setContinuous={setContinuous}
               naturalPath={naturalPath}
@@ -1911,7 +1922,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
           {integers ? (
             <IntegerLayersInspector origin={origin} {...integerCell} en={en} go={goToInteger} />
           ) : (
-          <ArithmeticLayersInspector
+          <ArithmeticLayersInspector origin={origin}
             mode={mode}
             arc={arc}
             selectedCell={selectedCell}

@@ -4,7 +4,7 @@ export const maxTime = 1000;
 export type Grid = "integer" | "fraction" | "real";
 
 // Restricted grammar: numbers, constants, square roots, arithmetic and parentheses.
-export function parseTime(input: string): number | null {
+export function parseTime(input: string, minimum: 0 | 1 = 1): number | null {
   if (!input || input.length > 80) return null;
   const source = input
     .toLowerCase()
@@ -48,7 +48,7 @@ export function parseTime(input: string): number | null {
     return v;
   }
   const x = sum();
-  return i === tokens.length && x >= 1 && x <= maxTime ? x : null;
+  return i === tokens.length && x >= minimum && x <= maxTime ? x : null;
 }
 
 export function sampleLayers(x: number, grid: Grid, resolution: number) {

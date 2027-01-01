@@ -12,6 +12,21 @@ const types: Record<string, string> = {
   open_problem: "Problema aberto",
   conjecture: "Conjectura",
 };
+const palette: Record<string, string> = {
+  theorem: "#6ee7b7", definition: "#67e8f9", lemma: "#c4b5fd",
+  investigation: "#93c5fd", experiment: "#fbbf24", research_question: "#f9a8d4",
+  open_problem: "#fda4af", conjecture: "#fdba74",
+};
+const accent = (type: string) => palette[type] ?? "#cbd5e1";
+const states: Record<string, string> = {
+  VERIFIED_INFORMALLY: "#67e8f9", PROOF_PROPOSED: "#c4b5fd", OPEN: "#fda4af",
+  INVESTIGATING: "#93c5fd", UNDER_REVIEW: "#fbbf24", FORMALLY_VERIFIED: "#6ee7b7",
+  IN_PROGRESS: "#fbbf24", VERIFIED: "#6ee7b7", NOT_STARTED: "#c4b5fd",
+};
+function badge(state: string) {
+  const color = states[state] ?? "#cbd5e1";
+  return {color, backgroundColor: color + "12", borderColor: color + "50"};
+}
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -69,6 +84,8 @@ export function RegistryPanel({ back }: { back: () => void }) {
       ctrl.abort();
     };
   }, [refresh]);
+  const counts = new Map<string, number>();
+  for (const e of items) counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
   const q = fold(query.trim());
   const visible = items.filter(
     (e) =>
@@ -113,6 +130,19 @@ export function RegistryPanel({ back }: { back: () => void }) {
                 ? "GitHub indisponível. Exibindo a última cópia salva."
                 : "Não foi possível consultar o GitHub. Tente atualizar."}
         </p>
+        {items.length > 0 && <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por tipo">
+          {[...counts].map(([key, count]) => {
+            const color = accent(key);
+            return <button key={key} type="button" aria-pressed={type === key}
+              onClick={() => filter(type === key ? "" : key)}
+              className="flex items-center gap-2 rounded-md border px-2.5 py-1.5 cursor-pointer hover:brightness-125"
+              style={{ color, borderColor: type === key ? color : color + "42",
+                backgroundColor: color + (type === key ? "26" : "0c") }}>
+              {types[key] ?? key}
+              <span className="font-mono text-[11px] font-semibold">{count}</span>
+            </button>;
+          })}
+        </div>}
         <div className="grid md:grid-cols-[minmax(280px,34%)_1fr] gap-4 items-start">
           <div className="space-y-2 min-w-0">
             <input
@@ -149,9 +179,12 @@ export function RegistryPanel({ back }: { back: () => void }) {
                   key={e.id}
                   aria-pressed={e === active}
                   onClick={() => select(e.id)}
-                  className="w-full text-left cursor-pointer border rounded-lg p-3 border-slate-800 bg-[#0e1521] aria-pressed:border-cyan-600 hover:bg-slate-900"
+                  className="w-full text-left cursor-pointer border border-l-[3px] rounded-lg p-3 border-slate-800 bg-[#0e1521] hover:bg-slate-900"
+                  style={{ borderLeftColor: accent(e.type), ...(e === active && {
+                    borderColor: accent(e.type), backgroundColor: accent(e.type) + "14",
+                  }) }}
                 >
-                  <span className="block text-cyan-300 font-mono mb-1">
+                  <span className="block font-mono mb-1" style={{color:accent(e.type)}}>
                     {e.id} · {types[e.type] ?? e.type}
                   </span>
                   {e.title}
@@ -160,19 +193,20 @@ export function RegistryPanel({ back }: { back: () => void }) {
             </div>
           </div>
           {active ? (
-            <article className="bg-[#0e1521] rounded-xl p-5 space-y-4 border border-slate-800 min-w-0 [overflow-wrap:anywhere]">
-              <div className="text-cyan-300 font-mono">
-                {active.id} · {active.domain}
+            <article style={{borderTopColor:accent(active.type), backgroundImage:`linear-gradient(135deg, ${accent(active.type)}0e, transparent 55%)`}}
+              className="border-t-2 bg-[#0e1521] rounded-xl p-5 space-y-4 border border-slate-800 min-w-0 [overflow-wrap:anywhere]">
+              <div className="font-mono" style={{color:accent(active.type)}}>
+                {active.id} · {types[active.type] ?? active.type} · {active.domain}
               </div>
               <h3 className="text-lg font-semibold text-white">
                 {active.title}
               </h3>
               <div className="flex gap-2 flex-wrap font-mono text-[11px]">
-                <span className="bg-slate-800 rounded px-2 py-1">
+                <span className="border rounded px-2 py-1" style={badge(active.status)}>
                   Status · {active.status}
                 </span>
                 {active.formalizationStatus && (
-                  <span className="bg-slate-800 rounded px-2 py-1">
+                  <span className="border rounded px-2 py-1" style={badge(active.formalizationStatus)}>
                     Formalização · {active.formalizationStatus}
                   </span>
                 )}

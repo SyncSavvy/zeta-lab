@@ -13,8 +13,10 @@ import type {
   WorkspaceEnv,
 } from "../types/math";
 import { FUNCTION_REGISTRY } from "../math/functionRegistry";
+export type GeometryView = ArithmeticRepresentation | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles";
 import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
 import type { Grid as ContinuousGrid } from "../math/continuousLayers";
+import { supportsUniversalOrigin } from "../math/trigOrigin";
 import type {
   TrigLabMode,
   TrigPointerSnapshot,
@@ -114,7 +116,7 @@ export interface TrigOriginContext {
   fromEnv: WorkspaceEnv;
   hash: string;
   arithmeticRep: ArithmeticRepresentation;
-  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles" | "efficiency";
+  euclideanSubMode?: "plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles";
   layersContinuous?: boolean;
   selectedNatural: number;
   continuousX: number;
@@ -296,8 +298,8 @@ interface ObservatoryContextValue {
   setSelectedSharedR: (R: number) => void;
   arithmeticRep: ArithmeticRepresentation;
   setArithmeticRep: (rep: ArithmeticRepresentation) => void;
-  arithmeticCompareRep: ArithmeticRepresentation | null;
-  setArithmeticCompareRep: (rep: ArithmeticRepresentation | null) => void;
+  arithmeticCompareRep: GeometryView | null;
+  setArithmeticCompareRep: (rep: GeometryView | null) => void;
   phasesSelectedN: number;
   setPhasesSelectedN: (n: number) => void;
 
@@ -467,7 +469,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [selectedSharedR, setSelectedSharedR] = useState<number>(50);
   const [arithmeticRep, setArithmeticRep] = useState<ArithmeticRepresentation>("euclidean");
   const [arithmeticCompareRep, setArithmeticCompareRep] =
-    useState<ArithmeticRepresentation | null>(null);
+    useState<GeometryView | null>(null);
   const [phasesSelectedN, setPhasesSelectedN] = useState<number>(12);
   const [returnOrigin, setReturnOrigin] = useState<ReturnOriginSnapshot | null>(null);
 
@@ -504,7 +506,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [trigLab, setTrigLab] = useState<TrigLabSharedState>({
     source: "continuous_dynamics",
     mode: "triangle",
-    referenceFrame: "global",
+    referenceFrame: "universal",
     layerA: 1,
     manualAngleDeg: 45,
     radiusMode: "unit",
@@ -550,7 +552,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ...prev,
         source: snapshot.source,
         mode: initialMode,
-        referenceFrame: "global",
+        referenceFrame: supportsUniversalOrigin(snapshot.source) ? "universal" : "global",
         layerA: snapshot.layerA,
         synced: true,
         pinnedSnapshot: null,
@@ -1053,7 +1055,6 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       "arithmetic",
       "primes",
       "trigonometry",
-      "circular",
       "research",
       "phases",
       "dynamics",

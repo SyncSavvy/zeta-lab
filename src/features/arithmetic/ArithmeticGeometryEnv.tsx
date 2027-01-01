@@ -1,3 +1,6 @@
+import { RightTrianglesView } from "./RightTrianglesView";
+import type { GeometryView } from "../../state/ObservatoryContext";
+import { TrapezoidExplorer } from "./TrapezoidExplorer";
 import { EfficiencyCircle } from "./EfficiencyCircle";
 import { PairLattice } from "./PairLattice";
 import React, { useEffect, useMemo, useState } from "react";
@@ -65,12 +68,13 @@ export const ArithmeticGeometryEnv: React.FC = () => {
   const [browserOpen, setBrowserOpen] = useState(false);
   const [properties, setProperties] = useState(false);
   // Open the original plane by default; explicit #raios, #camadas, #eficiencia or #triangulos links opt in.
-  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "efficiency">(() => {
+  const [euclideanSubMode, setEuclideanSubMode] = useState<"plane" | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids" | "rightTriangles">(() => {
     if (typeof window === "undefined") return "plane";
     const h = window.location.hash.split("?")[0];
     if (h === "#eficiencia") return "efficiency";
     if (h === "#raios") return "radii";
     if (h === "#camadas") return "layers";
+    if (h === "#retangulos") return "rightTriangles";
     if (h === "#triangulos") return "triangles";
     return "plane";
   });
@@ -88,7 +92,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
+        section === "#retangulos" || section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         setActiveTab("geometry2d");
         setEuclideanSubMode(
@@ -98,6 +102,8 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             ? "layers"
             : section === "#eficiencia"
             ? "efficiency"
+            : section === "#retangulos"
+            ? "rightTriangles"
             : section === "#triangulos"
             ? "triangles"
             : "plane"
@@ -113,15 +119,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       section === "#raios" ||
       section === "#plano" ||
       section === "#camadas" ||
-      section === "#triangulos" || section === "#eficiencia"
+      section === "#retangulos" || section === "#triangulos" || section === "#eficiencia"
     ) {
       const target =
-        euclideanSubMode === "radii"
+        (euclideanSubMode === "radii" || euclideanSubMode === "trapezoids")
           ? "raios"
           : euclideanSubMode === "layers"
           ? "camadas"
           : euclideanSubMode === "efficiency"
           ? "eficiencia"
+          : euclideanSubMode === "rightTriangles"
+          ? "retangulos"
           : euclideanSubMode === "triangles"
           ? "triangulos"
           : "plano";
@@ -529,14 +537,23 @@ export const ArithmeticGeometryEnv: React.FC = () => {
           <div className="geo-body">
             {activeTab !== "geometry2d" && indicators}
             {activeTab === "geometry2d" && (() => {
-              const repOptions: { id: ArithmeticRepresentation; label: string; short: string }[] = [
+              const radiusViews = ["radii", "trapezoids", "triangles", "rightTriangles"] as const;
+              const isRadiusView = (id: GeometryView): id is typeof radiusViews[number] =>
+                radiusViews.some(view => view === id);
+              const repOptions: { id: GeometryView; label: string; short: string }[] = [
                 { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: en ? "Plane & 3D" : "Plano e 3D" },
-                { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
+                { id: "radii", label: en ? "Radii" : "Raios", short: "" },
+                { id: "layers", label: en ? "Arithmetic layers" : "Camadas aritméticas", short: "" },
                 { id: "multiplicative", label: en ? "Multiplicative space Φ(n)" : "Espaço multiplicativo Φ(n)", short: "Espaço Φ(n)" },
+                { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
                 { id: "matrices", label: en ? "Arithmetic matrices M[n,p]" : "Matrizes aritméticas M[n,p]", short: en ? "Matrices" : "Matrizes" },
                 { id: "interference", label: en ? "Chord interference (experimental)" : "Interferência das cordas (experimental)", short: en ? "Interference" : "Interferência" },
+                { id: "efficiency", label: en ? "Multiplicative efficiency" : "Eficiência multiplicativa", short: "" },
                 { id: "trigonometric", label: en ? "Unit circle" : "Círculo trigonométrico", short: "Círculo S¹" },
                 { id: "gaussian", label: en ? "Gaussian projection" : "Projeção gaussiana", short: "Gaussiana z²" },
+                { id: "trapezoids", label: en ? "Multiplicative trapezoids" : "Trapézios multiplicativos", short: "" },
+                { id: "triangles", label: en ? "Symmetric triangles" : "Triângulos simétricos", short: "" },
+                { id: "rightTriangles", label: en ? "Right triangles" : "Triângulos retângulos", short: "" },
               ];
 
               const renderRepresentation = (rep: ArithmeticRepresentation) => {
@@ -839,164 +856,54 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 </div>
               );
 
-              return (
-                <div className="space-y-4">
-                  <div className="geo-rep">
-                    <label className="geo-picker">
-                      <Icon name="plot" size={22} />
-                      <span>{repOptions.find(o => o.id === arithmeticRep)?.label}</span>
-                      <Icon name="down" />
-                      <select aria-label={en ? "Representation" : "Representação"} value={arithmeticRep}
-                        onChange={e => {
-                          const rep = e.target.value as ArithmeticRepresentation;
-                          if (arithmeticCompareRep === rep) setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep(rep);
-                        }}>
-                        {repOptions.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-                      </select>
-                    </label>
-                    <div className="geo-switch flex-wrap">
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "plane"}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setEuclideanSubMode("plane");
-                        }}
-                      >
-                        {en ? "Plane & 3D" : "Plano e 3D"}
+              const primary: GeometryView = arithmeticRep === "euclidean" && euclideanSubMode !== "plane"
+                ? euclideanSubMode : arithmeticRep;
+              const choose = (view: GeometryView) => {
+                if (view === arithmeticCompareRep) setArithmeticCompareRep(primary);
+                if (view === "layers" || isRadiusView(view) || view === "efficiency") {
+                  setArithmeticRep("euclidean");
+                  setEuclideanSubMode(view);
+                } else {
+                  setArithmeticRep(view);
+                  setEuclideanSubMode("plane");
+                }
+              };
+              const renderView = (view: GeometryView, second = false) => {
+                const navigate = (target: GeometryView) => {
+                  if (!second) choose(target);
+                  else if (target === primary) choose(view);
+                  else setArithmeticCompareRep(target);
+                };
+                const radiusMenu = isRadiusView(view) ? (
+                  <nav className="geo-switch geo-radius-menu" aria-label={en ? "Radii views" : "Vistas de Raios"}>
+                    {repOptions.filter(o => isRadiusView(o.id)).map(o => (
+                      <button key={o.id} type="button" aria-pressed={view === o.id} onClick={() => navigate(o.id)}>
+                        {o.label}
                       </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "radii" && !isComparing}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setArithmeticCompareRep(null);
-                          setEuclideanSubMode("radii");
-                        }}
-                      >
-                        {en ? "Radii" : "Raios"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setArithmeticCompareRep(null);
-                          setEuclideanSubMode("layers");
-                        }}
-                      >
-                        {en ? "Arithmetic Layers" : "Camadas Aritméticas"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setArithmeticCompareRep(null);
-                          setEuclideanSubMode("triangles");
-                          if (typeof window !== "undefined") {
-                            window.history.replaceState(window.history.state, "", `#triangulos?n=${n}`);
-                          }
-                        }}
-                      >
-                        {en ? "Symmetric Triangles" : "Triângulos simétricos"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "euclidean" && euclideanSubMode === "efficiency" && !isComparing}
-                        onClick={() => {
-                          setArithmeticRep("euclidean");
-                          setArithmeticCompareRep(null);
-                          setEuclideanSubMode("efficiency");
-                          if (typeof window !== "undefined") {
-                            window.history.replaceState(window.history.state, "", `#eficiencia?n=${n}`);
-                          }
-                        }}
-                      >
-                        {en ? "Multiplicative efficiency" : "Eficiência multiplicativa"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "hyperbolic"}
-                        onClick={() => {
-                          setEuclideanSubMode("plane");
-                          if (arithmeticCompareRep === "hyperbolic") setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep("hyperbolic");
-                        }}
-                      >
-                        {en ? "Hyperbolas" : "Hipérboles"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "multiplicative"}
-                        onClick={() => {
-                          setEuclideanSubMode("plane");
-                          if (arithmeticCompareRep === "multiplicative") setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep("multiplicative");
-                        }}
-                      >
-                        {en ? "Φ(n) Space" : "Espaço Φ(n)"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "matrices"}
-                        onClick={() => {
-                          setEuclideanSubMode("plane");
-                          if (arithmeticCompareRep === "matrices") setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep("matrices");
-                        }}
-                      >
-                        {en ? "Matrices" : "Matrizes"}
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={arithmeticRep === "interference"}
-                        onClick={() => {
-                          setEuclideanSubMode("plane");
-                          if (arithmeticCompareRep === "interference") setArithmeticCompareRep(arithmeticRep);
-                          setArithmeticRep("interference");
-                        }}
-                      >
-                        {en ? "Interference" : "Interferência"}
-                      </button>
-                    </div>
-                    {arithmeticRep === "euclidean" && !isComparing && <div className="geo-presets geo-mobile-examples">
-                      {[10, 16, 60].map(k =>
-                        <button key={k} type="button" aria-pressed={n === k} onClick={() => setSelectedNatural(k)}>{k}</button>
-                      )}
-                    </div>}
-                    <div className="geo-compare">
-                      <Tool icon="compare" label={en ? "Compare two views" : "Comparar duas vistas"}
-                        pressed={isComparing} onClick={() => setArithmeticCompareRep(isComparing ? null :
-                          (arithmeticRep === "euclidean" ? "hyperbolic" : "euclidean"))}>
-                        <span>{en ? "Compare views" : "Comparar vistas"}</span>
-                      </Tool>
-                      {isComparing && <select value={arithmeticCompareRep}
-                        onChange={e => setArithmeticCompareRep(e.target.value as ArithmeticRepresentation)}
-                        aria-label={en ? "Second view" : "Segunda representação para comparação"}>
-                        {repOptions.filter(o => o.id !== arithmeticRep).map(o =>
-                          <option key={o.id} value={o.id}>{o.label}</option>
-                        )}
-                      </select>}
-                    </div>
-                  </div>
-                  {indicators}
-                  {arithmeticRep === "euclidean" && euclideanSubMode === "radii" && !isComparing ? (
+                    ))}
+                  </nav>
+                ) : null;
+                const content = view === "trapezoids" ? (
+                  <TrapezoidExplorer n={n} en={en} selectNatural={setSelectedNatural} />
+                ) :
+                  view === "radii" ? (
                     <RadiusExplorer
+                      expandedMenu={radiusMenu}
                       n={n}
                       pairs={canonicalPairs}
                       selectNatural={setSelectedNatural}
                       en={en}
                       onOpenInterference={() => {
-                        setEuclideanSubMode("plane");
-                        setArithmeticRep("interference");
+                        navigate("interference");
                       }}
                     />
-                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "efficiency" && !isComparing ? (
+                  ) : view === "efficiency" ? (
                     <EfficiencyCircle pairs={canonicalPairs} selected={selectedPairIndex}
                       onSelect={setSelectedPairIndex} en={en} />
-                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "triangles" && !isComparing ? (
+                  ) : view === "rightTriangles" ? (
+                    <RightTrianglesView n={n} pairs={canonicalPairs} selected={selectedPairIndex}
+                      onSelect={setSelectedPairIndex} en={en} />
+                  ) : view === "triangles" ? (
                     <SymmetricTrianglesView
                       n={n}
                       selectedPairIndex={selectedPairIndex}
@@ -1017,7 +924,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                             `#camadas?n=${n}&path=continuous`
                           );
                         }
-                        setEuclideanSubMode("layers");
+                        navigate("layers");
                       }}
                       onOpenInLayers={(displayMode, layerA) => {
                         const pair = getCanonicalDivisorPairs(n).find((p) => p.d === layerA);
@@ -1029,17 +936,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                             `#camadas?n=${n}&mode=${encodeURIComponent(displayMode)}`
                           );
                         }
-                        setEuclideanSubMode("layers");
+                        navigate("layers");
                       }}
                       onOpenInRadii={() => {
                         if (typeof window !== "undefined") {
                           window.history.replaceState(window.history.state, "", `#raios?n=${n}`);
                         }
-                        setEuclideanSubMode("radii");
+                        navigate("radii");
                       }}
                       en={en}
                     />
-                  ) : arithmeticRep === "euclidean" && euclideanSubMode === "layers" && !isComparing ? (
+                  ) : view === "layers" ? (
                     <ArithmeticLayersView
                       globalN={n}
                       initialLayer={canonicalPairs[selectedPairIndex]?.d ?? 1}
@@ -1052,12 +959,59 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       }}
                       en={en}
                     />
+                  ) : renderRepresentation(view);
+                return radiusMenu ? <div className="space-y-3">{radiusMenu}{content}</div> : content;
+              };
+
+              return (
+                <div className="space-y-4">
+                  <div className="geo-rep">
+                    <label className="geo-picker">
+                      <Icon name="plot" size={22} />
+                      <span>{repOptions.find(o => o.id === primary)?.label}</span>
+                      <Icon name="down" />
+                      <select aria-label={en ? "Representation" : "Representação"} value={primary}
+                        onChange={e => choose(e.target.value as GeometryView)}>
+                        {repOptions.filter(o => isComparing || o.id === primary || o.id === "radii" || !isRadiusView(o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+                      </select>
+                    </label>
+                    <div className="geo-switch flex-wrap">
+                      {repOptions.filter(o => (o.id === "radii" || !isRadiusView(o.id)) && !["trigonometric", "gaussian"].includes(o.id)).map(o =>
+                        <button key={o.id} type="button" onClick={() => choose(o.id)}
+                          aria-pressed={primary === o.id || (o.id === "radii" && isRadiusView(primary))}>
+                          {o.short || o.label}
+                        </button>
+                      )}
+                    </div>
+                    {arithmeticRep === "euclidean" && !isComparing && <div className="geo-presets geo-mobile-examples">
+                      {[10, 16, 60].map(k =>
+                        <button key={k} type="button" aria-pressed={n === k} onClick={() => setSelectedNatural(k)}>{k}</button>
+                      )}
+                    </div>}
+                    <div className="geo-compare">
+                      <Tool icon="compare" label={en ? "Compare two views" : "Comparar duas vistas"}
+                        pressed={isComparing} onClick={() => setArithmeticCompareRep(isComparing ? null :
+                          (arithmeticRep === "euclidean" ? "hyperbolic" : "euclidean"))}>
+                        <span>{en ? "Compare views" : "Comparar vistas"}</span>
+                      </Tool>
+                      {isComparing && <select value={arithmeticCompareRep}
+                        onChange={e => setArithmeticCompareRep(e.target.value as GeometryView)}
+                        aria-label={en ? "Second view" : "Segunda representação para comparação"}>
+                        {repOptions.map(o =>
+                          <option key={o.id} value={o.id} disabled={o.id === primary}>{o.label}</option>
+                        )}
+                      </select>}
+                    </div>
+                  </div>
+                  {indicators}
+                  {!isComparing && primary !== "euclidean" && arithmeticRep === "euclidean" ? (
+                    renderView(primary)
                   ) : isComparing ? (
                     /* Synchronized Dual Comparison Layout: Two Representations Side by Side + Inspector Below */
                     <div className="space-y-4">
                       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
-                        {renderRepresentation(arithmeticRep)}
-                        {renderRepresentation(arithmeticCompareRep)}
+                        <div className="geo-comparison-pane min-w-0 overflow-x-auto">{renderView(primary)}</div>
+                        <div className="geo-comparison-pane min-w-0 overflow-x-auto">{renderView(arithmeticCompareRep, true)}</div>
                       </div>
                       {sideInspectorColumn}
                     </div>

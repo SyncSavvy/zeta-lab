@@ -112,11 +112,11 @@ export type WorkspaceEnv =
   | "arithmetic"
   | "primes"
   | "trigonometry"
-  | "circular"
   | "research"
   | "phases"
   | "dynamics"
-  | "modular";
+  | "modular"
+  | "helical";
 
 export type Language = "pt" | "en";
 

@@ -19,11 +19,6 @@ const PrimeObservatoryEnv = React.lazy(() =>
     default: m.PrimeObservatoryEnv,
   }))
 );
-const TrigSpinMode = React.lazy(() =>
-  import("./components/TrigSpinMode").then((m) => ({
-    default: m.TrigSpinMode,
-  }))
-);
 const TrigonometryLabEnv = React.lazy(() =>
   import("./features/trigonometry/TrigonometryLabEnv").then((m) => ({
     default: m.TrigonometryLabEnv,
@@ -44,15 +39,19 @@ const ModularGeometryEnv = React.lazy(() => import("./features/modular/ModularGe
 
 const PrimeDynamics = React.lazy(() => import("./features/dynamics/PrimeDynamics"));
 
+const MultiplicativeHelicalFieldEnv = React.lazy(
+  () => import("./features/helical/MultiplicativeHelicalFieldEnv")
+);
+
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
   { id: "observatory", icon: "ζ", key: "navObservatory" },
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
   { id: "primes", icon: "ℙ", key: "navPrimes" },
   { id: "trigonometry", icon: "∿", key: "navTrigonometry" },
-  { id: "circular", icon: "◌", key: "navCircular" },
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
   { id: "modular", icon: "▦", key: "navModular" },
+  { id: "helical", icon: "ℋ", key: "navHelical" },
 ];
 
 const WorkspaceShell: React.FC = () => {
@@ -73,13 +72,13 @@ const WorkspaceShell: React.FC = () => {
       if (section === "#dynamics") setEnv("dynamics");
       if (section === "#research") setEnv("research");
       if (section === "#modular") setEnv("modular");
-      if (section === "#circular") setEnv("circular");
+      if (section === "#helicoidal" || section === "#helical") setEnv("helical");
       if (section === "#trigonometria" || section === "#trig") setEnv("trigonometry");
       if (
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
+        section === "#retangulos" || section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         const n = Number(new URLSearchParams(query).get("n"));
         const simplex = section === "#semiprimos";
@@ -94,7 +93,7 @@ const WorkspaceShell: React.FC = () => {
     return () => window.removeEventListener("hashchange", openLink);
   }, [setEnv, setSelectedNatural, setArithmeticRep, setArithmeticCompareRep]);
 
-  // Keyboard navigation Alt+1..7 between mathematical environments (never while typing)
+  // Keyboard navigation Alt+1..8 between mathematical environments (never while typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
@@ -204,11 +203,11 @@ const WorkspaceShell: React.FC = () => {
           {env === "arithmetic" && <ArithmeticGeometryEnv />}
           {env === "primes" && <PrimeObservatoryEnv />}
           {env === "trigonometry" && <TrigonometryLabEnv />}
-          {env === "circular" && <TrigSpinMode />}
           {env === "research" && <ResearchLabEnv />}
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}
           {env === "modular" && <ModularGeometryEnv />}
+          {env === "helical" && <MultiplicativeHelicalFieldEnv />}
         </Suspense>
       </main>
 

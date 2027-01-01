@@ -78,7 +78,8 @@
   color: var(--secondary); font-size: 13px; white-space: nowrap;
 }
 .geo-switch button[aria-pressed=true] { background: #203348; color: #f6fbff; }
-.geo-rep .geo-switch button[aria-pressed=true] { background: #124053; color: #8cf6ff; }
+.geo-radius-menu { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.geo-radius-menu button[aria-pressed=true], .geo-rep .geo-switch button[aria-pressed=true] { background: #124053; color: #8cf6ff; }
 .geo-compare { margin-left: auto; min-width: 0; }
 .geo-compare .geo-tool { border: 1px solid var(--line); min-height: 36px; }
 .geo-compare select, .rx-filter select {
@@ -299,4 +300,10 @@
 @container (max-width: 365px) {
   .number-flags b { letter-spacing: -.06em; }
   .number-flags button { gap: 4px; }
+}
+
+/* Keep the drawing above its inspector in narrow comparison panels. */
+.geo-comparison-pane { container-type: inline-size; }
+@container (max-width: 880px) {
+  .geo-comparison-pane :is(.rx, .geo-inspected) { grid-template-columns: minmax(0, 1fr); }
 }

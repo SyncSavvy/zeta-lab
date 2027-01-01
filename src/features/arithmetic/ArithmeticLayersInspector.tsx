@@ -1,5 +1,5 @@
 import { RelativePhases } from "../phases/RelativePhases";
-import {phase,type RotationMode} from "../../math/layerRotation";
+import {type RotationMode} from "../../math/layerRotation";
 import React, { useMemo } from "react";
 import { MathView } from "../../components/MathView";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../../math/arithmeticLayers";
 
 interface ArithmeticLayersInspectorProps {
+  origin?: number | null;
   mode: RotationMode | null;
   arc: boolean;
   selectedCell: { n: number; a: number } | null;
@@ -147,6 +148,7 @@ const MiniChordDiagram: React.FC<{ cell: ArithmeticLayerCell; en: boolean; arc: 
 
 export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps> = ({
   mode,
+  origin = null,
   arc,
   selectedCell,
   selectedColumn,
@@ -213,7 +215,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
                 </span>
                 {cell.isBirth && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-semibold">
-                    {t("Nascimento", "Birth")} ({arc ? "L" : "d"} = 0)
+                    {t("Nascimento", "Birth")} ({arc && origin === null ? "L" : "d"} = 0)
                   </span>
                 )}
               </div>
@@ -263,16 +265,16 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
 
             {mode && (
               <div className="bg-cyan-950/30 p-2 rounded-md font-mono text-cyan-200">
-                <p>θ = {cell.k}π/2 = {phase(cell.k).degrees} · {phase(cell.k).rotation}</p>
-                <p>iᵏ = {phase(cell.k).complex} · T = {4*cell.a}</p>
-                <p>k√2 · iᵏ = {phase(cell.k).spiral}</p>
+                <p>θ = {formatLayerCellValue(cell, "degrees", en, origin)} · {formatLayerCellValue(cell, "rotation", en, origin)}</p>
+                <p>eⁱᶿ = {formatLayerCellValue(cell, "complex", en, origin)} · T = {4*cell.a}</p>
+                <p>k√2 · eⁱᶿ = {formatLayerCellValue(cell, "spiral", en, origin)}</p>
               </div>
             )}
             {arc && (
               <div className="rounded-md border border-teal-500/30 bg-teal-950/30 px-2.5 py-2 font-mono">
                 <div className="text-teal-200">
-                  {t("Arco de 90°", "90° arc")} · L = {formatLayerCellValue(cell, "arc", en)}
-                  {cell.k > 0 && ` ≈ ${formatDecimal6(cell.k * Math.PI / 2, en)}`}
+                  {t("Arco de 90°", "90° arc")} · L = {formatLayerCellValue(cell, "arc", en, origin)}
+                  {origin === null && cell.k > 0 && ` ≈ ${formatDecimal6(cell.k * Math.PI / 2, en)}`}
                 </div>
                 <div className="text-[11px] text-slate-300">
                   {t("Centro", "Center")} ({cell.a},{cell.a}) · {t("raio", "radius")} k = {cell.k}
@@ -447,7 +449,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
                     </span>
                   </span>
                   <span className={oc.isBirth ? "text-amber-300 font-semibold" : "text-cyan-300"}>
-                    {mode || arc ? formatLayerCellValue(oc, mode ?? "arc", en) : oc.exactLabel}
+                    {mode || arc ? formatLayerCellValue(oc, mode ?? "arc", en, origin) : oc.exactLabel}
                   </span>
                 </button>
               );
@@ -485,7 +487,7 @@ export const ArithmeticLayersInspector: React.FC<ArithmeticLayersInspectorProps>
           </div>
           <div className="text-[11px] font-mono text-slate-400 space-y-0.5">
             <div>
-              {t("Nascimento", "Birth")}: n = {selectedLayer}² = {selectedLayer * selectedLayer} ({arc ? "L" : "d"} = 0)
+              {t("Nascimento", "Birth")}: n = {selectedLayer}² = {selectedLayer * selectedLayer} ({arc && origin === null ? "L" : "d"} = 0)
             </div>
             <div>
               {t("Progressão", "Progression")}: n = {selectedLayer * selectedLayer} + {selectedLayer}k ·{" "}

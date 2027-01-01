@@ -1,3 +1,4 @@
+import { evaluateIntegerLayerCell, formatIntegerLayerCell } from "./integerLayers";
 import { logRatio } from "./relativePhases";
 import {phase, type RotationMode} from "./layerRotation";
 /**
@@ -424,10 +425,14 @@ export function evaluateLayerPulses(
 export function formatLayerCellValue(
   cell: ArithmeticLayerCell,
   mode: LayerDisplayMode,
-  en: boolean
+  en: boolean,
+  origin: number | null = null
 ): string {
   if (cell.state !== "occupied" || cell.k === null || cell.d === null) {
     return "";
+  }
+  if (origin !== null && ["rotation", "degrees", "complex", "spiral", "arc"].includes(mode)) {
+    return formatIntegerLayerCell(evaluateIntegerLayerCell(cell.n, cell.a), mode, en, origin);
   }
   switch (mode) {
     case "degrees":
@@ -506,7 +511,8 @@ export function buildArithmeticLayersCsv(
   endN: number,
   maxLayer: number,
   mode: LayerDisplayMode,
-  en: boolean
+  en: boolean,
+  origin: number | null = null
 ): string {
   const lo = Math.max(1, Math.floor(startN));
   const hi = Math.max(lo, Math.floor(endN));
@@ -543,7 +549,7 @@ export function buildArithmeticLayersCsv(
             ? "1"
             : exportMode === "decimal" && cell.d !== null
             ? cell.d.toFixed(6)
-            : formatLayerCellValue(cell, exportMode, en);
+            : formatLayerCellValue(cell, exportMode, en, origin);
         row.push(txt.includes(",") ? `"${txt}"` : txt);
       } else {
         // Never emit "0" for empty or before_birth!

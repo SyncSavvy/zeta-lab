@@ -430,7 +430,7 @@ export const TrigUnitCircleSvg: React.FC<TrigUnitCircleSvgProps> = ({
             "Null resultant vector (r = 0): angular direction is undefined; no trigonometric triangle exists."
           )}
         </div>
-      ) : evaluation.isDegenerate ? (
+      ) : !showTriangle ? null : evaluation.isDegenerate ? (
         <div className="rounded-lg bg-amber-950/30 border border-amber-500/35 px-3 py-2 text-[11px] font-mono text-amber-200">
           {t(
             `Triângulo degenerado sobre ${evaluation.quadrantLabelPt}: um dos catetos é zero e não há área nem ângulo reto interno.`,
