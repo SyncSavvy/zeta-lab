@@ -23,3 +23,20 @@ describe("cycloidal kinematics", () => {
     }
   });
 });
+
+describe("variable divisor-distance pointers", () => {
+  it("collapses at both signed square births", () => {
+    for(let a=1;a<=8;a++) for(const sign of [-1,1]){
+      const n=sign*a*a, p=rollingPoint(n,a,false,true);
+      expect(p.length).toBe(0); expect(p.x).toBe(n); expect(p.y).toBe(p.r);
+    }
+  });
+  it("preserves the exact divisor distance and signed symmetry",()=>{
+    for(let a=1;a<=8;a++){
+      const p=rollingPoint(12,a,false,true), m=rollingPoint(-12,a,false,true);
+      expect(p.length).toBeCloseTo(Math.SQRT2*Math.abs(12/a-a));
+      expect(Math.hypot(p.x-12,p.y-p.r)).toBeCloseTo(p.length);
+      expect(m.x).toBeCloseTo(-p.x); expect(m.y).toBeCloseTo(p.y);
+    }
+  });
+});
