@@ -1,0 +1,238 @@
+.rz-lab {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font: 13px/1.45 system-ui, -apple-system, sans-serif;
+  color: #dae8fa;
+  color-scheme: dark;
+}
+
+.rz-lab * {
+  box-sizing: border-box;
+}
+
+.rz-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: #0d1625;
+  border: 1px solid #22354a;
+  border-radius: 12px;
+}
+
+.rz-head h3 {
+  margin: 0 auto 0 0;
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rz-btn {
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid #314258;
+  border-radius: 7px;
+  background: #111d30;
+  color: #c9ddf5;
+  font: 500 12px/1.2 system-ui, sans-serif;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.rz-btn:hover,
+.rz-btn[aria-pressed="true"] {
+  border-color: #3ab7cf;
+  background: #123647;
+  color: #88f7ff;
+}
+
+.rz-btn-amber[aria-pressed="true"],
+.rz-btn-amber:hover {
+  border-color: #fbbf24;
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
+.rz-card {
+  min-width: 0;
+  padding: 14px;
+  background: #0d1625;
+  border: 1px solid #22354a;
+  border-radius: 12px;
+}
+
+.rz-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.rz-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.rz-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #b4cae2;
+}
+
+.rz-field input[type="number"],
+.rz-field select {
+  width: 70px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  border: 1px solid #2d425a;
+  background: #08111f;
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.rz-chart-box {
+  width: 100%;
+  background: #070e1a;
+  border: 1px solid #1e3148;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.rz-stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin: 10px 0;
+}
+
+.rz-stat {
+  background: #09111e;
+  border: 1px solid #1c2e45;
+  border-radius: 9px;
+  padding: 9px 10px;
+  min-width: 0;
+}
+
+.rz-stat small {
+  display: block;
+  font-size: 10.5px;
+  color: #8ea7c4;
+}
+
+.rz-stat strong {
+  display: block;
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  color: #88f7ff;
+  overflow-wrap: anywhere;
+}
+
+.rz-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+  max-height: 270px;
+  border: 1px solid #1e3148;
+  border-radius: 9px;
+}
+
+.rz-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.rz-table th,
+.rz-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #18273c;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.rz-table th {
+  position: sticky;
+  top: 0;
+  background: #0d1829;
+  color: #9bb3cd;
+}
+
+.rz-table th:first-child,
+.rz-table td:first-child,
+.rz-table th:nth-child(2),
+.rz-table td:nth-child(2) {
+  text-align: left;
+}
+
+.rz-badge-int {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.rz-badge-interp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.13);
+  border: 1px dashed rgba(251, 191, 36, 0.6);
+  color: #fde68a;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.rz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #b4cae2;
+}
+
+.rz-warning {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  font-size: 12px;
+  color: #fecdd3;
+}
+
+@media (max-width: 980px) {
+  .rz-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rz-stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .rz-stats-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rz-card {
+    padding: 10px;
+  }
+}

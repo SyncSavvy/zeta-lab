@@ -1,7 +1,10 @@
 import { TrapezoidExplorer } from "./TrapezoidExplorer";
+import { StaircaseLayersExplorer } from "./StaircaseLayersExplorer";
+import { RadiusZetaPanel } from "./RadiusZetaPanel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CanonicalDivisorPair as Pair } from "../../math/arithmeticGeometry";
 import { diagonalCircles, type DiagonalCircle as Circle } from "../../math/diagonalCircles";
+import { mod360 } from "../../math/staircaseHelix";
 import {
   getConstantKFamily,
   getSqrt2Representation,
@@ -18,14 +21,49 @@ interface Props {
   selectNatural: (n: number) => void;
   en: boolean;
   onOpenInterference?: () => void;
+  onOpenPendulumZeta?: (n: number, count?: number) => void;
 }
 
 const PAGE = 5;
 const pairText = (p: Pair) => `${p.d} × ${p.dBar}`;
 const both = (c: Circle) => `${pairText(c.a)}  |  ${pairText(c.b)}`;
 
-export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference }: Props) {
-  const [showTrapezoids, setShowTrapezoids] = useState(false);
+type RadiusSubView = "radii" | "trapezoids" | "staircase" | "zeta";
+
+export function RadiusExplorer({
+  n,
+  pairs,
+  selectNatural,
+  en,
+  onOpenInterference,
+  onOpenPendulumZeta,
+}: Props) {
+  const [subView, setSubView] = useState<RadiusSubView>(() => {
+    if (typeof window === "undefined") return "radii";
+    const view = new URLSearchParams(window.location.hash.split("?")[1]).get("view");
+    if (view === "escada" || view === "staircase") return "staircase";
+    if (view === "zeta") return "zeta";
+    if (view === "trapezios" || view === "trapezoids") return "trapezoids";
+    return "radii";
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.history?.replaceState) return;
+    const section = window.location.hash.split("?")[0];
+    if (section !== "#raios") return;
+    const suffix =
+      subView === "staircase"
+        ? "&view=escada"
+        : subView === "zeta"
+        ? "&view=zeta"
+        : subView === "trapezoids"
+        ? "&view=trapezios"
+        : "";
+    const targetHash = `#raios?n=${n}${suffix}`;
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(window.history.state, "", targetHash);
+    }
+  }, [n, subView]);
   const [pinned, setPinned] = useState<Circle | null>(null);
   const [soloCircle, setSoloCircle] = useState(false);
   const [isolateChord, setIsolateChord] = useState(false);
@@ -219,9 +257,38 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
     ? `n = ${n} · (${activeChord.a}, ${activeChord.b}) ↔ (${activeChord.b}, ${activeChord.a}) · d = ${activeChord.exactLabel}`
     : `n = ${n}`;
 
-  if (showTrapezoids) {
-    return <TrapezoidExplorer n={n} en={en} selectNatural={selectNatural}
-      back={() => setShowTrapezoids(false)} />;
+  if (subView === "trapezoids") {
+    return (
+      <TrapezoidExplorer
+        n={n}
+        en={en}
+        selectNatural={selectNatural}
+        back={() => setSubView("radii")}
+      />
+    );
+  }
+  if (subView === "staircase") {
+    return (
+      <StaircaseLayersExplorer
+        n={n}
+        en={en}
+        selectNatural={selectNatural}
+        back={() => setSubView("radii")}
+        onOpenRadiusZeta={() => setSubView("zeta")}
+        onOpenPendulumZeta={onOpenPendulumZeta}
+      />
+    );
+  }
+  if (subView === "zeta") {
+    return (
+      <RadiusZetaPanel
+        n={n}
+        en={en}
+        back={() => setSubView("radii")}
+        onOpenStaircase={() => setSubView("staircase")}
+        onOpenPendulumZeta={onOpenPendulumZeta}
+      />
+    );
   }
   return (
     <div className={`rx${expanded ? " rx-expanded" : ""}`} data-testid="radius-explorer">
@@ -230,8 +297,32 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
         <section className="rx-stage" aria-label={t("Circunferências diagonais e cordas simétricas", "Diagonal circles and symmetric chords")}>
           <div className="rx-tools">
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="open-staircase-layers"
+                className="rounded-md border border-amber-500/60 bg-amber-950/50 text-amber-200 hover:bg-amber-900/50 px-3 py-2 text-xs font-semibold cursor-pointer transition"
+                onClick={() => {
+                  setAnimatingN(false);
+                  setExpanded(false);
+                  setSubView("staircase");
+                }}
+              >
+                {t("Escada e camadas", "Staircase & layers")}
+              </button>
+              <button
+                type="button"
+                data-testid="open-radius-zeta"
+                className="rounded-md border border-emerald-500/60 bg-emerald-950/50 text-emerald-200 hover:bg-emerald-900/50 px-3 py-2 text-xs font-semibold cursor-pointer transition"
+                onClick={() => {
+                  setAnimatingN(false);
+                  setExpanded(false);
+                  setSubView("zeta");
+                }}
+              >
+                {t("Raios e ζ(2)", "Radii & ζ(2)")}
+              </button>
               <button type="button" className="rounded-md border border-cyan-600/60 bg-cyan-950/60 text-cyan-200 px-3 py-2 text-xs cursor-pointer"
-                onClick={() => { setAnimatingN(false); setExpanded(false); setShowTrapezoids(true); }}>
+                onClick={() => { setAnimatingN(false); setExpanded(false); setSubView("trapezoids"); }}>
                 {t("Trapézios multiplicativos", "Multiplicative trapezoids")}
               </button>
               {hasCircles ? (
@@ -597,6 +688,10 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
           <div className="mt-3 space-y-1.5 font-mono text-xs max-h-64 overflow-y-auto pr-0.5">
             {chords.map((ch) => {
               const isSel = activeChord?.pairIndex === ch.pairIndex;
+              const isCircleGenerator =
+                !!circle && (circle.a.d === ch.a || circle.b.d === ch.a);
+              const birthDeg = 90 * ch.k;
+              const univDeg = 90 * ch.b;
               return (
                 <button
                   key={`${ch.a}-${ch.b}`}
@@ -607,28 +702,78 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenInterference
                   className={`w-full text-left px-2.5 py-2 rounded-lg border cursor-pointer transition space-y-1 ${
                     isSel
                       ? "bg-amber-500/15 border-amber-400/60 text-amber-100"
+                      : isCircleGenerator
+                      ? "bg-cyan-500/10 border-cyan-400/55 text-cyan-100"
                       : "bg-slate-950/65 border-slate-800/80 text-slate-300 hover:border-amber-500/40"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold">
-                      ({ch.a}, {ch.b}){ch.isDegenerate ? "" : ` ↔ (${ch.b}, ${ch.a})`}
+                      a={ch.a} · ({ch.a}, {ch.b}){ch.isDegenerate ? "" : ` ↔ (${ch.b}, ${ch.a})`}
                     </span>
                     <span className="text-amber-300 font-bold">{ch.exactLabel}</span>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-slate-400">
                     <span>
-                      k={ch.k} · d≈{show6(ch.length)}
+                      k={ch.k} · 90°k={birthDeg}° ({mod360(birthDeg)}°) · 90°b={mod360(univDeg)}°
                     </span>
                     <span className="text-violet-300">M={coordPair(ch.c, ch.c)}</span>
                   </div>
-                  <div className="text-[10px] text-slate-500">
-                    {n} = {show(ch.c)}² − ({ch.exactLabel})²/8 = {show(ch.cSquared)} − {show(ch.dSquaredOver8)}
+                  <div className="text-[10px] text-slate-500 flex items-center justify-between gap-2">
+                    <span>
+                      {n} = {show(ch.c)}² − ({ch.exactLabel})²/8 = {show(ch.cSquared)} − {show(ch.dSquaredOver8)}
+                    </span>
+                    {isCircleGenerator && (
+                      <span className="text-cyan-300 font-semibold">
+                        ● {t("gera círculo", "circle layer")}
+                      </span>
+                    )}
                   </div>
                 </button>
               );
             })}
           </div>
+
+          {/* Incident circles for the selected chord (explicitly listed without silently overriding) */}
+          {activeChord && hasCircles && (() => {
+            const incident = full.filter(
+              (c) => c.a.d === activeChord.a || c.b.d === activeChord.a
+            );
+            if (incident.length === 0) return null;
+            return (
+              <div className="mt-2.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800/90 space-y-1.5 text-[11px]">
+                <div className="text-slate-300 font-medium">
+                  {t(
+                    `Círculos incidentes na linha a = ${activeChord.a} (${incident.length}):`,
+                    `Circles incident to layer a = ${activeChord.a} (${incident.length}):`
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {incident.slice(0, 8).map((inc) => {
+                    const isCurrent = circle === inc;
+                    const idxInFamily = family.indexOf(inc);
+                    return (
+                      <button
+                        key={`inc-rx-${inc.a.d}-${inc.b.d}`}
+                        type="button"
+                        onClick={() => {
+                          if (idxInFamily >= 0) select(idxInFamily);
+                          else setSelection({ n, filter: -1, index: full.indexOf(inc) });
+                        }}
+                        className={`px-1.5 py-0.5 rounded border font-mono text-[10.5px] cursor-pointer ${
+                          isCurrent
+                            ? "bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold"
+                            : "bg-slate-900 border-slate-700 text-slate-300 hover:border-cyan-400/60"
+                        }`}
+                      >
+                        ({inc.a.d},{inc.b.d}) R²={show(inc.r2)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
 
           {onOpenInterference && (
             <button
