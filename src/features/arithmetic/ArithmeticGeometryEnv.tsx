@@ -128,7 +128,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       const params = new URLSearchParams(window.location.hash.split("?")[1]);
       const mode = target === "camadas" && params.get("mode");
       const path = target === "camadas" && params.get("path");
-      const hash = `#${target}?n=${n}` + (mode ? `&mode=${encodeURIComponent(mode)}` : "") + (path === "natural" || path === "continuous" || path === "integers" || path === "pendulum" ? "&path=" + path : "");
+      const hash = `#${target}?n=${n}` + (mode ? `&mode=${encodeURIComponent(mode)}` : "") + (path === "natural" || path === "continuous" || path === "integers" || path === "pendulum" || path === "cycloidal" ? "&path=" + path : "");
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
     }
   }, [n, euclideanSubMode]);

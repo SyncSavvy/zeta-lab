@@ -1,3 +1,4 @@
+import { CycloidalKinematics } from "./CycloidalKinematics";
 import { PendulumZeta } from "./PendulumZeta";
 import {LayerDials} from "./LayerDials";
 import {rotations,type RotationMode} from "../../math/layerRotation";
@@ -23,7 +24,7 @@ import { ArithmeticLayersWavePanel } from "./ArithmeticLayersWavePanel";
 
 type RangePreset = "30" | "100" | "500" | "1000" | "10000" | "custom";
 type CellDensity = "compact" | "normal" | "comfortable";
-type SubViewMode = "table" | "waves" | "integers" | "pendulum";
+type SubViewMode = "table" | "waves" | "integers" | "pendulum" | "cycloidal";
 type PatternHighlight =
   | "none"
   | "births"
@@ -79,9 +80,10 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   // ℤ has its own selection and bounds. The rest of the lab only accepts naturals.
   const [subView, setSubView] = useState<SubViewMode>(() => {
     const path = new URLSearchParams(window.location.hash.split("?")[1]).get("path");
-    return path === "pendulum" || path === "integers" ? path : "table";
+    return path === "pendulum" || path === "integers" || path === "cycloidal" ? path : "table";
   });
-  const pendulum = subView === "pendulum";
+  const cycloidal = subView === "cycloidal";
+  const pendulum = subView === "pendulum" || cycloidal;
   const integers = subView === "integers";
   const [limit, setLimit] = useState(12);
   const [layerCount, setLayerCount] = useState(12);
@@ -118,7 +120,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       const [section, query] = window.location.hash.split("?");
       if (section !== "#camadas") return;
       const path = new URLSearchParams(query).get("path");
-      if (path === "pendulum") setSubView("pendulum");
+      if (path === "cycloidal") setSubView("cycloidal");
+      else if (path === "pendulum") setSubView("pendulum");
       else if (path === "integers") {
         setIntegerMode(modeFromLink());
         setSubView("integers");
@@ -135,8 +138,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   useEffect(() => {
     if (window.location.hash.split("?")[0] !== "#camadas" && !integers && !pendulum) return;
     const suffix = displayMode === "radical" ? "" : `&mode=${displayMode}`;
-    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${pendulum ? "&path=pendulum" : integers ? "&path=integers" : continuous ? "&path=continuous" : naturalPath ? "&path=natural" : ""}`);
-  }, [displayMode, globalN, naturalPath, continuous, integers, pendulum]);
+    window.history.replaceState(window.history.state, "", `#camadas?n=${globalN}${suffix}${cycloidal ? "&path=cycloidal" : pendulum ? "&path=pendulum" : integers ? "&path=integers" : continuous ? "&path=continuous" : naturalPath ? "&path=natural" : ""}`);
+  }, [displayMode, globalN, naturalPath, continuous, integers, pendulum, cycloidal]);
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
   const logMode = displayMode === "logRatio";
@@ -1025,6 +1028,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   ["integers", t("Tabela estendida em ℤ", "Extended table over ℤ")],
                   ["waves", t("Ondas & Periodicidade", "Waves & Periodicity")],
                   ["pendulum", t("Pêndulos e ζ", "Pendulums & ζ")],
+                  ["cycloidal", t("Cinemática · Cicloides", "Kinematics · Cycloids")],
                 ] as [SubViewMode, string][]
               ).map(([id, label]) => (
                 <button
@@ -1438,7 +1442,32 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         )}
         </>}
       </div>
-      {pendulum && <PendulumZeta en={en} globalN={globalN} selectNatural={onSelectGlobalN} />}
+      {cycloidal && (
+        <CycloidalKinematics
+          en={en}
+          globalN={globalN}
+          initialLayer={selectedLayer ?? initialLayer}
+          onSelectGlobalN={onSelectGlobalN}
+          onJumpToTable={(targetN, targetLayer) => {
+            const safeInt = Math.trunc(targetN);
+            const layer = targetLayer ?? 1;
+            if (safeInt <= 0) {
+              setLimit((prev) =>
+                Math.max(prev, Math.min(INTEGER_LIMIT, Math.max(12, Math.abs(safeInt) + 4)))
+              );
+              setIntegerCell({ n: safeInt, a: layer });
+              setSubView("integers");
+            } else {
+              setSelectedCell({ n: safeInt, a: layer });
+              setSelectedColumn(safeInt);
+              setSelectedLayer(layer);
+              onSelectGlobalN(safeInt, layer);
+              setSubView("table");
+            }
+          }}
+        />
+      )}
+      {pendulum && !cycloidal && <PendulumZeta en={en} globalN={globalN} selectNatural={onSelectGlobalN} />}
 
       {/* Main Table + Inspector Grid */}
       {!pendulum && subView !== "waves" && (
