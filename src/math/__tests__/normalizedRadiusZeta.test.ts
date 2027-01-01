@@ -3,12 +3,15 @@ import {
   computeEnergyCurve,
   evaluateNormalizedRadiusEnergy,
   evaluateWeightedPendulum,
+  formatPairDistanceRadical,
   isRealZetaDomainPoint,
   isValidZetaSigma,
   normalizedRadiusLength,
   normalizedRadiusQ,
+  pairDistanceRadicalLength,
 } from "../normalizedRadiusZeta";
 import { evaluatePerpendicularOrbitals } from "../continuousOrbitalModes";
+import { evaluatePerpendicularSystem } from "../perpendicularFrames";
 
 describe("Normalized-Radius Pendulums & ζ(σ) Convergence (Issue #19 / PRL Issue #79)", () => {
   it("matches exact acceptance values for σ = 2 at x = 100 and x = 10000", () => {
@@ -129,5 +132,71 @@ describe("Normalized-Radius Pendulums & ζ(σ) Convergence (Issue #19 / PRL Issu
     // For σ = 2 on [1, 30], E_2(1) = 2 > ζ(2) ≈ 1.6449 and E_2(3) = 10/9 ≈ 1.111 < ζ(2) -> crosses!
     const curve2 = computeEnergyCurve(1, 30, 2);
     expect(curve2.crossesZeta).toBe(true);
+  });
+});
+
+describe("Pair-Distance Radical Length Mode: L_a(x) = √2 · |x/a − a|", () => {
+  it("matches exact lengths and radical labels at x = 4 and x = 10", () => {
+    // x = 4: a=1 -> 3√2, a=2 -> 0
+    expect(pairDistanceRadicalLength(1, 4)).toBeCloseTo(3 * Math.SQRT2, 13);
+    expect(pairDistanceRadicalLength(2, 4)).toBeCloseTo(0, 14);
+    expect(formatPairDistanceRadical(1, 4, false)).toBe("3√2");
+    expect(formatPairDistanceRadical(2, 4, false)).toBe("0");
+
+    // x = 10: a=1 -> 9√2, a=2 -> 3√2, a=3 -> √2/3
+    expect(pairDistanceRadicalLength(1, 10)).toBeCloseTo(9 * Math.SQRT2, 13);
+    expect(pairDistanceRadicalLength(2, 10)).toBeCloseTo(3 * Math.SQRT2, 13);
+    expect(pairDistanceRadicalLength(3, 10)).toBeCloseTo(Math.SQRT2 / 3, 13);
+    expect(formatPairDistanceRadical(1, 10, false)).toBe("9√2");
+    expect(formatPairDistanceRadical(2, 10, false)).toBe("3√2");
+    expect(formatPairDistanceRadical(3, 10, false)).toBe("√2/3");
+
+    // Proportions 27 : 9 : 1
+    expect(pairDistanceRadicalLength(1, 10) / pairDistanceRadicalLength(3, 10)).toBeCloseTo(27, 12);
+    expect(pairDistanceRadicalLength(2, 10) / pairDistanceRadicalLength(3, 10)).toBeCloseTo(9, 12);
+  });
+
+  it("births every new layer at exact length 0 and grows smoothly as x increases", () => {
+    for (const a of [1, 2, 3, 4, 5]) {
+      const birthX = a * a;
+      expect(pairDistanceRadicalLength(a, birthX)).toBeCloseTo(0, 14);
+      expect(formatPairDistanceRadical(a, birthX, false)).toBe("0");
+
+      const after = pairDistanceRadicalLength(a, birthX + 0.05);
+      expect(after).toBeCloseTo((Math.SQRT2 * 0.05) / a, 13);
+      expect(after).toBeGreaterThan(0);
+
+      const later = pairDistanceRadicalLength(a, birthX + 0.5);
+      expect(later).toBeGreaterThan(after);
+    }
+  });
+
+  it("preserves exact perpendicular orientations while weighting vectors by L_a(x)", () => {
+    for (const x of [1, 4, 9, 10, 12.35]) {
+      const perpUnit = evaluatePerpendicularSystem(x);
+      const weighted = evaluateWeightedPendulum(x, 2, "perpendicular", true, "pair_distance_radical");
+      expect(weighted.lengthMode).toBe("pair_distance_radical");
+      expect(weighted.steps.length).toBe(perpUnit.steps.length);
+
+      let sumL = 0;
+      let accX = 0;
+      let accY = 0;
+      for (let i = 0; i < weighted.steps.length; i++) {
+        const s = weighted.steps[i];
+        const u = perpUnit.steps[i];
+        expect(s.a).toBe(u.a);
+        expect(s.angleRad).toBeCloseTo(u.absoluteAngleRad, 14);
+        const expectedL = Math.SQRT2 * Math.abs(x / s.a - s.a);
+        expect(s.mathLength).toBeCloseTo(expectedL, 13);
+        expect(s.vx).toBeCloseTo(expectedL * Math.cos(u.absoluteAngleRad), 13);
+        expect(s.vy).toBeCloseTo(expectedL * Math.sin(u.absoluteAngleRad), 13);
+        accX += s.vx;
+        accY += s.vy;
+        sumL += expectedL;
+      }
+      expect(weighted.re).toBeCloseTo(accX, 12);
+      expect(weighted.im).toBeCloseTo(accY, 12);
+      expect(weighted.totalLengthSum).toBeCloseTo(sumL, 12);
+    }
   });
 });

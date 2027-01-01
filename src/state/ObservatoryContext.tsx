@@ -62,6 +62,7 @@ export type ContinuousMotionModel = "harmonic" | "synced" | "perpendicular";
 export type ContinuousLengthMode =
   | "unit"
   | "normalized_radius"
+  | "pair_distance_radical"
   | "euclidean_radius"
   | "normalized_euclidean_radius"
   | "base"

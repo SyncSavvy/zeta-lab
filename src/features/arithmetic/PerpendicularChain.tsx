@@ -48,7 +48,16 @@ export function PerpendicularChain({
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const camera = useSvgCamera(146);
   const [lockedExtent, setLockedExtent] = useState<number | null>(null);
-  const isWeighted = Boolean(weightedPendulum && weightedPendulum.energy.valid);
+  const isWeighted = Boolean(
+    weightedPendulum &&
+      (weightedPendulum.lengthMode !== "normalized_radius" || weightedPendulum.energy.valid)
+  );
+  const isNormalizedZeta = Boolean(
+    isWeighted && weightedPendulum?.lengthMode === "normalized_radius"
+  );
+  const isPairDistance = Boolean(
+    isWeighted && weightedPendulum?.lengthMode === "pair_distance_radical"
+  );
 
   const comparison = useMemo(
     () => (overlays.compareOriginal && !isWeighted ? comparePerpendicularWithOriginal(x, true) : null),
@@ -66,7 +75,13 @@ export function PerpendicularChain({
     return Array.from({ length: 33 }, (_, i) => {
       const xv = x - (span * i) / 32;
       if (isWeighted && weightedPendulum) {
-        const w = evaluateWeightedPendulum(xv, weightedPendulum.sigma, "perpendicular", true);
+        const w = evaluateWeightedPendulum(
+          xv,
+          weightedPendulum.sigma,
+          "perpendicular",
+          true,
+          weightedPendulum.lengthMode
+        );
         return { x: w.re, y: w.im };
       }
       const s = evaluatePerpendicularSystem(xv);
@@ -548,7 +563,11 @@ export function PerpendicularChain({
                   opacity={0.6 * (1 - st.turnAge / 0.22)}
                 />
               )}
-              <Arrow from={from} to={to} stroke={color} />
+              {wStep && wStep.mathLength < 1e-9 ? (
+                <circle cx={from.x} cy={from.y} r="3.2" fill={color} stroke="#ffffff" strokeWidth="0.9" />
+              ) : (
+                <Arrow from={from} to={to} stroke={color} />
+              )}
 
               {/* Compact angle labels (Absolute and/or Relative) */}
               {(overlays.showAbsoluteAngles || overlays.showRelativeAngles) &&
@@ -587,11 +606,13 @@ export function PerpendicularChain({
       {/* Unified metrics footer matching Discrete & Continuous chains */}
       <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200 text-[11.5px]">
         <span>
-          {isWeighted ? "P_σ" : t("Ponta", "Tip")} = ({fmt(tipWorld.x)}, {fmt(tipWorld.y)})
+          {isNormalizedZeta ? "P_σ" : t("Ponta", "Tip")} = ({fmt(tipWorld.x)}, {fmt(tipWorld.y)})
         </span>
         <span>
-          {isWeighted && weightedPendulum
+          {isNormalizedZeta && weightedPendulum
             ? `|P_σ| = ${fmt(weightedPendulum.tipDistance)} · |P_σ|² = ${fmt(weightedPendulum.tipDistanceSq)}`
+            : isWeighted && weightedPendulum
+            ? `${t("Distância", "Distance")} = ${fmt(weightedPendulum.tipDistance)}`
             : `${t("Distância", "Distance")} = ${fmt(sys.length)}`}
         </span>
         <span>
@@ -603,9 +624,19 @@ export function PerpendicularChain({
           <span>
             {t("Escala visual:", "Visual scale:")} 1 u = {fmt(scale * camera.cam.zoom, 1)} u SVG ({t("distinta de L_a", "distinct from L_a")})
           </span>
-          <span className="text-cyan-300">
-            E_σ = Σ L² = {fmt(weightedPendulum.energy.energyE, 6)}
-          </span>
+          {isNormalizedZeta ? (
+            <span className="text-cyan-300">
+              E_σ = Σ L² = {fmt(weightedPendulum.energy.energyE, 6)}
+            </span>
+          ) : isPairDistance ? (
+            <span className="text-amber-200">
+              Lₐ = √2·|x/a − a| · Σ Lₐ = {fmt(weightedPendulum.totalLengthSum, 4)}
+            </span>
+          ) : (
+            <span className="text-slate-300">
+              Σ Lₐ = {fmt(weightedPendulum.totalLengthSum, 4)}
+            </span>
+          )}
         </div>
       )}
 

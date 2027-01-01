@@ -11,6 +11,10 @@ export interface ContinuousOscillatorCardItem {
   multiple: boolean;
   orbital: OrbitalDisplayValues;
   mathLength?: number;
+  /** Optional exact/formatted length label (e.g. "9√2", "√2/3", "0") */
+  mathLengthLabel?: string;
+  /** Optional proportional arrow scale in [0, 1] relative to max active length */
+  proportionalScale?: number;
 }
 
 interface ContinuousOscillatorCardsProps {
@@ -65,15 +69,19 @@ export const ContinuousOscillatorCards: React.FC<ContinuousOscillatorCardsProps>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-2 max-h-80 overflow-y-auto pr-0.5">
-        {items.map(({ a, color, multiple, orbital, mathLength }) => {
+        {items.map(({ a, color, multiple, orbital, mathLength, mathLengthLabel, proportionalScale }) => {
           const selected = activeLayer === a;
-          const r = 26;
+          const rOuter = 26;
+          const arrowR =
+            proportionalScale !== undefined
+              ? Math.max(0, Math.min(1, proportionalScale)) * rOuter
+              : rOuter;
           const angle = orbital.displayAngleRad;
-          const tipX = r * Math.cos(angle);
-          const tipY = -r * Math.sin(angle);
+          const tipX = arrowR * Math.cos(angle);
+          const tipY = -arrowR * Math.sin(angle);
           const sweep = Math.min(Math.PI * 0.78, orbital.trailDeltaRad);
-          const startX = r * Math.cos(angle - sweep);
-          const startY = -r * Math.sin(angle - sweep);
+          const startX = arrowR * Math.cos(angle - sweep);
+          const startY = -arrowR * Math.sin(angle - sweep);
           const complexStr = formatUnitComplex(angle, en);
           const angleDegCss = -(angle * 180) / Math.PI;
 
@@ -107,22 +115,33 @@ export const ContinuousOscillatorCards: React.FC<ContinuousOscillatorCardsProps>
 
               {/* Mini circular dial matching Discrete Dynamics card style */}
               <svg viewBox="-34 -34 68 68" className="w-16 h-16 block" aria-hidden="true">
-                <circle r={r} fill="#070b13" stroke={selected ? color : "#40506a"} strokeWidth={selected ? 1.4 : 1} />
+                <circle r={rOuter} fill="#070b13" stroke={selected ? color : "#40506a"} strokeWidth={selected ? 1.4 : 1} />
                 <path d="M-30 0H30 M0 -30V30" stroke="#334155" strokeWidth="0.7" />
-                {sweep > 0.01 && (
+                {proportionalScale !== undefined && arrowR > 1.5 && arrowR < rOuter - 1 && (
+                  <circle r={arrowR} fill="none" stroke={color} strokeOpacity="0.35" strokeWidth="0.8" strokeDasharray="2 2" />
+                )}
+                {sweep > 0.01 && arrowR > 1.5 && (
                   <path
-                    d={`M ${startX.toFixed(1)} ${startY.toFixed(1)} A ${r} ${r} 0 0 0 ${tipX.toFixed(1)} ${tipY.toFixed(1)}`}
+                    d={`M ${startX.toFixed(1)} ${startY.toFixed(1)} A ${arrowR.toFixed(1)} ${arrowR.toFixed(1)} 0 0 0 ${tipX.toFixed(1)} ${tipY.toFixed(1)}`}
                     fill="none"
                     stroke={color}
                     strokeWidth="2.1"
                     opacity="0.55"
                   />
                 )}
-                <g transform={`rotate(${angleDegCss.toFixed(3)})`}>
-                  <line x1="0" y1="0" x2={r} y2="0" stroke={color} strokeWidth="2.1" strokeLinecap="round" />
-                  <path d={`M${r - 6} -3.8 L${r + 1} 0 L${r - 6} 3.8 Z`} fill={color} />
-                </g>
-                <circle r="2.2" fill="#fbbf24" />
+                {arrowR < 1.2 ? (
+                  <circle r="3" fill={color} stroke="#ffffff" strokeWidth="0.8" />
+                ) : (
+                  <g transform={`rotate(${angleDegCss.toFixed(3)})`}>
+                    <line x1="0" y1="0" x2={arrowR} y2="0" stroke={color} strokeWidth="2.1" strokeLinecap="round" />
+                    {arrowR >= 6 ? (
+                      <path d={`M${arrowR - 6} -3.8 L${arrowR + 1} 0 L${arrowR - 6} 3.8 Z`} fill={color} />
+                    ) : (
+                      <circle cx={arrowR} cy={0} r="2.2" fill={color} />
+                    )}
+                  </g>
+                )}
+                <circle r="2" fill="#fbbf24" />
               </svg>
 
               {/* Angles (Own φ and Absolute Θ) */}
@@ -146,8 +165,10 @@ export const ContinuousOscillatorCards: React.FC<ContinuousOscillatorCardsProps>
                   <span>x₀={fmt(orbital.birthX, en, 2)}</span>
                 </div>
                 {mathLength !== undefined && (
-                  <div className="text-center text-cyan-300 font-semibold">
-                    L={fmt(mathLength, en, 4)}
+                  <div className="text-center text-cyan-300 font-semibold truncate">
+                    {mathLengthLabel
+                      ? `L=${mathLengthLabel} (${fmt(mathLength, en, 2)})`
+                      : `L=${fmt(mathLength, en, 4)}`}
                   </div>
                 )}
               </div>

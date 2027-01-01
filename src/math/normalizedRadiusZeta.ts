@@ -35,6 +35,7 @@ import type { ContinuousMotionModel } from "../state/ObservatoryContext";
 export type ContinuousLengthMode =
   | "unit"
   | "normalized_radius"
+  | "pair_distance_radical"
   | "euclidean_radius"
   | "normalized_euclidean_radius"
   | "base"
@@ -44,6 +45,51 @@ export type ContinuousLengthMode =
 
 export const DEFAULT_ZETA_SIGMA = 2;
 export const ZETA_SIGMA_PRESETS = [2, 3, 4, 5, 6] as const;
+
+/**
+ * Exact Euclidean distance between symmetric points (a, x/a) and (x/a, a):
+ *   L_a(x) = sqrt(2) * |x/a - a|.
+ * Starts at 0 at birth x = a² and grows smoothly as x increases.
+ */
+export function pairDistanceRadicalLength(a: number, x: number): number {
+  return Math.SQRT2 * Math.abs(x / a - a);
+}
+
+function gcdInt(u: number, v: number): number {
+  let a = Math.abs(Math.round(u));
+  let b = Math.abs(Math.round(v));
+  while (b !== 0) {
+    const t = a % b;
+    a = b;
+    b = t;
+  }
+  return a || 1;
+}
+
+/**
+ * Formats L_a(x) = √2 · |x/a − a| cleanly in exact radical form when x is an integer
+ * (e.g., x=4: 3√2, 0; x=10: 9√2, 3√2, √2/3) and compact radical-scaled form for fractional x.
+ */
+export function formatPairDistanceRadical(a: number, x: number, en: boolean): string {
+  const diff = Math.abs(x / a - a);
+  if (diff < 1e-10) return "0";
+
+  const xInt = Math.round(x);
+  const aInt = Math.round(a);
+  if (Math.abs(x - xInt) < 1e-9 && Math.abs(a - aInt) < 1e-9 && aInt >= 1) {
+    const numRaw = Math.abs(xInt - aInt * aInt);
+    if (numRaw === 0) return "0";
+    const g = gcdInt(numRaw, aInt);
+    const num = numRaw / g;
+    const den = aInt / g;
+    if (den === 1) return num === 1 ? "√2" : `${num}√2`;
+    return num === 1 ? `√2/${den}` : `${num}√2/${den}`;
+  }
+
+  const coeff = String(+diff.toFixed(3));
+  const loc = en ? coeff : coeff.replace(".", ",");
+  return `${loc}√2`;
+}
 
 /**
  * Computes the experimental geometric arrow length for layer a at time x
@@ -57,6 +103,7 @@ export function geometricLayerLength(
 ): number {
   if (mode === "unit") return 1;
   if (mode === "normalized_radius") return normalizedRadiusLength(a, x, sigma);
+  if (mode === "pair_distance_radical") return pairDistanceRadicalLength(a, x);
   const b = x / a;
   if (mode === "euclidean_radius") return Math.hypot(a, b);
   if (mode === "normalized_euclidean_radius") return Math.hypot(1 / a, a / x);
@@ -274,14 +321,17 @@ export interface WeightedPendulumState {
   x: number;
   sigma: number;
   model: ContinuousMotionModel;
+  lengthMode: ContinuousLengthMode;
   steps: WeightedPendulumStep[];
-  /** Weighted tip P_σ(x) = Σ L_{a,σ} e^{iΘ_a} */
+  /** Weighted tip P(x) = Σ L_a e^{iΘ_a} */
   re: number;
   im: number;
-  /** Tip distance |P_σ(x)| */
+  /** Tip distance |P(x)| */
   tipDistance: number;
-  /** Tip squared distance |P_σ(x)|² (INCLUDES cross-term interference; distinct from E_σ!) */
+  /** Tip squared distance |P(x)|² (INCLUDES cross-term interference; distinct from E_σ!) */
   tipDistanceSq: number;
+  /** Sum of mathematical lengths Σ L_a */
+  totalLengthSum: number;
   /** Interference term |P_σ(x)|² - E_σ(x) = 2 Σ_{a<b} L_a L_b cos(Θ_a - Θ_b) */
   interferenceTerm: number;
   energy: NormalizedEnergyEvaluation;
@@ -374,16 +424,19 @@ export function evaluateWeightedPendulum(
 
   const tipDistanceSq = re * re + im * im;
   const tipDistance = Math.sqrt(tipDistanceSq);
+  const totalLengthSum = steps.reduce((acc, s) => acc + s.mathLength, 0);
 
   return {
     x,
     sigma,
     model,
+    lengthMode,
     steps,
     re,
     im,
     tipDistance,
     tipDistanceSq,
+    totalLengthSum,
     interferenceTerm: tipDistanceSq - energy.energyE,
     energy,
   };

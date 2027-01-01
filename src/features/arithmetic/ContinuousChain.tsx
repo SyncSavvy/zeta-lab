@@ -63,7 +63,16 @@ export function ContinuousChain({
   const t = (pt: string, eng: string) => (en ? eng : pt);
   const camera = useSvgCamera(146);
   const [lockedExtent, setLockedExtent] = useState<number | null>(null);
-  const isWeighted = Boolean(weightedPendulum && weightedPendulum.energy.valid);
+  const isWeighted = Boolean(
+    weightedPendulum &&
+      (weightedPendulum.lengthMode !== "normalized_radius" || weightedPendulum.energy.valid)
+  );
+  const isNormalizedZeta = Boolean(
+    isWeighted && weightedPendulum?.lengthMode === "normalized_radius"
+  );
+  const isPairDistance = Boolean(
+    isWeighted && weightedPendulum?.lengthMode === "pair_distance_radical"
+  );
   const layers = rows.map((d) => d.a);
   const harmonic = continuousChain(x, layers, moving);
   const synced = aligned || showDelta ? syncedChain(x, moving) : null;
@@ -124,7 +133,8 @@ export function ContinuousChain({
               xv,
               weightedPendulum.sigma,
               aligned ? "synced" : "harmonic",
-              moving
+              moving,
+              weightedPendulum.lengthMode
             );
             return { x: w.re, y: w.im };
           }
@@ -364,7 +374,11 @@ export function ContinuousChain({
                 opacity=".25"
                 strokeWidth="9"
               />
-              <Arrow from={from} to={to} stroke={color} />
+              {Math.hypot(to.x - from.x, to.y - from.y) < 1e-6 ? (
+                <circle cx={from.x} cy={from.y} r="3.2" fill={color} stroke="#ffffff" strokeWidth="0.9" />
+              ) : (
+                <Arrow from={from} to={to} stroke={color} />
+              )}
             </g>
           );
         })}
@@ -400,10 +414,10 @@ export function ContinuousChain({
       {/* Unified metrics footer matching Discrete Dynamics (LayerOrbitalPaths) */}
       <div className="flex flex-wrap justify-between gap-2 font-mono text-amber-200 text-[11.5px]">
         <span>
-          {isWeighted ? "P_σ" : moving ? t("Ponta", "Tip") : "R"} = ({fmt(chain.re)}, {fmt(chain.im)})
+          {isNormalizedZeta ? "P_σ" : moving ? t("Ponta", "Tip") : "R"} = ({fmt(chain.re)}, {fmt(chain.im)})
         </span>
         <span>
-          {isWeighted && weightedPendulum
+          {isNormalizedZeta && weightedPendulum
             ? `|P_σ| = ${fmt(weightedPendulum.tipDistance)} · |P_σ|² = ${fmt(weightedPendulum.tipDistanceSq)}`
             : `${moving ? t("Distância", "Distance") : "|R|"} = ${fmt(chain.length)}`}
         </span>
@@ -416,9 +430,19 @@ export function ContinuousChain({
           <span>
             {t("Escala visual:", "Visual scale:")} 1 u = {fmt(scale * camera.cam.zoom)} u SVG ({t("distinta de L_a", "distinct from L_a")})
           </span>
-          <span className="text-cyan-300">
-            E_σ = Σ L² = {String(+weightedPendulum.energy.energyE.toFixed(6))}
-          </span>
+          {isNormalizedZeta ? (
+            <span className="text-cyan-300">
+              E_σ = Σ L² = {String(+weightedPendulum.energy.energyE.toFixed(6))}
+            </span>
+          ) : isPairDistance ? (
+            <span className="text-amber-200">
+              Lₐ = √2·|x/a − a| · Σ Lₐ = {fmt(weightedPendulum.totalLengthSum)}
+            </span>
+          ) : (
+            <span className="text-slate-300">
+              Σ Lₐ = {fmt(weightedPendulum.totalLengthSum)}
+            </span>
+          )}
         </div>
       )}
 

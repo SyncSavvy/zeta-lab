@@ -13,7 +13,9 @@ import {
 } from "../../math/continuousOrbitalModes";
 import {
   evaluateWeightedPendulum,
+  formatPairDistanceRadical,
   isValidZetaSigma,
+  pairDistanceRadicalLength,
   ZETA_SIGMA_PRESETS,
 } from "../../math/normalizedRadiusZeta";
 import {
@@ -101,6 +103,7 @@ export function ContinuousLayers({
   const [orbitalAngleMode, setOrbitalAngleMode] = useState<OrbitalAngleMode>("own");
   const orbitCamera = useSvgCamera(146);
   const isNormalizedRadius = lengthMode === "normalized_radius" && grid === "integer";
+  const isPairDistanceRadical = lengthMode === "pair_distance_radical" && grid === "integer";
   const isWeightedLength = lengthMode !== "unit" && grid === "integer";
   const isPerp = grid === "integer" && continuousModel === "perpendicular";
   const aligned = grid === "integer" && continuousModel === "synced";
@@ -216,11 +219,29 @@ export function ContinuousLayers({
       : 1;
   const held = useMemo(() => layerDials(Math.floor(x)).dials, [x]);
 
+  const maxPairDistance = useMemo(() => {
+    if (!isPairDistanceRadical) return 1;
+    let mx = 0;
+    const count = Math.max(1, Math.floor(Math.sqrt(Math.max(1, x))));
+    for (let a = 1; a <= count; a++) {
+      const len = pairDistanceRadicalLength(a, x);
+      if (len > mx) mx = len;
+    }
+    return mx;
+  }, [isPairDistanceRadical, x]);
+
   const rows = useMemo(() => {
     const rootX = Math.sqrt(Math.max(1, x));
+    const orbitRadiusFor = (a: number) => {
+      if (isPairDistanceRadical) {
+        if (maxPairDistance < 1e-10) return 0;
+        return (pairDistanceRadicalLength(a, x) / maxPairDistance) * 114;
+      }
+      return 18 + (96 * a) / rootX;
+    };
     if (isPerp && perpSystem) {
       return perpSystem.steps.map((st) => {
-        const r = 18 + (96 * st.a) / rootX;
+        const r = orbitRadiusFor(st.a);
         const color = getContinuousLayerColor(st.a);
         const orbital = resolvePerpendicularOrbital(st, x, orbitalAngleMode);
         const [cx, cy] = point(r, orbital.displayAngleRad);
@@ -257,7 +278,7 @@ export function ContinuousLayers({
         mode: orbitalAngleMode,
       });
       prevOwnRaw = ownRaw;
-      const r = 18 + (96 * a) / rootX;
+      const r = orbitRadiusFor(a);
       const color = getContinuousLayerColor(a);
       const [cx, cy] = point(r, orbital.displayAngleRad);
       const ref = Number.isInteger(a) ? held[a - 1] : undefined;
@@ -274,7 +295,7 @@ export function ContinuousLayers({
         perpStep: null,
       };
     });
-  }, [layers, x, aligned, held, isPerp, perpSystem, orbitalAngleMode]);
+  }, [layers, x, aligned, held, isPerp, perpSystem, orbitalAngleMode, isPairDistanceRadical, maxPairDistance]);
 
   const current = rows.find((d) => d.a === active) ?? rows[0];
   const integerLayerCount = Math.floor(Math.sqrt(Math.max(1, x)));
@@ -713,10 +734,28 @@ export function ContinuousLayers({
           >
             {t("Raio normalizado · ζ(σ)", "Normalized radius · ζ(σ)")}
           </button>
+          <button
+            type="button"
+            data-testid="length-mode-pair-distance-btn"
+            className={segClass(lengthMode === "pair_distance_radical")}
+            aria-pressed={lengthMode === "pair_distance_radical"}
+            onClick={() =>
+              patchContinuousDynamics({
+                lengthMode: "pair_distance_radical",
+                grid: "integer",
+              })
+            }
+          >
+            {t("Distância entre pares · Radical", "Pair distance · Radical")}
+          </button>
           <select
             aria-label={t("Comprimentos geométricos dos triângulos", "Geometric triangle lengths")}
             value={
-              lengthMode === "unit" || lengthMode === "normalized_radius" ? "" : lengthMode
+              lengthMode === "unit" ||
+              lengthMode === "normalized_radius" ||
+              lengthMode === "pair_distance_radical"
+                ? ""
+                : lengthMode
             }
             onChange={(e) => {
               if (!e.target.value) return;
@@ -752,14 +791,21 @@ export function ContinuousLayers({
           </select>
         </div>
 
-        {isWeightedLength && !isNormalizedRadius && (
+        {isPairDistanceRadical ? (
+          <span className="text-[10.5px] font-mono text-amber-200/95">
+            {t(
+              `Lₐ(x) = √2·|x/a − a| (nasce com L = 0 em x = a²; proporção real nos gráficos; sem associação com ζ(σ)).`,
+              `Lₐ(x) = √2·|x/a − a| (born at L = 0 at x = a²; true proportions across plots; not linked to ζ(σ)).`
+            )}
+          </span>
+        ) : isWeightedLength && !isNormalizedRadius ? (
           <span className="text-[10.5px] font-mono text-amber-200/90">
             {t(
               `Modo experimental (${lengthMode}): pondera todas as ${rows.length} camadas nascidas (● indica divisores ocupados de ⌊x⌋ = ${whole}).`,
               `Experimental mode (${lengthMode}): weights all ${rows.length} born layers (● marks occupied divisors of ⌊x⌋ = ${whole}).`
             )}
           </span>
-        )}
+        ) : null}
 
         {lengthMode === "normalized_radius" && (
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
@@ -1008,17 +1054,22 @@ export function ContinuousLayers({
                   >
                     <title>
                       a = {fmt(a, 6)} · {deg(dispAngle)}
+                      {isPairDistanceRadical
+                        ? ` · L = ${formatPairDistanceRadical(a, x, en)} (${fmt(pairDistanceRadicalLength(a, x), 4)})`
+                        : ""}
                     </title>
-                    <circle
-                      r={r}
-                      fill="none"
-                      stroke={selected ? color : "#334155"}
-                      strokeOpacity={
-                        selected ? 0.65 : Math.min(0.8, 16 / rows.length)
-                      }
-                      strokeWidth="0.9"
-                    />
-                    {trail && delta > 1e-4 && (
+                    {r > 0.4 && (
+                      <circle
+                        r={r}
+                        fill="none"
+                        stroke={selected ? color : "#334155"}
+                        strokeOpacity={
+                          selected ? 0.65 : Math.min(0.8, 16 / rows.length)
+                        }
+                        strokeWidth="0.9"
+                      />
+                    )}
+                    {trail && delta > 1e-4 && r > 0.8 && (
                       <path
                         d={`M${sx} ${sy} A${r} ${r} 0 0 0 ${cx} ${cy}`}
                         fill="none"
@@ -1210,13 +1261,25 @@ export function ContinuousLayers({
 
       {/* Individual Oscillator Cards (Image 2 style, synchronized with x & orbitalAngleMode) */}
       <ContinuousOscillatorCards
-        items={rows.map((d, idx) => ({
-          a: d.a,
-          color: d.color,
-          multiple: d.multiple,
-          orbital: d.orbital,
-          mathLength: weightedPendulum?.steps[idx]?.mathLength,
-        }))}
+        items={rows.map((d, idx) => {
+          const mLen = weightedPendulum?.steps[idx]?.mathLength;
+          return {
+            a: d.a,
+            color: d.color,
+            multiple: d.multiple,
+            orbital: d.orbital,
+            mathLength: mLen,
+            mathLengthLabel: isPairDistanceRadical
+              ? formatPairDistanceRadical(d.a, x, en)
+              : undefined,
+            proportionalScale:
+              isPairDistanceRadical && mLen !== undefined
+                ? maxPairDistance > 1e-10
+                  ? mLen / maxPairDistance
+                  : 0
+                : undefined,
+          };
+        })}
         activeLayer={active}
         onSelectLayer={(a) => patchContinuousDynamics({ focusLayer: a })}
         angleMode={orbitalAngleMode}
