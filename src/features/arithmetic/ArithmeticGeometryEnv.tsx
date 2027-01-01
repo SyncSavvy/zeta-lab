@@ -88,7 +88,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia"
+        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         setActiveTab("geometry2d");
         setEuclideanSubMode(
@@ -132,6 +132,11 @@ export const ArithmeticGeometryEnv: React.FC = () => {
       if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
     }
   }, [n, euclideanSubMode]);
+  useEffect(() => {
+    if (arithmeticRep !== "multiplicative" && window.location.hash.split("?")[0] === "#semiprimos") {
+      window.history.replaceState(window.history.state, "", `#plano?n=${n}`);
+    }
+  }, [arithmeticRep, n]);
   useEffect(() => {
     if (!browserOpen) return;
     const close = (event: KeyboardEvent) => {
@@ -549,6 +554,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                 if (rep === "multiplicative") {
                   return (
                     <MultiplicativeSpaceView
+                      primary={arithmeticRep === "multiplicative"}
                       n={n}
                       selectedPairIndex={activePair?.index ?? 0}
                       onSelectPairIndex={setSelectedPairIndex}

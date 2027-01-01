@@ -78,11 +78,12 @@ const WorkspaceShell: React.FC = () => {
         section === "#raios" ||
         section === "#plano" ||
         section === "#camadas" ||
-        section === "#triangulos" || section === "#eficiencia"
+        section === "#triangulos" || section === "#eficiencia" || section === "#semiprimos"
       ) {
         const n = Number(new URLSearchParams(query).get("n"));
-        setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : 16);
-        setArithmeticRep("euclidean");
+        const simplex = section === "#semiprimos";
+        setSelectedNatural(Number.isInteger(n) && n >= 1 && n <= 1_000_000 ? n : simplex ? 6 : 16);
+        setArithmeticRep(simplex ? "multiplicative" : "euclidean");
         setArithmeticCompareRep(null);
         setEnv("arithmetic");
       }

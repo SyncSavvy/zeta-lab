@@ -43,6 +43,12 @@ São cinco pontos. Os pares $(1,16)$ e $(2,8)$ têm reflexos distintos. Já $(4,
 
 </details>
 
+## Onde fica o 6 entre o 4 e o 9?
+
+Em **Geometria 2D → Espaço Φ(n) → Primos e semiprimos**, abra o [triângulo de três eixos](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=6&dim=3) ou o [tetraedro de quatro eixos](https://syncsavvy.github.io/zeta-lab/#semiprimos?n=14&dim=4). Selecione um número para ver os expoentes. Arraste o tetraedro para girá-lo e use **Salvar SVG** para guardar a vista.
+
+Cada passo multiplica por um primo. O primeiro nível contém os primos dos eixos escolhidos. No segundo, os quadrados ficam nos vértices e cada produto de dois primos distintos ocupa o ponto médio de uma aresta. Por exemplo, $\Phi(6)=(\Phi(4)+\Phi(9))/2$. A projeção preserva os pontos médios. A distância na tela depende da orientação.
+
 ## Dos pares de fatores às fases
 
 Abra [Camadas & Fases com 12](https://syncsavvy.github.io/zeta-lab/#camadas?n=12&mode=logRatio) e compare $(1,12)$, $(2,6)$ e $(3,4)$. O produto permanece igual a 12, mas a razão entre os fatores diminui. A tabela mede essa separação por $u=\ln(b/a)$, com $a\leq b$.

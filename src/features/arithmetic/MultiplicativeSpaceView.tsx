@@ -1,4 +1,6 @@
 import { LevelPlanes } from "./LevelPlanes";
+import { PrimeSimplex } from "./PrimeSimplex";
+import type { AxisCount } from "../../math/primeSimplex";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Complex } from "../../types/math";
 import {
@@ -14,6 +16,7 @@ import { MathView } from "../../components/MathView";
 import type { TrianglePoint2D } from "./DivisorGeometry2D";
 
 interface MultiplicativeSpaceViewProps {
+  primary?: boolean;
   n: number;
   selectedPairIndex: number;
   onSelectPairIndex: (idx: number) => void;
@@ -26,9 +29,17 @@ interface MultiplicativeSpaceViewProps {
 const MATRIX_PRIMES = getDefaultMatrixPrimes();
 const AXIS_COLORS = ["#38bdf8", "#f59e0b", "#a78bfa", "#34d399"] as const;
 
-type MultSubTab = "space" | "planes" | "operations" | "bridge";
+type MultSubTab = "space" | "simplex" | "planes" | "operations" | "bridge";
+
+function linkedSimplex(): AxisCount | null {
+  if (typeof window === "undefined") return null;
+  const [section, query] = window.location.hash.split("?");
+  if (section !== "#semiprimos") return null;
+  return new URLSearchParams(query).get("dim") === "4" ? 4 : 3;
+}
 
 export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = ({
+  primary = true,
   n,
   selectedPairIndex,
   onSelectPairIndex,
@@ -37,7 +48,25 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
   observatoryPoint,
   en = false,
 }) => {
-  const [subTab, setSubTab] = useState<MultSubTab>("space");
+  const [subTab, setSubTab] = useState<MultSubTab>(() => primary && linkedSimplex() ? "simplex" : "space");
+  const [axisCount, setAxisCount] = useState<AxisCount>(() => linkedSimplex() ?? 3);
+  useEffect(() => {
+    if (!primary) return;
+    const open = () => {
+      const count = linkedSimplex();
+      if (count) {
+        setSubTab("simplex");
+        setAxisCount(count);
+      }
+    };
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, [primary]);
+  useEffect(() => {
+    if (!primary || subTab !== "simplex") return;
+    const hash = `#semiprimos?n=${n}&dim=${axisCount}`;
+    if (window.location.hash !== hash) window.history.replaceState(window.history.state, "", hash);
+  }, [primary, subTab, axisCount, n]);
   const [dimMode, setDimMode] = useState<"3d" | "2d">("3d");
   const [axisPrimes, setAxisPrimes] = useState<[number, number, number]>([2, 3, 5]);
   const [fourthPrime, setFourthPrime] = useState<number | null>(7);
@@ -281,6 +310,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
             {(
               [
                 ["space", t("Espaço Φ(n)", "Φ(n) Space")],
+                ["simplex", t("Primos e semiprimos", "Primes and semiprimes")],
                 ["planes", t("Planos de nível", "Level planes")],
                 ["operations", t("Operações (A, B)", "Operations (A, B)")],
                 ["bridge", t("Ponte t_d & σ_z(n)", "Bridge t_d & σ_z(n)")],
@@ -289,7 +319,13 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
               <button
                 key={id}
                 type="button"
-                onClick={() => setSubTab(id)}
+                aria-pressed={subTab === id}
+                onClick={() => {
+                  if (primary && id !== "simplex" && linkedSimplex()) {
+                    window.history.replaceState(window.history.state, "", `#plano?n=${n}`);
+                  }
+                  setSubTab(id);
+                }}
                 className={`px-2 py-0.5 rounded cursor-pointer transition ${
                   subTab === id
                     ? "bg-violet-500/25 text-violet-200 font-semibold"
@@ -332,7 +368,11 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
         </div>
       )}
 
-      {/* SUB-TAB 1: 2D/3D Multiplicative Space + Bidirectional Exponent Editor */}
+      {subTab === "simplex" && (
+        <PrimeSimplex n={n} count={axisCount} onCount={setAxisCount}
+          en={en} onSelectNatural={onSelectNatural} />
+      )}
+
       {subTab === "planes" && (
         <LevelPlanes key={n} n={n} axes={axisPrimes} options={primeOptions} en={en}
           selected={selectedPairIndex}
@@ -351,6 +391,7 @@ export const MultiplicativeSpaceView: React.FC<MultiplicativeSpaceViewProps> = (
         />
       )}
 
+      {/* SUB-TAB 1: 2D/3D Multiplicative Space + Bidirectional Exponent Editor */}
       {subTab === "space" && (
         <div className="p-3 bg-[#060919] space-y-3">
           {/* Quick Presets, n-1 / n / n+1 Stepping, Dimension Toggle & Prime Axis Pickers */}
