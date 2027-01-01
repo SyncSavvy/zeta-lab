@@ -46,3 +46,11 @@ it("separates the signed coordinate, length and empty positions in the inspector
   expect(inspector(-3)).toContain("Empty cell");
   expect(inspector(0)).toContain("Every positive integer divides zero");
 });
+
+it("classifies the column even when the selected layer is empty", () => {
+  const inspect = (n: number) => renderToStaticMarkup(
+    <IntegerLayersInspector n={n} a={8} en={false} go={vi.fn()} />
+  );
+  for (const n of [19, -19]) expect(inspect(n)).toContain("19 é primo");
+  for (const n of [0, 1, -1, 21, 169]) expect(inspect(n)).not.toContain("é primo");
+});

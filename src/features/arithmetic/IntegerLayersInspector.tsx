@@ -1,15 +1,17 @@
+import { isPrime } from "../../math/engine";
 import { getLayerColor } from "../../math/arithmeticLayers";
 import { INTEGER_LIMIT, evaluateIntegerLayerCell, formatIntegerLayerCell } from "../../math/integerLayers";
 import { formatKRoot2 } from "../../math/symmetricChords";
 
 interface IntegerLayersInspectorProps {
+  origin?: number | null;
   n: number;
   a: number;
   en: boolean;
   go: (n: number, a: number) => void;
 }
 
-export function IntegerLayersInspector({ n, a, en, go }: IntegerLayersInspectorProps) {
+export function IntegerLayersInspector({ n, a, en, go, origin = null }: IntegerLayersInspectorProps) {
   const cell = evaluateIntegerLayerCell(n, a);
   const t = (pt: string, eng: string) => en ? eng : pt;
   const square = a * a;
@@ -18,8 +20,8 @@ export function IntegerLayersInspector({ n, a, en, go }: IntegerLayersInspectorP
     ["k = |b| − a", `${Math.abs(cell.b)} − ${a} = ${cell.k}`],
     [t("Valor orientado", "Signed value"), `D = ${cell.exactLabel}`],
     [t("Distância", "Distance"), `|D| = ${formatKRoot2(Math.abs(cell.k))}`],
-    ["j = b − a", String(cell.turns)],
-    [t("Fase", "Phase"), `${formatIntegerLayerCell(cell, "rotation", en)}  ${cell.turns * 90}°`],
+    origin === null ? ["j = b − a", String(cell.turns)] : ["θ(0)", `${origin}°`],
+    [t("Fase", "Phase"), `${formatIntegerLayerCell(cell, "rotation", en, origin)}  ${formatIntegerLayerCell(cell, "degrees", en, origin)}`],
   ] : [];
   return (
     <aside aria-label={t("Inspetor em ℤ", "Inspector over ℤ")}
@@ -28,6 +30,11 @@ export function IntegerLayersInspector({ n, a, en, go }: IntegerLayersInspectorP
         <span className="font-semibold text-slate-100 text-[13px]">{t("Célula em ℤ", "Cell in ℤ")}</span>
         <span className="font-mono font-semibold" style={{ color: getLayerColor(a) }}>n = {n} · a = {a}</span>
       </div>
+      {isPrime(Math.abs(n)) && (
+        <div className="text-rose-300 font-semibold">
+          ● {Math.abs(n)} {t("é primo", "is prime")} · {t("Divisores positivos", "Positive divisors")} 1 {t("e", "and")} {Math.abs(n)}
+        </div>
+      )}
       {cell.state === "empty" ? (
         <div className="space-y-2">
           <p className="text-slate-300">
@@ -63,7 +70,10 @@ export function IntegerLayersInspector({ n, a, en, go }: IntegerLayersInspectorP
           ))}
         </div>
         <p className="text-slate-400 leading-relaxed">
-          {n === 0
+          {n === 0 && origin !== null
+            ? t(`Todo inteiro positivo divide zero. Todas as fases começam em ${origin}°.`,
+                `Every positive integer divides zero. All phases start at ${origin}°.`)
+            : n === 0
             ? t("Todo inteiro positivo divide zero. As marcas se alinham nessa coluna, com D = −a√2. Em Rotação, as fases se repetem a cada quatro camadas.",
                 "Every positive integer divides zero. All marks line up here, with D = −a√2. In Rotation, the phases repeat every four layers.")
             : t("D tem o mesmo valor em n e −n. Em cada camada, a fase avança 90° a cada múltiplo, inclusive ao passar por zero.",

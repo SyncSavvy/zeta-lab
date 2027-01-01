@@ -35,7 +35,11 @@ export function evaluateIntegerLayerCell(n: number, a: number) {
 
 export type IntegerLayerCell = ReturnType<typeof evaluateIntegerLayerCell>;
 
-export function integerLayerFormula(mode: LayerDisplayMode): string {
+export function integerLayerFormula(mode: LayerDisplayMode, origin: number | null = null): string {
+  if (origin !== null && ["degrees", "rotation", "complex", "spiral", "arc"].includes(mode)) {
+    const angle = `θ = ${origin}° + 90° n/a`;
+    return mode === "spiral" ? angle + " · z = Dₐ(n) eⁱᶿ" : angle;
+  }
   switch (mode) {
     case "degrees": case "rotation": case "complex":
       return "j = n/a − a · θ = 90°j · z = iʲ";
@@ -48,13 +52,22 @@ export function integerLayerFormula(mode: LayerDisplayMode): string {
   }
 }
 
-export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDisplayMode, en: boolean): string {
+export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDisplayMode, en: boolean, origin: number | null = null): string {
   if (cell.state === "empty") return "";
-  const { a, b, k, d, turns } = cell;
+  const { a, b, k, d } = cell;
+  const degrees = origin === null ? cell.turns * 90 : Number((origin + 90 * b).toFixed(8));
+  const turns = degrees / 90;
   const decimal = (x: number) => {
     const label = x === 0 ? "0" : x.toFixed(4);
     return en ? label : label.replace(".", ",");
   };
+  if (!Number.isInteger(turns)) {
+    const angle = Number((((degrees % 360) + 360) % 360).toFixed(8));
+    if (mode === "rotation") return `∠${angle}°`;
+    if (mode === "complex") return `e^(i·${angle}°)`;
+    if (mode === "spiral") return k === 0 ? "0" : `${cell.exactLabel}·e^(i·${angle}°)`;
+    if (mode === "arc") return `${decimal(degrees / 180)}π`;
+  }
   switch (mode) {
     case "radical": case "heatmap": return cell.exactLabel;
     case "coeff": return String(k);
@@ -64,12 +77,13 @@ export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDispla
     case "dots": return "•";
     case "logRatio": return b === 0 ? (en ? "undef." : "indef.") : decimal(Math.log(Math.abs(b) / a));
     case "arc": {
-      if (k === 0) return "0";
-      const m = Math.abs(k);
+      const units = origin === null ? k : turns;
+      if (units === 0) return "0";
+      const m = Math.abs(units);
       const num = m % 2 ? m : m / 2;
-      return (k < 0 ? "−" : "") + (num === 1 ? "" : num) + "π" + (m % 2 ? "/2" : "");
+      return (units < 0 ? "−" : "") + (num === 1 ? "" : num) + "π" + (m % 2 ? "/2" : "");
     }
-    case "degrees": return `${90 * turns}°`;
+    case "degrees": return `${degrees}°`;
     case "complex": case "rotation": return phase(((turns % 4) + 4) % 4)[mode];
     case "spiral": {
       if (k === 0) return "0";
@@ -80,7 +94,7 @@ export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDispla
 }
 
 /** One row per integer, as in the original CSV. Blank and occupied zero stay distinct. */
-export function buildIntegerLayersCsv(limit: number, layers: number, mode: LayerDisplayMode, en: boolean) {
+export function buildIntegerLayersCsv(limit: number, layers: number, mode: LayerDisplayMode, en: boolean, origin: number | null = null) {
   const lines = [["n", ...Array.from({length: layers}, (_, i) => `layer_${i + 1}`)].join(",")];
   for (let n = -limit; n <= limit; n++) {
     const row = [String(n)];
@@ -91,7 +105,7 @@ export function buildIntegerLayersCsv(limit: number, layers: number, mode: Layer
         continue;
       }
       const value = mode === "binary" ? "1" : mode === "decimal" ? cell.d.toFixed(6)
-        : formatIntegerLayerCell(cell, mode === "dots" ? "radical" : mode, en);
+        : formatIntegerLayerCell(cell, mode === "dots" ? "radical" : mode, en, origin);
       row.push(value.includes(",") ? `"${value}"` : value);
     }
     lines.push(row.join(","));
