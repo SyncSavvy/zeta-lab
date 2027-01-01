@@ -16,6 +16,7 @@ import { FUNCTION_REGISTRY } from "../math/functionRegistry";
 export type GeometryView = ArithmeticRepresentation | "radii" | "layers" | "triangles" | "efficiency" | "trapezoids";
 import type { ArithmeticRepresentation } from "../math/arithmeticTransformations";
 import type { Grid as ContinuousGrid } from "../math/continuousLayers";
+import { supportsUniversalOrigin } from "../math/trigOrigin";
 import type {
   TrigLabMode,
   TrigPointerSnapshot,
@@ -505,7 +506,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [trigLab, setTrigLab] = useState<TrigLabSharedState>({
     source: "continuous_dynamics",
     mode: "triangle",
-    referenceFrame: "global",
+    referenceFrame: "universal",
     layerA: 1,
     manualAngleDeg: 45,
     radiusMode: "unit",
@@ -551,7 +552,7 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ...prev,
         source: snapshot.source,
         mode: initialMode,
-        referenceFrame: "global",
+        referenceFrame: supportsUniversalOrigin(snapshot.source) ? "universal" : "global",
         layerA: snapshot.layerA,
         synced: true,
         pinnedSnapshot: null,
@@ -1054,7 +1055,6 @@ export const ObservatoryProvider: React.FC<{ children: React.ReactNode }> = ({ c
       "arithmetic",
       "primes",
       "trigonometry",
-      "circular",
       "research",
       "phases",
       "dynamics",

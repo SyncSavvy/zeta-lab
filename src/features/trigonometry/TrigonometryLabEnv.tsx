@@ -1,3 +1,4 @@
+import { supportsUniversalOrigin } from "../../math/trigOrigin";
 import React, { useEffect, useMemo, useState } from "react";
 import { MathView } from "../../components/MathView";
 import { PairTriangleVisualizer } from "../../components/PairTriangleVisualizer";
@@ -14,7 +15,6 @@ import {
   extractPerpendicularPointers,
   extractVectorPathPointers,
   resolvePointerAngleForFrame,
-  type TrigLabMode,
   type TrigPointerSnapshot,
   type TrigPointerSource,
   type TrigRadiusMode,
@@ -37,16 +37,10 @@ const SOURCE_OPTIONS: { id: TrigPointerSource; pt: string; en: string }[] = [
 ];
 
 const REFERENCE_FRAMES: { id: TrigReferenceFrame; pt: string; en: string }[] = [
+  { id: "universal", pt: "Origem universal · 0°", en: "Universal origin · 0°" },
   { id: "global", pt: "Referencial global", en: "Global frame" },
   { id: "local", pt: "Referencial local", en: "Local frame" },
   { id: "previous_layer", pt: "Referencial da camada anterior", en: "Previous layer frame" },
-];
-
-const LAB_MODES: { id: TrigLabMode; pt: string; en: string }[] = [
-  { id: "unit_circle", pt: "Círculo", en: "Circle" },
-  { id: "triangle", pt: "Triângulo", en: "Triangle" },
-  { id: "pointers", pt: "Ponteiros", en: "Pointers" },
-  { id: "rotations_spin", pt: "Spin", en: "Spin" },
 ];
 
 const MANUAL_PRESETS_DEG = [
@@ -89,9 +83,13 @@ export const TrigonometryLabEnv: React.FC = () => {
   } = trigLab;
 
   // Local decoupled x/n when sync is paused
+  // Times before the first birth are local to the universal clock. Never write
+  // them to the shared positive-domain dynamics or the natural-number selector.
+  const minimumX = source === "continuous_dynamics" && referenceFrame === "universal" ? 0 : 1;
   const [localX, setLocalX] = useState(continuousDynamics.x);
   const [localN, setLocalN] = useState(selectedNatural);
   const [xDraft, setXDraft] = useState<string | null>(null);
+  const [showTriangle, setShowTriangle] = useState(mode !== "unit_circle");
   const [showChord, setShowChord] = useState(false);
   const [showSiblings, setShowSiblings] = useState(true);
   const [labAnimating, setLabAnimating] = useState(false);
@@ -171,7 +169,7 @@ export const TrigonometryLabEnv: React.FC = () => {
     setSelectedNatural,
   ]);
 
-  const activeX = synced ? continuousDynamics.x : localX;
+  const activeX = Math.max(minimumX, synced ? continuousDynamics.x : localX);
   const activeN = synced ? selectedNatural : localN;
 
   const isContinuousSource =
@@ -188,6 +186,19 @@ export const TrigonometryLabEnv: React.FC = () => {
       case "manual":
         return [createManualPointer(manualAngleDeg, radiusMode === "custom" ? customRadius : 1)];
       case "continuous_dynamics":
+        if (activeX < 1) {
+          // Extrapolate only the first oscillator, without creating a divisor or chain.
+          const local = (activeX - 1) * Math.PI / 2;
+          const [first] = extractContinuousPointers({
+            x: 1, grid: "integer", resolution: 1, aligned, movingChain: false,
+          });
+          return [{
+            ...first, xOrN: activeX, ratioXOverA: activeX, occupancy: "before_birth",
+            accumulatedRad: local, principalRad: local + 2 * Math.PI,
+            quarterTurns: activeX - 1, localAngleRad: null, chainStepAngleRad: null,
+            resultantAngleRad: null, resultantMagnitude: null,
+          }];
+        }
         return extractContinuousPointers({
           x: activeX,
           grid: continuousDynamics.grid,
@@ -246,7 +257,7 @@ export const TrigonometryLabEnv: React.FC = () => {
   // Respect pinned pointer if user clicked [Fixar ponteiro]
   const activePointer = pinnedSnapshot ?? livePointer;
 
-  // Resolve angle dynamically under [Referencial global] / [Referencial local] / [Referencial da camada anterior]
+  // Resolve the same frame for the diagram, measurements and sibling pointers.
   const resolvedFrame = useMemo(
     () => resolvePointerAngleForFrame(activePointer, referenceFrame),
     [activePointer, referenceFrame]
@@ -283,18 +294,23 @@ export const TrigonometryLabEnv: React.FC = () => {
   const frameActivePointer = useMemo(
     () => ({
       ...activePointer,
+      referenceFramePt: resolvedFrame.frameTitlePt,
+      referenceFrameEn: resolvedFrame.frameTitleEn,
       accumulatedRad: resolvedFrame.angleRad,
       principalRad: evaluation.principalRad,
     }),
-    [activePointer, resolvedFrame.angleRad, evaluation.principalRad]
+    [activePointer, resolvedFrame, evaluation.principalRad]
   );
 
   const divisorPairs = useMemo(() => getParesDivisores(activeN), [activeN]);
 
   const setXValue = (val: number) => {
-    const clamped = Math.max(1, Math.min(maxTime, val));
+    const clamped = Math.max(minimumX, Math.min(maxTime, val));
     setXDraft(null);
-    if (synced) {
+    if (clamped < 1) {
+      if (synced) patchTrigLab({ synced: false });
+      setLocalX(clamped);
+    } else if (synced) {
       patchContinuousDynamics({ x: clamped, playing: false });
     } else {
       setLocalX(clamped);
@@ -337,16 +353,11 @@ export const TrigonometryLabEnv: React.FC = () => {
   const handleSourceChange = (nextSource: TrigPointerSource) => {
     setLabAnimating(false);
     setXDraft(null);
-    const supportsFrames =
-      nextSource === "perpendicular_frames" ||
-      nextSource === "continuous_dynamics" ||
-      nextSource === "discrete_dynamics" ||
-      nextSource === "orbital_system" ||
-      nextSource === "vector_path";
+    if (localX < 1) setLocalX(1);
     patchTrigLab({
       source: nextSource,
       layerA: 1,
-      referenceFrame: supportsFrames ? referenceFrame : "global",
+      referenceFrame: supportsUniversalOrigin(nextSource) ? "universal" : "global",
       pinnedSnapshot: null,
     });
   };
@@ -424,35 +435,15 @@ export const TrigonometryLabEnv: React.FC = () => {
       <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-5 py-3.5 space-y-3.5">
         {/* TOP HEADER: Lab Title, Modes, Data Source, Pointer & Real-Time Sync */}
         <header className="rounded-xl border border-[#233044] bg-[#0e1521] p-3.5 space-y-3">
-          {/* Row 1: Title + 4 Lab Modes + Real-time Sync Toolbar (Section 10) */}
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-base font-semibold tracking-tight text-white flex items-center gap-2">
                 <span className="text-cyan-300 font-mono">∿</span>
                 <span>{t("Trigonometria & Spin", "Trigonometry & Spin")}</span>
               </h2>
-              <div
-                className="inline-flex flex-wrap rounded-lg bg-[#080d16] border border-[#233044] p-0.5 text-xs"
-                role="tablist"
-                aria-label={t("Modos do laboratório de trigonometria", "Trigonometry laboratory modes")}
-              >
-                {LAB_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={mode === m.id}
-                    onClick={() => patchTrigLab({ mode: m.id })}
-                    className={`px-2.5 py-1.5 rounded-md cursor-pointer transition font-medium ${
-                      mode === m.id
-                        ? "bg-[#124053] text-[#8cf6ff]"
-                        : "text-slate-400 hover:text-white"
-                    }`}
-                  >
-                    {en ? m.en : m.pt}
-                  </button>
-                ))}
-              </div>
+              {referenceFrame === "universal" && (
+                <span className="font-mono text-xs text-cyan-200">{t("Origem universal", "Universal origin")} · θₐ(0) = 0°</span>
+              )}
             </div>
 
             {/* Section 10: [Sincronizar] [Animar/Pausar] [Fixar ponteiro] [Voltar à origem] */}
@@ -585,7 +576,7 @@ export const TrigonometryLabEnv: React.FC = () => {
               <div className="flex flex-wrap items-center gap-1.5 font-mono">
                 <button
                   type="button"
-                  onClick={() => setXValue(Math.max(1, Math.ceil(activeX) - 1))}
+                  onClick={() => setXValue(Math.ceil(activeX) - 1)}
                   className="px-2 py-1 rounded-md border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
                   aria-label={t("Inteiro anterior", "Previous integer")}
                 >
@@ -596,7 +587,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (xDraft === null) return;
-                    const parsed = parseTime(xDraft);
+                    const parsed = parseTime(xDraft, minimumX);
                     if (parsed !== null) setXValue(parsed);
                   }}
                 >
@@ -609,7 +600,7 @@ export const TrigonometryLabEnv: React.FC = () => {
                       onChange={(e) => setXDraft(e.target.value)}
                       onBlur={() => {
                         if (xDraft !== null) {
-                          const parsed = parseTime(xDraft);
+                          const parsed = parseTime(xDraft, minimumX);
                           if (parsed !== null) setXValue(parsed);
                           else setXDraft(null);
                         }
@@ -778,12 +769,15 @@ export const TrigonometryLabEnv: React.FC = () => {
                 aria-label={t("Referencial de análise", "Analysis reference frame")}
               >
                 <span className="text-slate-400 mr-1">{t("Referencial:", "Frame:")}</span>
-                {REFERENCE_FRAMES.map((rf) => (
+                {REFERENCE_FRAMES.filter(rf => rf.id !== "universal" || supportsUniversalOrigin(source)).map((rf) => (
                   <button
                     key={rf.id}
                     type="button"
                     aria-pressed={referenceFrame === rf.id}
-                    onClick={() => patchTrigLab({ referenceFrame: rf.id })}
+                    onClick={() => {
+                      if (rf.id !== "universal" && localX < 1) setLocalX(1);
+                      patchTrigLab({ referenceFrame: rf.id });
+                    }}
                     className={`px-2.5 py-1 rounded-md border cursor-pointer transition ${
                       referenceFrame === rf.id
                         ? "bg-amber-500/20 border-amber-400/60 text-amber-200 font-semibold"
@@ -801,6 +795,10 @@ export const TrigonometryLabEnv: React.FC = () => {
             </details>
           </div>
 
+          {activeX < 1 && <p className="text-xs text-slate-400">
+            {t("Antes de x = 1, a primeira camada é extrapolada localmente. Sincronização pausada.",
+              "Before x = 1 the first layer is extrapolated locally. Sync paused.")}
+          </p>}
           {pinnedSnapshot && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 border border-amber-500/35 px-3 py-1.5 text-[11px] font-mono text-amber-200">
               <span>
@@ -821,31 +819,6 @@ export const TrigonometryLabEnv: React.FC = () => {
           )}
         </header>
 
-        {/* MODE CONTENT */}
-        {mode === "rotations_spin" ? (
-          <div className="space-y-3.5">
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,0.85fr)_minmax(0,1.25fr)] gap-3.5 items-start">
-              <TrigUnitCircleSvg
-                evaluation={evaluation}
-                pointer={frameActivePointer}
-                allPointers={framePointers}
-                showTriangle={true}
-                showChord={showChord}
-                showSiblingPointers={showSiblings}
-                interactiveDrag={source === "manual"}
-                en={en}
-                onDragAngleDeg={handleDragCircle}
-                onSelectPointer={handleSelectPointer}
-              />
-              <TrigRotationsSpinPanel
-                evaluation={evaluation}
-                pointer={frameActivePointer}
-                en={en}
-              />
-            </div>
-          </div>
-        ) : (
-          /* Main Two-Column Lab Workspace (Unit Circle / Triangle / Pointer Analysis) */
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(340px,1.02fr)_minmax(340px,1.08fr)] gap-3.5 items-start">
             {/* LEFT PANEL: Interactive 1:1 Circle + Right Triangle + Layer Options */}
             <div className="space-y-3">
@@ -853,9 +826,9 @@ export const TrigonometryLabEnv: React.FC = () => {
                 evaluation={evaluation}
                 pointer={frameActivePointer}
                 allPointers={framePointers}
-                showTriangle={mode !== "unit_circle"}
+                showTriangle={showTriangle}
                 showChord={showChord}
-                showSiblingPointers={showSiblings && mode !== "unit_circle"}
+                showSiblingPointers={showSiblings}
                 interactiveDrag={source === "manual"}
                 en={en}
                 onDragAngleDeg={handleDragCircle}
@@ -865,6 +838,11 @@ export const TrigonometryLabEnv: React.FC = () => {
               {/* Compact Visual Toggles + Quick Angle Slider for Manual Mode */}
               <div className="rounded-xl border border-[#233044] bg-[#0e1521] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <div className="flex flex-wrap items-center gap-3 text-slate-300">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" className="accent-cyan-400" checked={showTriangle}
+                      onChange={e => setShowTriangle(e.target.checked)} />
+                    {t("Triângulo", "Triangle")}
+                  </label>
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1179,7 +1157,11 @@ export const TrigonometryLabEnv: React.FC = () => {
               </details>
             </aside>
           </div>
-        )}
+
+        <details open={mode === "rotations_spin"} className="rounded-xl border border-[#233044] bg-[#0e1521] p-3 space-y-3">
+          <summary className="text-cyan-200 cursor-pointer text-xs">{t("Rotações e Spin", "Rotations and Spin")}</summary>
+          <TrigRotationsSpinPanel evaluation={evaluation} pointer={frameActivePointer} en={en} />
+        </details>
 
         {/* Migrated Divisor Pair Metric Triangle Visualizer (from Arithmetic Geometry > Trigonometria) */}
         {source === "divisor_pair" && (

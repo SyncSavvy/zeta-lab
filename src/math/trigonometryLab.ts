@@ -1,3 +1,4 @@
+import { supportsUniversalOrigin } from "./trigOrigin";
 /**
  * Centralized Trigonometric & Angular Pointer Analysis — Pure Mathematical Core
  *
@@ -43,7 +44,7 @@ export type TrigPointerSource =
   | "vector_path"
   | "divisor_pair";
 
-export type TrigReferenceFrame = "global" | "local" | "previous_layer";
+export type TrigReferenceFrame = "universal" | "global" | "local" | "previous_layer";
 
 export interface PerpendicularPointerMeta {
   ownPhaseRad: number;
@@ -1087,7 +1088,7 @@ export function extractPerpendicularPointers(
 
 /**
  * Resolves the active accumulated angle (rad) and frame caption for a pointer
- * under [Referencial global], [Referencial local], or [Referencial da camada anterior].
+ * without changing the original source measurements.
  */
 export function resolvePointerAngleForFrame(
   pointer: TrigPointerSnapshot,
@@ -1097,6 +1098,15 @@ export function resolvePointerAngleForFrame(
   frameTitlePt: string;
   frameTitleEn: string;
 } {
+  // At birth (x = a²), the universal clock has already advanced a quarter-turns.
+  // Shift the unwrapped phase to preserve fractional turns and discrete holds.
+  if (frame === "universal" && supportsUniversalOrigin(pointer.source)) {
+    return {
+      angleRad: pointer.accumulatedRad + pointer.layerA * Math.PI / 2,
+      frameTitlePt: "Origem universal · θₐ(0) = 0° (+X)",
+      frameTitleEn: "Universal origin · θₐ(0) = 0° (+X)",
+    };
+  }
   const pm = pointer.perpendicularMeta;
   if (pm && !pm.isReferenceZero) {
     if (frame === "local") {

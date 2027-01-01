@@ -31,7 +31,7 @@ export const ResearchLabEnv: React.FC = () => {
     viewport,
   } = useObservatory();
 
-  const [catalog, setCatalog] = useState(window.location.hash === "#research");
+  const [catalog, setCatalog] = useState(true);
   const [selectedId, setSelectedId] = useState<string>(experiments[0]?.id ?? "");
   const activeExp = experiments.find((e) => e.id === selectedId) ?? experiments[0] ?? null;
 

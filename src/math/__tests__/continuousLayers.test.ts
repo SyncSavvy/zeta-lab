@@ -3,6 +3,9 @@ import { continuousPhase, parseTime, sampleLayers } from "../continuousLayers";
 import { layerDials } from "../layerRotation";
 
 test("real time expressions and bounds", () => {
+  expect(parseTime("0", 0)).toBe(0);
+  expect(parseTime("0,5", 0)).toBe(.5);
+  expect(parseTime("-1", 0)).toBeNull();
   expect(parseTime("1,5")).toBe(1.5);
   expect(parseTime("√2")).toBe(Math.SQRT2);
   expect(parseTime("2π + sqrt(9)/3")).toBeCloseTo(2 * Math.PI + 1);

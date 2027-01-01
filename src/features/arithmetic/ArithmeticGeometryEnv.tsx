@@ -533,17 +533,17 @@ export const ArithmeticGeometryEnv: React.FC = () => {
             {activeTab === "geometry2d" && (() => {
               const repOptions: { id: GeometryView; label: string; short: string }[] = [
                 { id: "euclidean", label: en ? "Euclidean geometry" : "Geometria euclidiana", short: en ? "Plane & 3D" : "Plano e 3D" },
-                { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
+                { id: "radii", label: en ? "Radii" : "Raios", short: "" },
+                { id: "layers", label: en ? "Arithmetic layers" : "Camadas aritméticas", short: "" },
                 { id: "multiplicative", label: en ? "Multiplicative space Φ(n)" : "Espaço multiplicativo Φ(n)", short: "Espaço Φ(n)" },
+                { id: "hyperbolic", label: en ? "Hyperbolic & log" : "Hiperbólica e logarítmica", short: en ? "Hyperbolas" : "Hipérboles" },
                 { id: "matrices", label: en ? "Arithmetic matrices M[n,p]" : "Matrizes aritméticas M[n,p]", short: en ? "Matrices" : "Matrizes" },
                 { id: "interference", label: en ? "Chord interference (experimental)" : "Interferência das cordas (experimental)", short: en ? "Interference" : "Interferência" },
+                { id: "efficiency", label: en ? "Multiplicative efficiency" : "Eficiência multiplicativa", short: "" },
                 { id: "trigonometric", label: en ? "Unit circle" : "Círculo trigonométrico", short: "Círculo S¹" },
                 { id: "gaussian", label: en ? "Gaussian projection" : "Projeção gaussiana", short: "Gaussiana z²" },
-                { id: "radii", label: en ? "Radii" : "Raios", short: "" },
                 { id: "trapezoids", label: en ? "Multiplicative trapezoids" : "Trapézios multiplicativos", short: "" },
                 { id: "triangles", label: en ? "Symmetric triangles" : "Triângulos simétricos", short: "" },
-                { id: "layers", label: en ? "Arithmetic layers" : "Camadas aritméticas", short: "" },
-                { id: "efficiency", label: en ? "Multiplicative efficiency" : "Eficiência multiplicativa", short: "" },
               ];
 
               const renderRepresentation = (rep: ArithmeticRepresentation) => {
