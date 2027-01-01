@@ -44,6 +44,10 @@ const ModularGeometryEnv = React.lazy(() => import("./features/modular/ModularGe
 
 const PrimeDynamics = React.lazy(() => import("./features/dynamics/PrimeDynamics"));
 
+const MultiplicativeHelicalFieldEnv = React.lazy(
+  () => import("./features/helical/MultiplicativeHelicalFieldEnv")
+);
+
 const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1] }[] = [
   { id: "observatory", icon: "ζ", key: "navObservatory" },
   { id: "arithmetic", icon: "◎", key: "navArithmetic" },
@@ -53,6 +57,7 @@ const NAV_ITEMS: { id: WorkspaceEnv; icon: string; key: Parameters<typeof tr>[1]
   { id: "research", icon: "❖", key: "navResearch" },
   { id: "phases", icon: "φ", key: "navPhases" },
   { id: "modular", icon: "▦", key: "navModular" },
+  { id: "helical", icon: "ℋ", key: "navHelical" },
 ];
 
 const WorkspaceShell: React.FC = () => {
@@ -73,6 +78,7 @@ const WorkspaceShell: React.FC = () => {
       if (section === "#dynamics") setEnv("dynamics");
       if (section === "#research") setEnv("research");
       if (section === "#modular") setEnv("modular");
+      if (section === "#helicoidal" || section === "#helical") setEnv("helical");
       if (section === "#circular") setEnv("circular");
       if (section === "#trigonometria" || section === "#trig") setEnv("trigonometry");
       if (
@@ -209,6 +215,7 @@ const WorkspaceShell: React.FC = () => {
           {env === "dynamics" && <PrimeDynamics />}
           {env === "phases" && <ArithmeticPhaseEnv />}
           {env === "modular" && <ModularGeometryEnv />}
+          {env === "helical" && <MultiplicativeHelicalFieldEnv />}
         </Suspense>
       </main>
 
