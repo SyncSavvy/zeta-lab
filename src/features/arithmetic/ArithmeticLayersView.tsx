@@ -82,6 +82,9 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const integers = subView === "integers";
   const [limit, setLimit] = useState(12);
   const [layerCount, setLayerCount] = useState(12);
+  const [reference, setReference] = useState<"layer" | "zero" | "custom">("layer");
+  const [initialAngle, setInitialAngle] = useState("0");
+  const origin = reference === "layer" ? null : reference === "zero" ? 0 : Number(initialAngle) % 360 || 0;
   const [integerCell, setIntegerCell] = useState({ n: 0, a: 1 });
   const [focusRequest, setFocusRequest] = useState(0);
 
@@ -133,7 +136,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const arc = displayMode === "arc";
   const mode = displayMode in rotations ? displayMode as RotationMode : null;
   const logMode = displayMode === "logRatio";
-  const formula = integers ? integerLayerFormula(displayMode) : logMode ? "u = ln(b/a) · θ = tu" : mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
+  const formula = integers ? integerLayerFormula(displayMode, origin) : logMode ? "u = ln(b/a) · θ = tu" : mode ? rotations[mode] : arc ? "L_a(n) = (n/a − a)π/2" : "D_a(n) = (n/a − a)√2";
   const [density, setDensity] = useState<CellDensity>("normal");
   const [zoomX, setZoomX] = useState(1);
   const [zoomY, setZoomY] = useState(1);
@@ -585,14 +588,14 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   const readCell = integers ? evaluateIntegerLayerCell : evaluateLayerCell;
   const formatCell = (cell: ReturnType<typeof readCell>) => "turns" in cell
-    ? formatIntegerLayerCell(cell, displayMode, en)
+    ? formatIntegerLayerCell(cell, displayMode, en, origin)
     : formatLayerCellValue(cell, displayMode, en);
 
   // CSV export
   const handleExportCsv = () => {
     // Cap CSV range safely if user asks for huge range, warn or export current up to 2000 rows cleanly
     const csvEnd = integers ? endN : Math.min(endN, startN + 1999);
-    const csv = integers ? buildIntegerLayersCsv(limit, maxLayer, displayMode, en)
+    const csv = integers ? buildIntegerLayersCsv(limit, maxLayer, displayMode, en, origin)
       : buildArithmeticLayersCsv(startN, csvEnd, Math.min(maxLayer, 60), displayMode, en);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -681,6 +684,12 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       ctx.fillStyle = integers && n === 0 ? "#58e2eb" : !hideClassification && colSum?.isPerfectSquare ? "#fbbf24" : "#ffffff";
       ctx.font = "700 11.5px JetBrains Mono, monospace";
       ctx.fillText(String(n), cx + cellW / 2, yNat + 21);
+      if (integers && isPrime(Math.abs(n))) {
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(cx + cellW - 5, yNat + 5, 3, 0, 2 * Math.PI);
+        ctx.fill();
+      }
     });
 
     // Body rows a >= 2
@@ -1260,9 +1269,26 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
           </div>
 
           {integers ? (
-            <span className="text-slate-400">
+            <div className="flex flex-wrap items-center gap-2 text-slate-300">
+              <label className="inline-flex items-center gap-2">
+                {t("Referencial angular", "Angular reference")}
+                <select className="bg-slate-950 border border-slate-700 rounded px-2 py-1"
+                  value={reference} onChange={e => setReference(e.target.value as typeof reference)}>
+                  <option value="layer">{t("Original · por camada", "Original · per layer")}</option>
+                  <option value="zero">{t("Origem universal · 0° (+1)", "Universal origin · 0° (+1)")}</option>
+                  <option value="custom">{t("Personalizado", "Custom")}</option>
+                </select>
+              </label>
+              {reference === "custom" && <label>
+                θ(0) = <input type="number" step="any" value={initialAngle}
+                  className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1"
+                  onChange={e => setInitialAngle(e.target.value)} />°
+              </label>}
+              <span className="text-rose-300">● {t("|n| primo", "Prime |n|")}</span>
+              <span className="text-slate-400">
               {t("A seleção em ℤ é independente do n global.", "Selection in ℤ is independent of the global n.")}
-            </span>
+              </span>
+            </div>
           ) : (
           <div className="flex flex-wrap items-center gap-2.5 text-slate-300">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -1611,7 +1637,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                         const isColSel = selectedColumn === n;
                         const isHoverCol = hovered?.n === n;
                         const showSquare = !hideClassification && colSum?.isPerfectSquare;
-                        const showPrime = !hideClassification && colSum?.isPrime;
+                        const showPrime = integers ? isPrime(Math.abs(n)) : !hideClassification && colSum?.isPrime;
                         const noInternalPat =
                           patternMode === "no_internal" &&
                           colSum &&
@@ -1656,14 +1682,15 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                             title={
                               colSum
                                 ? `n=${n} · τ=${colSum.tau} · ${colSum.occupiedCount} ${t("camadas", "layers")}`
-                                : `n=${n}`
+                                : `n=${n}${showPrime ? " · " + t("|n| primo", "Prime |n|") : ""}`
                             }
                           >
                             <span>{n}</span>
                             {showPrime && (
                               <span
                                 className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
-                                aria-label={t("Primo", "Prime")}
+                                style={integers ? { position: "absolute", top: 2, right: 2 } : undefined}
+                                aria-label={n < 0 ? t("|n| primo", "Prime |n|") : t("Primo", "Prime")}
                               />
                             )}
                           </button>
@@ -1846,7 +1873,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
           {/* Right Side Inspector */}
           {integers ? (
-            <IntegerLayersInspector {...integerCell} en={en} go={goToInteger} />
+            <IntegerLayersInspector origin={origin} {...integerCell} en={en} go={goToInteger} />
           ) : (
           <ArithmeticLayersInspector
             mode={mode}

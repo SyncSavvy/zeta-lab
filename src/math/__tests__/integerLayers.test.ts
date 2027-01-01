@@ -74,3 +74,15 @@ describe("Extended table over ℤ", () => {
     expect(buildIntegerLayersCsv(1, 2, "decimal", false)).toContain("0,-1.414214,-2.828427");
   });
 });
+
+it("aligns zero across layers and preserves the signed quarter turn and distances", () => {
+  for (let a = 1; a <= 12; a++) {
+    const zero = evaluateIntegerLayerCell(0, a);
+    expect(formatIntegerLayerCell(zero, "complex", false, 0)).toBe("1");
+    expect(formatIntegerLayerCell(zero, "degrees", false, 45)).toBe("45°");
+    expect(formatIntegerLayerCell(zero, "radical", false, 45)).toBe(zero.exactLabel);
+    expect(formatIntegerLayerCell(evaluateIntegerLayerCell(-a, a), "complex", false, 0)).toBe("−i");
+    expect(formatIntegerLayerCell(evaluateIntegerLayerCell(a, a), "arc", false, 0)).toBe("π/2");
+  }
+  expect(buildIntegerLayersCsv(1, 2, "complex", false, 0)).toContain("0,1,1");
+});
