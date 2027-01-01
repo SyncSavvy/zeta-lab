@@ -4,6 +4,7 @@ import { INTEGER_LIMIT, evaluateIntegerLayerCell, formatIntegerLayerCell } from 
 import { formatKRoot2 } from "../../math/symmetricChords";
 
 interface IntegerLayersInspectorProps {
+  hideClassification?: boolean;
   origin?: number | null;
   n: number;
   a: number;
@@ -11,7 +12,7 @@ interface IntegerLayersInspectorProps {
   go: (n: number, a: number) => void;
 }
 
-export function IntegerLayersInspector({ n, a, en, go, origin = null }: IntegerLayersInspectorProps) {
+export function IntegerLayersInspector({ n, a, en, go, hideClassification = false, origin = null }: IntegerLayersInspectorProps) {
   const cell = evaluateIntegerLayerCell(n, a);
   const t = (pt: string, eng: string) => en ? eng : pt;
   const square = a * a;
@@ -30,7 +31,7 @@ export function IntegerLayersInspector({ n, a, en, go, origin = null }: IntegerL
         <span className="font-semibold text-slate-100 text-[13px]">{t("Célula em ℤ", "Cell in ℤ")}</span>
         <span className="font-mono font-semibold" style={{ color: getLayerColor(a) }}>n = {n} · a = {a}</span>
       </div>
-      {isPrime(Math.abs(n)) && (
+      {!hideClassification && isPrime(Math.abs(n)) && (
         <div className="text-rose-300 font-semibold">
           ● {Math.abs(n)} {t("é primo", "is prime")} · {t("Divisores positivos", "Positive divisors")} 1 {t("e", "and")} {Math.abs(n)}
         </div>

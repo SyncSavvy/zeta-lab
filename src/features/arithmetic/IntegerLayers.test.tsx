@@ -15,8 +15,10 @@ it("opens the signed grid beside the existing views and never selects a global z
   expect(html).toContain("Ondas &amp; Periodicidade");
   expect(html).toContain("Tabela estendida em ℤ");
   expect(html).toContain("n ∈ ℤ");
+  for (const control of ["Ocultar primos", "Ocultar classificação", "Sincronizar n", "Explorar padrões", "Mostrar pares invertidos"])
+    expect(html).toContain(control);
   expect(html).toContain("n=-4, a=2, D=0");
-  expect(html).toContain("n=-3, a=2, vazia");
+  expect(html).toContain("n=-3, a=2, antes do nascimento");
   expect(html).toContain("n=4, a=2, D=0");
   for (let a = 1; a <= 12; a++) {
     expect(html).toContain(`n=0, a=${a}, D=−${a === 1 ? "" : a}√2`);

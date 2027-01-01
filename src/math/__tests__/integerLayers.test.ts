@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateLayerCell, type LayerDisplayMode } from "../arithmeticLayers";
-import { buildIntegerLayersCsv, evaluateIntegerLayerCell, formatIntegerLayerCell } from "../integerLayers";
+import { integerTableCell, buildIntegerLayersCsv, evaluateIntegerLayerCell, formatIntegerLayerCell } from "../integerLayers";
 
 const label = (n: number, a: number, mode: LayerDisplayMode = "radical") =>
   formatIntegerLayerCell(evaluateIntegerLayerCell(n, a), mode, false);
@@ -85,4 +85,23 @@ it("aligns zero across layers and preserves the signed quarter turn and distance
     expect(formatIntegerLayerCell(evaluateIntegerLayerCell(a, a), "arc", false, 0)).toBe("π/2");
   }
   expect(buildIntegerLayersCsv(1, 2, "complex", false, 0)).toContain("0,1,1");
+});
+
+it("uses the natural cells by default and keeps both signs and zero reachable", () => {
+  for (let a=1; a<=12; a++) {
+    for (let n=1; n<=100; n++) {
+      const natural = evaluateLayerCell(n,a);
+      expect(integerTableCell(n,a,false,null)).toEqual(natural);
+      expect(integerTableCell(-n,a,false,null).state).toEqual(natural.state);
+    }
+    expect(integerTableCell(0,a,false,null).k).toBe(-a);
+  }
+  expect(integerTableCell(60,10,true,null).k).toBe(-4);
+  expect(integerTableCell(-60,10,true,null).b).toBe(-6);
+  expect(integerTableCell(60,6,false,0)).toHaveProperty("turns");
+});
+
+it("exports the same pre-birth mask and prime filter as the signed view", () => {
+  const csv = buildIntegerLayersCsv(4,3,"radical",false,null,false,n=>Math.abs(n)!==3);
+  expect(csv.split("\n")).toEqual(["n,layer_1,layer_2,layer_3","-4,3√2,0,","-2,√2,,","-1,0,,","0,−√2,−2√2,−3√2","1,0,,","2,√2,,","4,3√2,0,"]);
 });

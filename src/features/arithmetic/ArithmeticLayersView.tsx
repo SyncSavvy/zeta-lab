@@ -14,7 +14,7 @@ import {
   type LayerDisplayMode,
 } from "../../math/arithmeticLayers";
 import {
-  INTEGER_LIMIT, INTEGER_LAYERS, buildIntegerLayersCsv, evaluateIntegerLayerCell, formatIntegerLayerCell, integerLayerFormula,
+  INTEGER_LIMIT, INTEGER_LAYERS, buildIntegerLayersCsv, integerTableCell, formatIntegerLayerCell, integerLayerFormula,
 } from "../../math/integerLayers";
 import { IntegerLayersInspector } from "./IntegerLayersInspector";
 import { isPrime } from "../../math/engine";
@@ -76,7 +76,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 }) => {
   const t = (pt: string, eng: string) => (en ? eng : pt);
 
-  // ℤ has its own selection and bounds. The rest of the lab only accepts naturals.
+  // The global selection is positive. Keep the sign and zero local to ℤ.
   const [subView, setSubView] = useState<SubViewMode>(() => {
     const path = new URLSearchParams(window.location.hash.split("?")[1]).get("path");
     return path === "pendulum" || path === "integers" ? path : "table";
@@ -85,6 +85,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const integers = subView === "integers";
   const [limit, setLimit] = useState(12);
   const [layerCount, setLayerCount] = useState(12);
+  const [inverted, setInverted] = useState(false);
   const [reference, setReference] = useState<"layer" | "zero" | "custom">("layer");
   const [initialAngle, setInitialAngle] = useState("0");
   const origin = reference === "layer" ? null : reference === "zero" ? 0 : Number(initialAngle) % 360 || 0;
@@ -109,10 +110,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     const param = new URLSearchParams(window.location.hash.split("?")[1]).get("mode");
     return DISPLAY_MODES.find(m => m.id === param)?.id ?? "radical";
   };
-  const [naturalMode, setNaturalMode] = useState<LayerDisplayMode>(() => integers ? "radical" : modeFromLink());
-  const [integerMode, setIntegerMode] = useState<LayerDisplayMode>(() => integers ? modeFromLink() : "radical");
-  const displayMode = integers ? integerMode : naturalMode;
-  const setDisplayMode = integers ? setIntegerMode : setNaturalMode;
+  const [displayMode, setDisplayMode] = useState<LayerDisplayMode>(modeFromLink);
   useEffect(() => {
     const openLink = () => {
       const [section, query] = window.location.hash.split("?");
@@ -120,10 +118,10 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       const path = new URLSearchParams(query).get("path");
       if (path === "pendulum") setSubView("pendulum");
       else if (path === "integers") {
-        setIntegerMode(modeFromLink());
+        setDisplayMode(modeFromLink());
         setSubView("integers");
       } else if (integers || pendulum) {
-        setNaturalMode(modeFromLink());
+        setDisplayMode(modeFromLink());
         setNaturalPath(path === "natural");
         setContinuous(path === "continuous");
         setSubView("table");
@@ -148,30 +146,26 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   // Blind exploration / classification & prime toggles
   const [hideClassification, setHideClassification] = useState(false);
-  const [hideNaturalPrimes, setHidePrimes] = useState(false);
-  const hidePrimes = !integers && hideNaturalPrimes;
+  const [hidePrimes, setHidePrimes] = useState(false);
   const [syncGlobal, setSyncGlobal] = useState(true);
 
   // Interactive selection & hover
   const [naturalCell, setSelectedCell] = useState<{ n: number; a: number } | null>({
-    n: 12,
-    a: 2,
+    n: globalN,
+    a: initialLayer,
   });
-  const [naturalColumn, setSelectedColumn] = useState<number | null>(12);
-  const [naturalLayer, setSelectedLayer] = useState<number | null>(2);
+  const [naturalColumn, setSelectedColumn] = useState<number | null>(globalN);
+  const [naturalLayer, setSelectedLayer] = useState<number | null>(initialLayer);
   const selectedCell = integers ? integerCell : naturalCell;
   const selectedColumn = integers ? integerCell.n : naturalColumn;
   const selectedLayer = integers ? integerCell.a : naturalLayer;
-  const naturalPin = useState<number | null>(null);
-  const integerPin = useState<number | null>(null);
-  const [pinnedLayer, setPinnedLayer] = integers ? integerPin : naturalPin;
+  const [pinnedLayer, setPinnedLayer] = useState<number | null>(null);
   const [hovered, setHovered] = useState<{ n: number; a: number } | null>(null);
   const [jumpInput, setJumpInput] = useState("");
 
   // Pattern Explorer state
   const [patternsOpen, setPatternsOpen] = useState(false);
-  const [naturalPattern, setPatternMode] = useState<PatternHighlight>("none");
-  const patternMode = integers ? "none" : naturalPattern;
+  const [patternMode, setPatternMode] = useState<PatternHighlight>("none");
   const [constantK, setConstantK] = useState(1);
   const [showKCurves, setShowKCurves] = useState(true);
   const [simLayers, setSimLayers] = useState<number[]>([2, 3]);
@@ -228,7 +222,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     if (!hidePrimes) return null; // Fast O(1) arithmetic indexing: startN + colIndex
     const arr: number[] = [];
     for (let n = startN; n <= endN; n++) {
-      if (!isPrime(n)) arr.push(n);
+      if (!isPrime(Math.abs(n))) arr.push(n);
     }
     return arr;
   }, [startN, endN, hidePrimes]);
@@ -295,10 +289,9 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   // Cache column summaries ONLY for the currently visible columns (<= ~40 columns at a time!)
   const visibleSummaries = useMemo(() => {
     const map = new Map<number, ArithmeticColumnSummary>();
-    if (integers) return map;
     for (const ci of visibleColIndices) {
       const n = colToN(ci);
-      if (n !== undefined) map.set(n, getColumnSummary(n));
+      if (n !== undefined && n !== 0) map.set(n, getColumnSummary(Math.abs(n)));
     }
     return map;
   }, [visibleColIndices, colToN, integers]);
@@ -306,8 +299,9 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   // Constant-k family cells in range (for pattern highlighting + SVG curve overlay)
   const constantKCells = useMemo(() => {
     if (patternMode !== "constant_k") return [];
-    return getConstantKCells(constantK, startN, endN, maxLayer);
-  }, [patternMode, constantK, startN, endN, maxLayer]);
+    const positive = getConstantKCells(constantK, startN, endN, maxLayer);
+    return integers ? [...positive.map(c => ({ ...c, n: -c.n, b: -c.b })), ...positive] : positive;
+  }, [patternMode, constantK, startN, endN, maxLayer, integers]);
 
   const constantKKeySet = useMemo(() => {
     const set = new Set<string>();
@@ -321,6 +315,11 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     const map = new Map<number, { first: number; last: number }>();
     const layersToCheck = [1, ...visibleLayers];
     for (const a of layersToCheck) {
+      if (integers) {
+        const last = !inverted && endN < a*a ? 0 : Math.floor(endN / a) * a;
+        map.set(a, {first: -last, last});
+        continue;
+      }
       const birth = a * a;
       if (endN < birth) continue;
       const first = startN <= birth ? birth : birth + Math.ceil((startN - birth) / a) * a;
@@ -330,41 +329,60 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       }
     }
     return map;
-  }, [patternMode, visibleLayers, startN, endN]);
+  }, [patternMode, visibleLayers, startN, endN, integers, inverted]);
 
-  // Jumps and zoom changes center the chosen integer in the non-sticky area.
-  // Ordinary cell clicks leave the viewport where the user put it.
-  const goToInteger = (n: number, a = integerCell.a) => {
-    if (!Number.isInteger(n) || Math.abs(n) > INTEGER_LIMIT) return;
-    setLimit((old) => Math.max(old, Math.abs(n)));
+  const prevGlobalRef = useRef(globalN);
+  const updateGlobal = (n: number, a: number) => {
+    if (n === 0) return;
+    prevGlobalRef.current = Math.abs(n);
+    onSelectGlobalN(Math.abs(n), a);
+  };
+
+  // Keep a positive counterpart even when the user explores the left half.
+  // Zero has no counterpart, so it never overwrites the natural selection.
+  const selectInteger = (n: number, a: number, notify = true) => {
     setIntegerCell({ n, a });
-    setFocusRequest((id) => id + 1);
+    if (n === 0) return;
+    const magnitude = Math.abs(n);
+    setSelectedColumn(magnitude);
+    const counterpart = inverted && a * a > magnitude && magnitude % a === 0 ? magnitude / a : a;
+    setSelectedCell({ n: magnitude, a: counterpart });
+    setSelectedLayer(counterpart);
+    if (notify && syncGlobal) updateGlobal(n, counterpart);
+  };
+  const goToInteger = (n: number, a = 1, notify = true) => {
+    if (!Number.isInteger(n) || Math.abs(n) > INTEGER_LIMIT) return;
+    const radius = Math.max(limit, Math.abs(n));
+    if (hidePrimes && isPrime(Math.abs(n))) setHidePrimes(false);
+    setLimit(radius);
+    setLayerCount(old => Math.max(old, a, radius > limit ? getMaxLayerForRange(radius) : 1));
+    selectInteger(n, a, notify);
+    setFocusRequest(id => id + 1);
   };
   const resizeIntegers = (radius: number, layers: number) => {
     setLimit(radius);
     setLayerCount(layers);
     if (pinnedLayer !== null && pinnedLayer > layers) setPinnedLayer(null);
-    goToInteger(0, Math.min(integerCell.a, layers));
+    const n = Math.abs(integerCell.n) <= radius ? integerCell.n : 0;
+    selectInteger(n, Math.min(integerCell.a, layers), false);
+    setFocusRequest(id => id + 1);
   };
-  const naturalScroll = useRef({ left: 0, top: 0 });
-  const wasInteger = useRef(false);
+  // Use the filtered column index for both tables. A raw n offset is wrong
+  // whenever primes on either side of zero have been removed.
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (integers && el) {
-      if (!wasInteger.current) naturalScroll.current = scrollPos;
-      const { n, a } = integerCell;
-      el.scrollLeft = (limit + n + 0.5) * cellW - (el.clientWidth - LEFT_COL_W) / 2;
-      el.scrollTop = Math.max(0, (a - 1.5) * cellH - (el.clientHeight - stickyHeaderH) / 2);
-      setScrollPos({ left: el.scrollLeft, top: el.scrollTop });
-    } else if (wasInteger.current) {
-      if (el) {
-        el.scrollLeft = naturalScroll.current.left;
-        el.scrollTop = naturalScroll.current.top;
-      }
-      setScrollPos(naturalScroll.current);
+    if (!el || !selectedCell) return;
+    const { n, a } = selectedCell;
+    let index = nToColIndex(n);
+    if (index < 0 && hidePrimes && isPrime(Math.abs(n))) {
+      index = nToColIndex(n + 1);
+      if (index < 0) index = nToColIndex(n - 1);
     }
-    wasInteger.current = integers;
-  }, [integers, focusRequest, limit, cellW, cellH, viewport.w, fullscreen]);
+    if (index < 0) return;
+    el.scrollLeft = (index + 0.5) * cellW - (el.clientWidth - LEFT_COL_W) / 2;
+    el.scrollTop = Math.max(0, (a - 1.5) * cellH - (el.clientHeight - stickyHeaderH) / 2);
+    setScrollPos({ left: el.scrollLeft, top: el.scrollTop });
+  }, [subView, focusRequest, nToColIndex, cellW, cellH, viewport.w, fullscreen]);
 
   // Apply range preset
   const applyPreset = (preset: RangePreset) => {
@@ -397,8 +415,6 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       setScrollPos({ left: 0, top: 0 });
     }
   };
-
-  const prevGlobalRef = useRef(globalN);
 
   // Smooth jump to natural number n (auto-expanding range if necessary)
   const jumpToNatural = useCallback(
@@ -448,56 +464,62 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         setSelectedLayer(targetLayer);
       } else {
         setSelectedCell({ n: safe, a: 1 });
+        setSelectedLayer(1);
       }
       if (syncGlobal && notify) {
         prevGlobalRef.current = safe;
         onSelectGlobalN(safe, targetLayer);
       }
 
-      requestAnimationFrame(() => {
-        const el = scrollRef.current;
-        if (!el) return;
-        const colIdx = safe - nextStart;
-        const targetLeft = Math.max(0, colIdx * cellW - (el.clientWidth - LEFT_COL_W) / 2 + cellW / 2);
-        el.scrollLeft = targetLeft;
-        if (targetLayer !== undefined && targetLayer >= 2) {
-          const rowIdx = targetLayer - 2;
-          const targetTop = Math.max(0, rowIdx * cellH - (el.clientHeight - stickyHeaderH) / 2 + cellH / 2);
-          el.scrollTop = targetTop;
-        }
-        setScrollPos({ left: el.scrollLeft, top: el.scrollTop });
-      });
+      setFocusRequest(id => id + 1);
     },
-    [startN, endN, hidePrimes, syncGlobal, onSelectGlobalN, cellW, cellH, stickyHeaderH]
+    [startN, endN, hidePrimes, syncGlobal, onSelectGlobalN]
   );
 
-  // A link directly into ℤ must not scroll to the global natural on mount.
-  const naturalInitialized = useRef(false);
-  useEffect(() => {
-    if (integers || naturalInitialized.current) return;
-    naturalInitialized.current = true;
-    if (globalN <= 100_000) jumpToNatural(globalN, initialLayer, false);
-  }, [integers]);
-
-  // Sync incoming globalN changes when syncGlobal is active
-  useEffect(() => {
-    if (globalN !== prevGlobalRef.current) {
-      prevGlobalRef.current = globalN;
-      if (syncGlobal) {
-        setSelectedColumn(globalN);
-        setSelectedCell({ n: globalN, a: 1 });
-        if (!integers && globalN >= startN && globalN <= endN && scrollRef.current) {
-          const ci = nToColIndex(globalN);
-          if (ci >= 0) {
-            const el = scrollRef.current;
-            const targetLeft = Math.max(0, ci * cellW - (el.clientWidth - LEFT_COL_W) / 2 + cellW / 2);
-            el.scrollLeft = targetLeft;
-            setScrollPos((p) => ({ ...p, left: targetLeft }));
-          }
-        }
+  // Transfer the range, layer and selected number on a view change. Local
+  // navigation still works across tabs with global synchronization disabled.
+  const previousView = useRef<SubViewMode | null>(null);
+  // Preserve a zero or reversed pair across a round trip, unless a new
+  // natural selection has replaced the exact cell we left behind.
+  const lastCounterpart = useRef<typeof naturalCell>(null);
+  useLayoutEffect(() => {
+    const previous = previousView.current;
+    previousView.current = subView;
+    if (previous === subView) return;
+    if (integers) {
+      const n = previous === null ? globalN : naturalColumn ?? globalN;
+      const restore = previous !== null && lastCounterpart.current === naturalCell;
+      const a = restore ? integerCell.a : Math.min(INTEGER_LAYERS, naturalLayer ?? 1);
+      const radius = Math.min(INTEGER_LIMIT, n <= naturalEnd ? naturalEnd
+        : [30, 100, 500, 1000, 10000].find(cap => n <= cap) ?? n);
+      setLimit(radius);
+      const layers = radius === limit ? layerCount : getMaxLayerForRange(radius);
+      setLayerCount(Math.max(layers, a, pinnedLayer ?? 1));
+      const signed = restore ? integerCell.n : n;
+      selectInteger(n <= INTEGER_LIMIT ? signed : 0, a, false);
+    } else if (previous === "integers") {
+      lastCounterpart.current = naturalCell;
+      const n = naturalColumn ?? globalN;
+      const end = Math.max(limit, Math.min(INTEGER_LIMIT, n));
+      if (end !== naturalEnd || n < naturalStart) {
+        setStartN(1);
+        setEndN(end);
+        setCustomStart("1");
+        setCustomEnd(String(end));
+        setRangePreset(([30,100,500,1000,10000].includes(end) ? String(end) : "custom") as RangePreset);
       }
+    } else if (previous === null && globalN <= 100_000) {
+      jumpToNatural(globalN, initialLayer, false);
     }
-  }, [globalN, syncGlobal, startN, endN, nToColIndex, cellW]);
+  }, [subView]);
+
+  useEffect(() => {
+    if (globalN === prevGlobalRef.current) return;
+    prevGlobalRef.current = globalN;
+    if (!syncGlobal || globalN > INTEGER_LIMIT) return;
+    if (integers) goToInteger(globalN, initialLayer ?? 1, false);
+    else jumpToNatural(globalN, initialLayer, false);
+  }, [globalN, syncGlobal, integers, initialLayer]);
 
   // Scroll listener (rAF throttled)
   const handleScroll = () => {
@@ -563,7 +585,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   // Cell click handler
   const onCellClick = (n: number, a: number) => {
     if (suppressNextClickRef.current) return;
-    if (integers) return setIntegerCell({ n, a });
+    if (integers) return selectInteger(n, a);
     setSelectedCell({ n, a });
     setSelectedColumn(n);
     setSelectedLayer(a);
@@ -575,7 +597,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   const onColumnHeaderClick = (n: number) => {
     if (suppressNextClickRef.current) return;
-    if (integers) return setIntegerCell({ n, a: integerCell.a });
+    if (integers) return selectInteger(n, 1);
+    setSelectedLayer(1);
     setSelectedColumn(n);
     setSelectedCell({ n, a: 1 });
     if (syncGlobal) {
@@ -586,11 +609,14 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
 
   const onLayerHeaderClick = (a: number) => {
     if (suppressNextClickRef.current) return;
-    if (integers) return setIntegerCell({ n: integerCell.n, a });
+    if (integers) return selectInteger(integerCell.n, a);
     setSelectedLayer(a);
+    if (naturalColumn !== null) setSelectedCell({n: naturalColumn, a});
   };
 
-  const readCell = integers ? evaluateIntegerLayerCell : evaluateLayerCell;
+  const readCell = (n: number, a: number) => integers
+    ? integerTableCell(n, a, inverted, origin)
+    : evaluateLayerCell(n, a);
   const formatCell = (cell: ReturnType<typeof readCell>) => "turns" in cell
     ? formatIntegerLayerCell(cell, displayMode, en, origin)
     : formatLayerCellValue(cell, displayMode, en);
@@ -599,7 +625,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   const handleExportCsv = () => {
     // Cap CSV range safely if user asks for huge range, warn or export current up to 2000 rows cleanly
     const csvEnd = integers ? endN : Math.min(endN, startN + 1999);
-    const csv = integers ? buildIntegerLayersCsv(limit, maxLayer, displayMode, en, origin)
+    const csv = integers ? buildIntegerLayersCsv(limit, maxLayer, displayMode, en, origin, inverted, hidePrimes ? n => !isPrime(Math.abs(n)) : undefined)
       : buildArithmeticLayersCsv(startN, csvEnd, Math.min(maxLayer, 60), displayMode, en);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -667,7 +693,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       const n = colToN(ci);
       const cx = x0 + LEFT_COL_W + idx * cellW;
       const topCell = readCell(n, 1);
-      const colSum = integers ? undefined : getColumnSummary(n);
+      const colSum = n === 0 ? undefined : getColumnSummary(Math.abs(n));
 
       if (integers && n === 0) {
         ctx.fillStyle = "#124053";
@@ -688,7 +714,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       ctx.fillStyle = integers && n === 0 ? "#58e2eb" : !hideClassification && colSum?.isPerfectSquare ? "#fbbf24" : "#ffffff";
       ctx.font = "700 11.5px JetBrains Mono, monospace";
       ctx.fillText(String(n), cx + cellW / 2, yNat + 21);
-      if (integers && isPrime(Math.abs(n))) {
+      if (!hideClassification && colSum?.isPrime) {
         ctx.fillStyle = "#fb7185";
         ctx.beginPath();
         ctx.arc(cx + cellW - 5, yNat + 5, 3, 0, 2 * Math.PI);
@@ -772,8 +798,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
       case "high_occupancy":
         return colSum && colSum.occupiedCount >= 4 ? "strong" : "none";
       case "simultaneous":
-        if (simLayers.length < 2 || !colSum) return "none";
-        return simLayers.every((la) => n >= la * la && n % la === 0) &&
+        if (simLayers.length < 2 || (!integers && !colSum)) return "none";
+        return simLayers.every((la) => ((integers && (inverted || n === 0)) || Math.abs(n) >= la * la) && n % la === 0) &&
           (a === 1 || simLayers.includes(a))
           ? "strong"
           : "none";
@@ -791,7 +817,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
   };
 
   // Max k in current range for heatmap scaling
-  const maxLogK = Math.log1p(Math.max(integers ? maxLayer : 1, endN - 1));
+  const maxLogK = Math.log1p(Math.max(integers && inverted ? maxLayer : 1, endN - 1));
 
   // Render a single table body cell (shared by pinned row and virtualized body rows)
   const renderLayerCell = (n: number, a: number, colIndex: number, rowTopPx: number | null) => {
@@ -908,7 +934,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             ? `n=${n} · a=${a} · ${cell.pairLabel} · ${measurement}`
             : cell.state === "empty"
             ? `n=${n} · a=${a} · ${n} mod ${a} = ${cell.remainder} (${t("vazia", "empty")})`
-            : `n=${n} < ${a}²=${cell.birthN} (${t("pré-nascimento", "before birth")})`
+            : `${integers ? `|n|=${Math.abs(n)}` : `n=${n}`} < ${a}²=${cell.birthN} (${t("pré-nascimento", "before birth")})`
         }
       >
         {cell.state === "before_birth" ? (
@@ -964,7 +990,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
     }
     if (bodyPts.length < 2) return null;
     const dPath = bodyPts
-      .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+      .map((p, i) => `${i === 0 || Math.sign(bodyPts[i-1].n) !== Math.sign(p.n) ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
       .join(" ");
     return { originX, originY, overlayW, overlayH, pts: bodyPts, dPath };
   }, [
@@ -994,6 +1020,29 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         : [...prev, a].sort((x, y) => x - y)
     );
   };
+
+  // Natural-only diagrams and the chord identity use the canonical pair of |n|.
+  // The signed inspector always retains the original cell and its actual phase.
+  const magnitude = Math.abs(selectedColumn ?? startN);
+  const mirrored = integers && integerCell.n < 0;
+  const beforeSquare = integers && magnitude > 0 && integerCell.a ** 2 > magnitude;
+  const reversed = beforeSquare && inverted;
+  const canonicalA = reversed && magnitude % integerCell.a === 0 ? magnitude / integerCell.a : integerCell.a;
+  const inspectNatural = integers ? { n: magnitude, a: canonicalA } : selectedCell;
+  const navigate = integers
+    ? (target: number, a?: number) => goToInteger(mirrored ? -target : target, a)
+    : jumpToNatural;
+  const signedFirst = integers && (magnitude === 0 || mirrored || reversed || origin !== null);
+  const signedDetails = beforeSquare && !inverted
+    ? <div className="text-xs text-slate-400 p-3 rounded-lg border border-slate-700">
+        n = {integerCell.n} · a = {integerCell.a} · {t("Pré-nascimento", "Before birth")} (|n| &lt; a²)
+        <button type="button" className="block mt-2 text-cyan-300 cursor-pointer"
+          onClick={() => goToInteger((mirrored ? -1 : 1) * integerCell.a ** 2, integerCell.a)}>
+          {t("Ir para", "Go to")} {(mirrored ? -1 : 1) * integerCell.a ** 2}
+        </button>
+      </div>
+    : integers && <IntegerLayersInspector origin={origin} {...integerCell}
+    hideClassification={hideClassification} en={en} go={goToInteger} />;
 
   return (
     <section
@@ -1079,10 +1128,10 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono pt-1 border-t border-slate-800/70">
           {integers ? (
             <>
-              <span className="text-slate-400">{t("Intervalo", "Range")}</span>
-              {[4, 12, 30, 100, 500].map((radius) => (
+              <span className="text-slate-400">{t("Intervalo:", "Range:")}</span>
+              {[4, 12, 30, 100, 500, 1000, 10000].map((radius) => (
                 <button key={radius} type="button" aria-pressed={limit === radius}
-                  onClick={() => resizeIntegers(radius, layerCount)}
+                  onClick={() => resizeIntegers(radius, getMaxLayerForRange(radius))}
                   className={`px-2 py-0.5 rounded border cursor-pointer transition ${limit === radius
                     ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
                     : "bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white"}`}>
@@ -1105,7 +1154,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </label>
                 <button type="submit" className="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 cursor-pointer">OK</button>
               </form>
-              <button type="button" onClick={() => goToInteger(0)}
+              <button type="button" onClick={() => goToInteger(0, integerCell.a)}
                 className="px-2 py-0.5 rounded border border-cyan-500/40 text-cyan-200 hover:bg-cyan-500/20 cursor-pointer">
                 {t("Centralizar zero", "Center zero")}
               </button>
@@ -1276,8 +1325,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
             ))}
           </div>
 
-          {integers ? (
-            <div className="flex flex-wrap items-center gap-2 text-slate-300">
+          {integers && (
+            <div className="order-last flex flex-wrap items-center gap-2 text-slate-300">
               <label className="inline-flex items-center gap-2">
                 {t("Referencial angular", "Angular reference")}
                 <select className="bg-slate-950 border border-slate-700 rounded px-2 py-1"
@@ -1292,12 +1341,20 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                   className="w-20 bg-slate-950 border border-slate-700 rounded px-2 py-1"
                   onChange={e => setInitialAngle(e.target.value)} />°
               </label>}
-              <span className="text-rose-300">● {t("|n| primo", "Prime |n|")}</span>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={inverted} className="accent-cyan-400"
+                  onChange={e => {
+                    setInverted(e.target.checked);
+                    if (!e.target.checked && reversed) goToInteger(integerCell.n, canonicalA);
+                  }} />
+                {t("Mostrar pares invertidos", "Show reversed pairs")}
+              </label>
+              {!hideClassification && <span className="text-rose-300">● {t("|n| primo", "Prime |n|")}</span>}
               <span className="text-slate-400">
-              {t("A seleção em ℤ é independente do n global.", "Selection in ℤ is independent of the global n.")}
+                {syncGlobal && t("O laboratório acompanha |n|. Zero fica em ℤ.", "The lab follows |n|. Zero stays in ℤ.")}
               </span>
             </div>
-          ) : (
+          )}
           <div className="flex flex-wrap items-center gap-2.5 text-slate-300">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
@@ -1321,7 +1378,10 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               <input
                 type="checkbox"
                 checked={syncGlobal}
-                onChange={(e) => setSyncGlobal(e.target.checked)}
+                onChange={(e) => {
+                  setSyncGlobal(e.target.checked);
+                  if (e.target.checked && selectedCell) updateGlobal(selectedCell.n, inspectNatural?.a ?? selectedCell.a);
+                }}
                 className="accent-amber-400"
               />
               <span>{t("Sincronizar n", "Sync global n")}</span>
@@ -1339,22 +1399,21 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
               ✦ {t("Explorar padrões", "Explore patterns")}
             </button>
           </div>
-          )}
         </div>
 
         {/* Expandable Pattern Explorer Bar (Section 5) */}
-        {!integers && patternsOpen && (
+        {patternsOpen && (
           <div className="bg-[#090f1a] border border-slate-800 rounded-lg p-2.5 space-y-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   ["none", t("Nenhum", "None")],
-                  ["births", t("Nascimento (n=a²)", "Births (n=a²)")],
+                  ["births", integers ? t("Zeros (±a²)", "Zeros (±a²)") : t("Nascimento (n=a²)", "Births (n=a²)")],
                   ["progression", t("Progressão da camada", "Layer progression")],
                   ["no_internal", t("Sem camadas internas", "No internal layers")],
                   ["high_occupancy", t("Muitas ocupações (≥4)", "High occupancy (≥4)")],
                   ["simultaneous", t("Camadas simultâneas", "Simultaneous layers")],
-                  ["constant_k", arc ? t("Arco kπ/2", "Arc kπ/2") : t("Comprimento k√2", "Constant length k√2")],
+                  ["constant_k", integers ? t("Coeficiente k", "Coefficient k") : arc ? t("Arco kπ/2", "Arc kπ/2") : t("Comprimento k√2", "Constant length k√2")],
                   ["first_last", t("1ª e última ocupação", "First & last hit")],
                   ["empty_runs", t("Espaços vazios", "Empty gaps")],
                 ] as [PatternHighlight, string][]
@@ -1480,8 +1539,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                       <span className="w-3 h-3 rounded-[3px] bg-[#103343] border border-cyan-400 inline-block" />
                       {t("n = 0 · todas as camadas", "n = 0 · all layers")}
                     </span>
-                  ) : (
-                  <span className="inline-flex items-center gap-1.5">
+                  ) : null}
+                  {(!integers || !inverted) && <span className="inline-flex items-center gap-1.5">
                     <span
                       className="w-3 h-3 rounded-[3px] border border-slate-600 inline-block"
                       style={{
@@ -1490,9 +1549,8 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                           "repeating-linear-gradient(-45deg, rgba(100,116,139,0.45) 0px, rgba(100,116,139,0.45) 2px, transparent 2px, transparent 5px)",
                       }}
                     />
-                    {t("n < a² (pré-nascimento)", "n < a² (before birth)")}
-                  </span>
-                  )}
+                    {integers ? t("0 < |n| < a² (pré-nascimento)", "0 < |n| < a² (before birth)") : t("n < a² (pré-nascimento)", "n < a² (before birth)")}
+                  </span>}
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-[3px] bg-[#0b111d] border border-slate-500 inline-block" />
                     {t("Vazia (a ∤ n)", "Empty (a ∤ n)")}
@@ -1647,7 +1705,7 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                         const isColSel = selectedColumn === n;
                         const isHoverCol = hovered?.n === n;
                         const showSquare = !hideClassification && colSum?.isPerfectSquare;
-                        const showPrime = integers ? isPrime(Math.abs(n)) : !hideClassification && colSum?.isPrime;
+                        const showPrime = !hideClassification && colSum?.isPrime;
                         const noInternalPat =
                           patternMode === "no_internal" &&
                           colSum &&
@@ -1690,16 +1748,16 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                               borderBottom: showSquare ? "2px solid #f59e0b" : undefined,
                             }}
                             title={
-                              colSum
-                                ? `n=${n} · τ=${colSum.tau} · ${colSum.occupiedCount} ${t("camadas", "layers")}`
-                                : `n=${n}${showPrime ? " · " + t("|n| primo", "Prime |n|") : ""}`
+                              colSum && !hideClassification
+                                ? `n=${n} · τ=${colSum.tau} · ${colSum.occupiedCount} ${t("pares", "pairs")}`
+                                : `n=${n}`
                             }
                           >
                             <span>{n}</span>
                             {showPrime && (
                               <span
                                 className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"
-                                style={integers ? { position: "absolute", top: 2, right: 2 } : undefined}
+                                style={cellW < 42 ? { position: "absolute", top: 2, right: 2 } : undefined}
                                 aria-label={n < 0 ? t("|n| primo", "Prime |n|") : t("Primo", "Prime")}
                               />
                             )}
@@ -1866,45 +1924,51 @@ export const ArithmeticLayersView: React.FC<ArithmeticLayersViewProps> = ({
                 </div>
               </div>
             </div>
-            {/* Oscillators and global selection operate on naturals only. */}
-            {!integers && <LayerDials
+            {integers && magnitude > 0 && <div className="text-xs text-slate-400">
+              {t("Osciladores naturais de", "Natural oscillators for")} |n| = {magnitude}
+            </div>}
+            {magnitude > 0 && <LayerDials
               continuous={continuous}
               setContinuous={setContinuous}
               naturalPath={naturalPath}
               setNaturalPath={setNaturalPath}
-              n={selectedColumn ?? startN}
-              start={startN}
+              n={magnitude}
+              start={integers ? 1 : startN}
               end={endN}
               en={en}
-              go={jumpToNatural}
+              go={navigate}
               spiral={mode === "spiral"}
             />}
           </div>
 
           {/* Right Side Inspector */}
-          {integers ? (
-            <IntegerLayersInspector origin={origin} {...integerCell} en={en} go={goToInteger} />
-          ) : (
+          <div className="min-w-0 space-y-3">
+          {signedFirst && signedDetails}
+          {signedFirst && magnitude > 0 && <p className="text-xs text-slate-400">
+            {t("Geometria natural correspondente", "Corresponding natural geometry")} · |n| = {magnitude} · a = {canonicalA}
+          </p>}
+          {magnitude > 0 &&
           <ArithmeticLayersInspector
-            mode={mode}
-            arc={arc}
-            selectedCell={selectedCell}
-            selectedColumn={selectedColumn}
-            selectedLayer={selectedLayer}
+            mode={signedFirst ? null : mode}
+            arc={!signedFirst && arc}
+            selectedCell={inspectNatural}
+            selectedColumn={magnitude}
+            selectedLayer={integers ? canonicalA : selectedLayer}
             pinnedLayer={pinnedLayer}
             hideClassification={hideClassification}
             en={en}
-            onSelectCell={(targetN, targetA) => jumpToNatural(targetN, targetA)}
-            onSelectColumn={(targetN) => jumpToNatural(targetN)}
-            onSyncGlobalN={(targetN) => onSelectGlobalN(targetN)}
+            onSelectCell={navigate}
+            onSelectColumn={navigate}
+            onSyncGlobalN={(targetN) => updateGlobal(targetN, inspectNatural?.a ?? 1)}
             onPinLayer={setPinnedLayer}
             onHighlightK={(kv) => {
               setPatternsOpen(true);
               setPatternMode("constant_k");
               setConstantK(kv);
             }}
-          />
-          )}
+          />}
+          {!signedFirst && signedDetails}
+          </div>
         </div>
       )}
 

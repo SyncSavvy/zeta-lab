@@ -1,10 +1,10 @@
-import type { LayerDisplayMode } from "./arithmeticLayers";
+import { evaluateLayerCell, type LayerDisplayMode } from "./arithmeticLayers";
 import { phase } from "./layerRotation";
 import { formatKRoot2 } from "./symmetricChords";
 
 // Every displayed layer must have both of its zeros within reach.
-export const INTEGER_LAYERS = 100;
-export const INTEGER_LIMIT = INTEGER_LAYERS ** 2;
+export const INTEGER_LIMIT = 100_000;
+export const INTEGER_LAYERS = Math.floor(Math.sqrt(INTEGER_LIMIT));
 
 /**
  * Each positive a marks every integer multiple, including zero.
@@ -34,6 +34,16 @@ export function evaluateIntegerLayerCell(n: number, a: number) {
 }
 
 export type IntegerLayerCell = ReturnType<typeof evaluateIntegerLayerCell>;
+
+/** Mirror the original table, keeping zero and optionally both factor orders. */
+export function integerTableCell(n: number, a: number, inverted: boolean, origin: number | null) {
+  if (n !== 0 && Math.abs(n) < a * a) {
+    if (!inverted) return { ...evaluateLayerCell(Math.abs(n), a), n };
+  } else if (n > 0 && origin === null) {
+    return evaluateLayerCell(n, a);
+  }
+  return evaluateIntegerLayerCell(n, a);
+}
 
 export function integerLayerFormula(mode: LayerDisplayMode, origin: number | null = null): string {
   if (origin !== null && ["degrees", "rotation", "complex", "spiral", "arc"].includes(mode)) {
@@ -71,7 +81,7 @@ export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDispla
   switch (mode) {
     case "radical": case "heatmap": return cell.exactLabel;
     case "coeff": return String(k);
-    case "decimal": return decimal(d);
+    case "decimal": return Math.abs(k) < 100 ? decimal(d) : d.toFixed(2).replace(".", en ? "." : ",");
     case "pair": return cell.pairLabel;
     case "binary": return "■";
     case "dots": return "•";
@@ -94,19 +104,19 @@ export function formatIntegerLayerCell(cell: IntegerLayerCell, mode: LayerDispla
 }
 
 /** One row per integer, as in the original CSV. Blank and occupied zero stay distinct. */
-export function buildIntegerLayersCsv(limit: number, layers: number, mode: LayerDisplayMode, en: boolean, origin: number | null = null) {
+export function buildIntegerLayersCsv(limit: number, layers: number, mode: LayerDisplayMode, en: boolean, origin: number | null = null, inverted = true, include?: (n: number) => boolean) {
   const lines = [["n", ...Array.from({length: layers}, (_, i) => `layer_${i + 1}`)].join(",")];
   for (let n = -limit; n <= limit; n++) {
-    const row = [String(n)];
+    if (include && !include(n)) continue;
+    const row = new Array<string>(layers + 1).fill("");
+    row[0] = String(n);
     for (let a = 1; a <= layers; a++) {
+      if (n % a !== 0 || (!inverted && n !== 0 && a * a > Math.abs(n))) continue;
       const cell = evaluateIntegerLayerCell(n, a);
-      if (cell.state === "empty") {
-        row.push("");
-        continue;
-      }
+      if (cell.state === "empty") continue;
       const value = mode === "binary" ? "1" : mode === "decimal" ? cell.d.toFixed(6)
         : formatIntegerLayerCell(cell, mode === "dots" ? "radical" : mode, en, origin);
-      row.push(value.includes(",") ? `"${value}"` : value);
+      row[a] = value.includes(",") ? `"${value}"` : value;
     }
     lines.push(row.join(","));
   }
