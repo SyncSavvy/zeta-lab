@@ -7,6 +7,7 @@ import { getCanonicalDivisorPairs } from "../../math/arithmeticGeometry";
 interface OrbitalModel3DProps {
   n: number;
   selectedPairIndex: number;
+  en?: boolean;
 }
 
 /**
@@ -17,8 +18,10 @@ interface OrbitalModel3DProps {
 export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
   n,
   selectedPairIndex,
+  en = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
   const [autoRotate, setAutoRotate] = useState(true);
   const [showLattice, setShowLattice] = useState(true);
   const [showAxes, setShowAxes] = useState(false);
@@ -30,7 +33,16 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || unavailable) return;
+
+    // This optional side panel must not take down the SVG views without WebGL.
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x060919);
@@ -47,7 +59,6 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 2000);
     camera.position.set(maxRadius * 2.1, maxRadius * 1.4, maxRadius * 2.2);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -180,7 +191,23 @@ export const OrbitalModel3D: React.FC<OrbitalModel3DProps> = ({
         container.removeChild(renderer.domElement);
       }
     };
-  }, [pairs, selectedPairIndex, showLattice, showAxes]);
+  }, [pairs, selectedPairIndex, showLattice, showAxes, unavailable]);
+
+  if (unavailable) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 p-4 text-sm text-slate-300">
+        <p role="status">
+          {en
+            ? "WebGL is unavailable for the orbital view. The other panels remain usable."
+            : "WebGL indisponível para a vista orbital. Os outros painéis continuam disponíveis."}
+        </p>
+        <button type="button" className="rounded border border-slate-600 px-3 py-2 text-cyan-300"
+          onClick={() => setUnavailable(false)}>
+          {en ? "Retry 3D" : "Tentar 3D novamente"}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#0e121b] border border-slate-800/90 rounded-xl overflow-hidden flex flex-col">

@@ -619,7 +619,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       : "space-y-4"
                   }
                 >
-                  <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} />
+                  <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} en={en} />
 
                   {/* Selected Divisor Pair & Live Movable Triangle Card (Reference Layout + Unified Invariants) */}
                   {activePair && (
@@ -1092,7 +1092,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                     onTrianglePointChange={setTrianglePoint}
                   />
                   <div className="space-y-4">
-                    <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} />
+                    <OrbitalModel3D n={n} selectedPairIndex={activePair?.index ?? 0} en={en} />
                     <SolutionsCards pares={pares} />
                   </div>
                 </div>
