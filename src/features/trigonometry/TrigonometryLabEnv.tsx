@@ -1158,7 +1158,7 @@ export const TrigonometryLabEnv: React.FC = () => {
             </aside>
           </div>
 
-        <details open={mode === "rotations_spin"} className="rounded-xl border border-[#233044] bg-[#0e1521] p-3 space-y-3">
+        <details open className="rounded-xl border border-[#233044] bg-[#0e1521] p-3 space-y-3">
           <summary className="text-cyan-200 cursor-pointer text-xs">{t("Rotações e Spin", "Rotations and Spin")}</summary>
           <TrigRotationsSpinPanel evaluation={evaluation} pointer={frameActivePointer} en={en} />
         </details>
