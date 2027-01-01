@@ -1,0 +1,136 @@
+.prime-simplex {
+  background: #080f1f;
+  color: #dae6f7;
+  container-type: inline-size;
+  font:
+    14px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  min-width: 0;
+}
+.prime-simplex :is(.ps-tools, .ps-tools > div, .ps-camera, .ps-group > div) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.prime-simplex .ps-tools {
+  justify-content: space-between;
+  padding: 12px;
+  border-bottom: 1px solid #243450;
+}
+.prime-simplex button {
+  padding: 6px 11px;
+  min-height: 42px;
+  min-width: 42px;
+  background: #121f35;
+  border: 1px solid #304263;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #d2def2;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.prime-simplex button:hover {
+  border-color: #7fa0cd;
+}
+.prime-simplex button[aria-pressed="true"] {
+  color: #6beeda;
+  background: #103536;
+  border-color: #37b8aa;
+}
+.prime-simplex .ps-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
+  align-items: center;
+}
+.prime-simplex .ps-stage {
+  min-width: 0;
+  user-select: none;
+}
+.prime-simplex .ps-stage svg {
+  display: block;
+  width: min(100%, 560px);
+  margin: auto;
+}
+.prime-simplex .ps-camera {
+  justify-content: center;
+  padding: 0 8px 12px;
+}
+.prime-simplex .ps-camera span {
+  color: #abbad0;
+  font-size: 13px;
+  margin-right: 6px;
+}
+.prime-simplex .ps-info {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-left: 1px solid #243450;
+}
+.prime-simplex .ps-info p {
+  font-size: 13px;
+  color: #adbed5;
+  margin: 0;
+}
+.prime-simplex .ps-readout {
+  padding: 12px;
+  background: #101b30;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.prime-simplex .ps-readout strong {
+  font: 500 15px/1.4 var(--mono, monospace);
+}
+.prime-simplex .ps-counts {
+  display: flex;
+  gap: 5px;
+  margin: 10px 0;
+}
+.prime-simplex .ps-counts span {
+  flex: 1;
+  text-align: center;
+  color: #adbed5;
+  font-size: 12px;
+}
+.prime-simplex .ps-counts b {
+  display: block;
+  color: #f0f5fd;
+  font-size: 18px;
+}
+.prime-simplex .ps-group h4 {
+  font-size: 13px;
+  font-weight: 500;
+  margin: 0 0 6px;
+}
+.prime-simplex .ps-group[data-layer="1"] h4 {
+  color: #59e6d0;
+}
+.prime-simplex .ps-group[data-layer="2"] h4 {
+  color: #ffcc78;
+}
+.prime-simplex .ps-group[data-layer="2"] button[aria-pressed="true"] {
+  color: #ffcc78;
+  background: #382e24;
+  border-color: #ffcc78;
+}
+@container (max-width:710px) {
+  .prime-simplex .ps-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .prime-simplex .ps-info {
+    border-left: 0;
+    border-top: 1px solid #243450;
+    padding: 12px;
+  }
+  .prime-simplex .ps-camera span {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+@media (pointer: coarse) {
+  .prime-simplex button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
