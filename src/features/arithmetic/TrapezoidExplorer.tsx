@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { refine, trapezoids, type Base } from "../../math/multiplicativeTrapezoids";
 import "./TrapezoidExplorer.css";
 
-type Props = { n: number; en: boolean; selectNatural: (n:number)=>void; back?: ()=>void };
+type Props = { n: number; en: boolean; selectNatural: (n:number)=>void; };
 const palette = ["#46e1e6","#bd9bff","#ffbe69","#68ebae","#ff95b7","#80acff"];
 const color = (i:number) => palette[i % palette.length];
 const pair = (p:Base) => `${p.a}×${p.b}`;
 const length = (k:number) => k === 0 ? "0" : (k===1?"":k)+"√2";
 
-export function TrapezoidExplorer({n,en,selectNatural,back}:Props) {
+export function TrapezoidExplorer({n,en,selectNatural}:Props) {
   const t=(pt:string,english:string)=>en?english:pt;
   const fmt=useMemo(()=>new Intl.NumberFormat(en?"en-US":"pt-BR",{maximumFractionDigits:6}),[en]);
   const f=(x:number)=>fmt.format(x);
@@ -70,7 +70,7 @@ export function TrapezoidExplorer({n,en,selectNatural,back}:Props) {
   const toggle=(name:string,value:boolean,change:(v:boolean)=>void)=>
     <label><input type="checkbox" checked={value} onChange={e=>change(e.target.checked)}/> {name}</label>;
   return <section className={"tz-lab"+(full?" tz-full":"")}>
-    <header>{back && <button onClick={back}>← {t("Raios","Radii")}</button>}
+    <header>
       <h3>{t("Trapézios multiplicativos","Multiplicative trapezoids")}</h3>
       <button disabled={n<=1} onClick={()=>selectNatural(n-1)}>−</button>
       <b>n = {n}</b>

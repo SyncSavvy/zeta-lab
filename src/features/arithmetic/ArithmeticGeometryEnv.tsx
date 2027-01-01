@@ -864,13 +864,21 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                   else if (target === primary) choose(view);
                   else setArithmeticCompareRep(target);
                 };
-                return view === "trapezoids" ? (
-                  <TrapezoidExplorer n={n} en={en} selectNatural={setSelectedNatural} back={() => navigate("radii")} />
+                const radiusMenu = view === "radii" || view === "trapezoids" || view === "triangles" ? (
+                  <nav className="geo-switch geo-radius-menu" aria-label={en ? "Radii views" : "Vistas de Raios"}>
+                    {repOptions.filter(o => o.id === "radii" || o.id === "trapezoids" || o.id === "triangles").map(o => (
+                      <button key={o.id} type="button" aria-pressed={view === o.id} onClick={() => navigate(o.id)}>
+                        {o.label}
+                      </button>
+                    ))}
+                  </nav>
+                ) : null;
+                const content = view === "trapezoids" ? (
+                  <TrapezoidExplorer n={n} en={en} selectNatural={setSelectedNatural} />
                 ) :
                   view === "radii" ? (
                     <RadiusExplorer
-                      onOpenTriangles={() => navigate("triangles")}
-                      onOpenTrapezoids={() => navigate("trapezoids")}
+                      expandedMenu={radiusMenu}
                       n={n}
                       pairs={canonicalPairs}
                       selectNatural={setSelectedNatural}
@@ -939,6 +947,7 @@ export const ArithmeticGeometryEnv: React.FC = () => {
                       en={en}
                     />
                   ) : renderRepresentation(view);
+                return radiusMenu ? <div className="space-y-3">{radiusMenu}{content}</div> : content;
               };
 
               return (

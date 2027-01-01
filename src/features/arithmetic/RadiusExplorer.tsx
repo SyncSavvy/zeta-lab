@@ -16,8 +16,7 @@ interface Props {
   pairs: Pair[];
   selectNatural: (n: number) => void;
   en: boolean;
-  onOpenTriangles: () => void;
-  onOpenTrapezoids: () => void;
+  expandedMenu: React.ReactNode;
   onOpenInterference?: () => void;
 }
 
@@ -25,7 +24,7 @@ const PAGE = 5;
 const pairText = (p: Pair) => `${p.d} × ${p.dBar}`;
 const both = (c: Circle) => `${pairText(c.a)}  |  ${pairText(c.b)}`;
 
-export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenTriangles, onOpenTrapezoids, onOpenInterference }: Props) {
+export function RadiusExplorer({ n, pairs, selectNatural, en, expandedMenu, onOpenInterference }: Props) {
   const [pinned, setPinned] = useState<Circle | null>(null);
   const [soloCircle, setSoloCircle] = useState(false);
   const [isolateChord, setIsolateChord] = useState(false);
@@ -226,14 +225,7 @@ export function RadiusExplorer({ n, pairs, selectNatural, en, onOpenTriangles, o
         <section className="rx-stage" aria-label={t("Circunferências diagonais e cordas simétricas", "Diagonal circles and symmetric chords")}>
           <div className="rx-tools">
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className="rounded-md border border-cyan-600/60 bg-cyan-950/60 text-cyan-200 px-3 py-2 text-xs cursor-pointer"
-                onClick={() => { setAnimatingN(false); setExpanded(false); onOpenTrapezoids(); }}>
-                {t("Trapézios multiplicativos", "Multiplicative trapezoids")}
-              </button>
-              <button type="button" className="rounded-md border border-cyan-600/60 bg-cyan-950/60 text-cyan-200 px-3 py-2 text-xs cursor-pointer"
-                onClick={() => { setAnimatingN(false); setExpanded(false); onOpenTriangles(); }}>
-                {t("Triângulos simétricos", "Symmetric triangles")}
-              </button>
+              {expanded && expandedMenu}
               {hasCircles ? (
                 <div className="geo-switch">
                   <button type="button" aria-pressed={!soloCircle} onClick={() => setSoloCircle(false)}>
