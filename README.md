@@ -59,6 +59,12 @@ Para $s=\sigma+it$, a diferença entre as fases de $a^{-s}$ e $b^{-s}$ é $t\,u$
 
 [Consultar o protocolo do experimento](./docs/RESEARCH.md#qst-0004--camadas--fases) · [Explorar a dinâmica dos primos](https://syncsavvy.github.io/zeta-lab/#dynamics)
 
+## O que acontece na coluna zero?
+
+Em **Camadas Aritméticas**, escolha [Tabela estendida em ℤ](https://syncsavvy.github.io/zeta-lab/#camadas?n=12&path=integers). Cada camada $a$ marca todos os múltiplos de $a$, inclusive zero. Uma célula vazia indica que $a$ não divide $n$. O valor orientado é $D_a(n)=(|n|/a-a)\sqrt{2}$ e a distância é $|D_a(n)|$.
+
+Experimente **±4**. Na camada 2, os dois zeros dourados ficam em $-4$ e $4$. Na coluna central, todas as camadas se alinham e a camada 2 marca $-2\sqrt{2}$. Em [Rotação](https://syncsavvy.github.io/zeta-lab/#camadas?n=12&mode=rotation&path=integers), adotamos $j=n/a-a$ quartos de volta para avançar 90° a cada múltiplo. A coluna zero repete ↓, ←, ↑, →. A seleção em ℤ é local e preserva o número natural dos outros painéis.
+
 ## Como ler a capa
 
 Cada ponto da curva representa **um valor de ζ**. A coordenada horizontal é a parte real do resultado e a vertical é a parte imaginária. A entrada percorre a linha crítica $s=1/2+it$, com $t$ de 0 a 100. Quando a curva passa pela origem dourada, a função vale zero.
